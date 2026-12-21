@@ -11,8 +11,10 @@ import { createSupabaseRouteClient } from "@/lib/supabase/route";
  * back to the sign-in page with a friendly message instead of an error page.
  */
 export async function GET(request: NextRequest) {
-  const origin = new URL(getEnv().NEXT_PUBLIC_APP_URL).origin;
+  // Read the request BEFORE touching env. With Cache Components a handler that has not read
+  // request data yet is prerendered at build time, where env vars (and this call) do not exist.
   const params = request.nextUrl.searchParams;
+  const origin = new URL(getEnv().NEXT_PUBLIC_APP_URL).origin;
   const next = safeNextPath(params.get("next"));
 
   const failure = () => {

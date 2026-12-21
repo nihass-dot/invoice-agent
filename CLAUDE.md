@@ -31,6 +31,8 @@ Rules learned so far:
   randomness after request data needs `await io()` first (`next/cache`). Run `npm run build`, since
   dev mode does not catch everything.
 - `searchParams` and `params` are Promises; use the global `PageProps<"/route">` type.
+- Route handlers are prerendered at build time unless they read request data first. Read `request`
+  before calling `getEnv()`. CI builds with no env vars, so verify with `.env.local` moved away.
 
 ## How we work (spec-driven)
 1. Every feature has `docs/specs/NNN-name/{spec,plan,tasks}.md`. Read all three before coding.
