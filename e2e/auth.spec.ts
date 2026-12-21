@@ -124,7 +124,8 @@ test.describe("magic-link sign-in", () => {
     await otherPage.goto(link);
 
     await expect(otherPage).toHaveURL(/\/sign-in\?.*error=link_invalid/);
-    await expect(otherPage.getByRole("alert")).toContainText(/invalid, expired/i);
+    // Match by text: Next.js adds its own role="alert" route announcer, so the role is ambiguous.
+    await expect(otherPage.getByText(/invalid, expired/i)).toBeVisible();
 
     await requesting.close();
     await other.close();
