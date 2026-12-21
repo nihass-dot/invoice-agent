@@ -1,0 +1,25 @@
+# dependencies
+node_modules/
+.venv/
+__pycache__/
+
+# builds
+.next/
+out/
+dist/
+coverage/
+
+# env and secrets
+.env
+.env.*
+!.env.example
+
+# supabase local
+supabase/.branches/
+supabase/.temp/
+
+# editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.log

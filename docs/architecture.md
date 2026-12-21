@@ -1,0 +1,63 @@
+# Architecture (draft v0)
+
+## System context
+```
+User ──► Next.js app ──► Supabase (Auth, Postgres+RLS, Storage)
+              │
+              └─ starts workflow ─► Temporal ◄─ Zigflow workers (YAML workflows)
+                                       │ HTTP calls
+                                       ▼
+                               Agent services (FastAPI + LLM)
+                                       │
+              Redis (idempotency, cache, rate limits)
+   All services ──► OpenTelemetry Collector ──► Grafana Cloud
+```
+
+## Containers
+| Container | Responsibility | Tech |
+|---|---|---|
+| Web app | UI, server actions, webhooks, auth session | Next.js App Router |
+| Database | Tenant data, audit log, RLS | Supabase Postgres |
+| File storage | Uploaded invoices | Supabase Storage |
+| Workflow engine | Durable orchestration, timers, signals | Temporal (self-hosted, own Postgres) |
+| Workflow definitions | Process as YAML | Zigflow |
+| Agent services | Classify, extract, validate | FastAPI + LLM provider interface |
+| Cache/limits | Idempotency keys, rate limits | Redis |
+| Telemetry | Traces, metrics, logs | OpenTelemetry -> Grafana Cloud |
+
+## Code layering (web app)
+```
+UI -> actions/route handlers -> services -> repos -> Supabase
+      (validate, authorize)     (domain)    (only DB access)
+```
+
+## Folder plan
+```
+src/app/           routes only
+src/features/<x>/  components, actions.ts, service.ts, repo.ts, schema.ts, tests
+src/lib/           auth, db client, env, logger, otel, errors
+workflows/         Zigflow YAML
+services/agents/   FastAPI agent services
+supabase/          migrations, seed, policy tests
+docs/              specs, ADRs, this file
+```
+
+## Data model (initial; see specs for detail)
+organizations, memberships, invitations, invoices, invoice_runs (workflow runs),
+approvals, audit_log. Every tenant table has `org_id` and RLS.
+
+## Key flows
+1. **Upload:** action validates -> stores file -> inserts invoice row -> starts workflow.
+2. **Workflow:** classify -> extract -> validate -> switch(auto | human). Human path waits on a
+   signal with an SLA timer; failure triggers compensation.
+3. **Decision:** approver action sends signal; workflow records result and audit entry.
+
+## Non-functional targets (to confirm)
+- Tenant isolation: proven by automated policy tests
+- Durability: workflow resumes after worker restart
+- Free-tier fit: Temporal on own small Postgres, app data on Supabase free
+- Observability: one trace spans UI action -> workflow -> agent call -> DB write
+
+## Risks
+- Zigflow is young; keep the option to write a workflow with a Temporal SDK instead
+- Free-tier limits (Supabase pausing, Redis command caps, LLM quotas)
