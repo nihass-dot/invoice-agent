@@ -10,12 +10,15 @@ Week 1: planning and scaffolding complete. Next: implement spec 001, starting wi
 - [x] Spec 001 (org and auth) finalized: spec, plan, and tasks reviewed
 - [x] GitHub scaffolding: PR template, task issue template, CI (docs check + app job)
 
+- [x] 001 T1: Next.js 16 app (TypeScript, App Router, Tailwind), Vitest, Playwright config,
+      Supabase CLI + local stack verified, env validation (`src/lib/env.ts`), CI runs lint/typecheck/test/build
+
 ## In progress
 - [ ] None
 
 ## Next
-- [ ] Create GitHub repo protections (protect `main`, require CI)
-- [ ] 001 T1: scaffold Next.js app and local Supabase project
+- [ ] Protect `main` on GitHub and require CI
+- [ ] 001 T2: tenancy migration, RLS, pgTAP policy tests
 
 ## Decisions log
 - No ORM: `supabase-js` + generated types (ADR 0002)
