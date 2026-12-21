@@ -17,12 +17,16 @@ Week 1: planning and scaffolding complete. Next: implement spec 001, starting wi
       role helpers, `create_organization`, `accept_invitation`, last-owner trigger), 7 pgTAP files
       (96+ assertions), generated types in `src/lib/db/database.types.ts`, DB tests added to CI
 
+- [x] 001 T3: magic-link sign-in (`/sign-in`, `/auth/callback`, sign-out), deny-by-default `src/proxy.ts`,
+      safe `next` redirects, 62 unit tests, 9 Playwright e2e tests reading the local Mailpit inbox, e2e CI job
+
 ## In progress
 - [ ] None
 
 ## Next
-- [ ] Protect `main` on GitHub and require CI (including the new "Database tests" check)
-- [ ] 001 T3: magic-link sign-in and route protection
+- [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
+- [ ] 001 T4: create organization and onboarding
+- [ ] Decide when to create/link the hosted Supabase project (see docs/dev-setup.md checklist)
 
 ## Notes
 - Invitation hash is sha256 hex of the raw token, computed in SQL on accept; T5 must hash identically in Node.

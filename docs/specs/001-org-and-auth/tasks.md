@@ -10,8 +10,8 @@ One task per working session. Tick a task only when its tests pass. See `plan.md
   - Migration `0001_orgs_and_auth.sql`: enum, tables, helper functions, `create_organization`, `accept_invitation`, `ensure_one_owner` trigger, RLS policies. pgTAP tests. Generate types.
   - Done when: `supabase db reset` and `supabase test db` pass, covering cross-tenant isolation on all three tables, role rules, last-owner protection, and every invitation RPC outcome.
 
-- [ ] **T3: Magic-link sign-in and route protection**
-  - Supabase clients (server, browser, middleware), `/sign-in` form with `requestMagicLink`, `/auth/callback` with safe `next` handling, middleware redirect for unauthenticated users.
+- [x] **T3: Magic-link sign-in and route protection**
+  - Supabase clients (server, route-handler, proxy; the browser client is deferred until a client component needs it), `/sign-in` form with `requestMagicLink`, `/auth/callback` with safe `next` handling, `src/proxy.ts` redirect for unauthenticated users (Next 16 renamed middleware to proxy), plus a minimal sign-out and a placeholder `/onboarding` page so sign-in has somewhere to land.
   - Done when: unit tests for `next` validation and schema pass; e2e test signs in through the local test inbox; unauthenticated visit to `/acme/invoices` redirects to sign-in.
 
 - [ ] **T4: Create organization and onboarding**

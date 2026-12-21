@@ -23,6 +23,20 @@ npm run lint && npm run typecheck && npm test && npm run build
 ```
 End-to-end tests need browsers once: `npx playwright install chromium`, then `npm run test:e2e`.
 
+Sign-in emails in local development appear in Mailpit (http://127.0.0.1:54324). The e2e tests read
+them from its API, so `npm run db:start` must be running first.
+
+## Hosted Supabase project (when you deploy)
+Local development never touches a hosted project. Before pointing a deployed app at one:
+1. Use a project dedicated to this app (not one that holds other data).
+2. Push the schema: `npx supabase link --project-ref <ref>` then `npx supabase db push`.
+3. In the dashboard, Authentication settings: set **Site URL** to the app's URL, add the app URL
+   (with `/**`) to **Redirect URLs**, and keep **Confirm email** turned **on**.
+4. Configure custom SMTP before real users sign in; the built-in mailer is heavily rate limited.
+5. Put the project URL and publishable key in the host's environment variables
+   (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_APP_URL`).
+   Never commit them, and never use the secret/service-role key in the web app.
+
 ## Troubleshooting
 
 **`db:start` fails with "all predefined address pools have been fully subnetted"**
