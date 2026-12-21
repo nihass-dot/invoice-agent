@@ -7,7 +7,14 @@ __pycache__/
 .next/
 out/
 dist/
+build/
 coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# tests
+test-results/
+playwright-report/
 
 # env and secrets
 .env
@@ -23,3 +30,5 @@ supabase/.temp/
 .idea/
 .vscode/
 *.log
+*.pem
+.vercel
