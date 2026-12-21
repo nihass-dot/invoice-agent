@@ -2,7 +2,7 @@
 
 One task per working session. Tick a task only when its tests pass. See `plan.md` for design.
 
-- [ ] **T1: Scaffold app and local Supabase**
+- [x] **T1: Scaffold app and local Supabase**
   - Create the Next.js (TypeScript, App Router) app, install `@supabase/ssr`, `@supabase/supabase-js`, `zod`, Vitest, Playwright; `supabase init`; `src/lib/env.ts` validating env vars; `.env.example`; `lint`, `typecheck`, `test` scripts.
   - Done when: `npm run dev` serves a placeholder page, `supabase start` works, and CI app job (lint, typecheck, test) passes with one trivial test.
 
