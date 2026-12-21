@@ -18,7 +18,12 @@ Enum `org_role`: `owner | admin | approver | member`.
 |---|---|---|
 | `organizations` | `id uuid pk default gen_random_uuid()`, `name text not null`, `slug text unique not null`, `created_by uuid references auth.users`, `created_at timestamptz default now()` | slug generated in `create_organization` |
 | `memberships` | `org_id uuid references organizations on delete cascade`, `user_id uuid references auth.users on delete cascade`, `role org_role not null`, `created_at`, primary key `(org_id, user_id)` | index on `user_id` |
-| `invitations` | `id uuid pk`, `org_id`, `email text not null` (stored lowercase), `role org_role not null`, `token_hash text unique not null`, `invited_by uuid`, `expires_at timestamptz not null`, `accepted_at`, `revoked_at`, `created_at` | partial unique index on `(org_id, email)` where pending (not accepted, not revoked) |
+| `invitations` | `id uuid pk`, `org_id`, `email text not null` (trigger lowercases and trims), `role org_role not null`, `token_hash text unique not null` (64 hex chars), `invited_by uuid default auth.uid()`, `created_at`, `expires_at` (default now + 7 days), `accepted_at`, `accepted_by`, `revoked_at` | partial unique index on `(org_id, email)` where pending (not accepted, not revoked) |
+
+Slugs: lowercase letters, digits and single hyphens, at most 48 characters. A reserved list
+(`reserved_org_slugs()`, e.g. `sign-in`, `invite`, `api`, `onboarding`) is rejected by a check
+constraint because `/[orgSlug]` would otherwise shadow real routes. A reserved or colliding slug
+gets a random 6-character suffix. A name with no letters or digits falls back to `workspace`.
 
 Helper functions (all `security definer`, `set search_path = ''`, `stable` where possible):
 - `is_org_member(org uuid) returns boolean`
@@ -27,7 +32,8 @@ Helper functions (all `security definer`, `set search_path = ''`, `stable` where
 
 RPC functions (called by the signed-in user):
 - `create_organization(name text) returns organizations`: inserts org and owner membership in one transaction, generates the slug.
-- `accept_invitation(token_hash text) returns memberships`: checks pending, not expired, and `lower(auth.jwt() ->> 'email') = email`; inserts membership; marks accepted. Raises distinct error codes per failure.
+- `accept_invitation(invitation_token text) returns memberships`: takes the **raw** token and hashes it inside the database (`encode(sha256(convert_to(token, 'UTF8')), 'hex')`), so a stored hash is never a usable credential. It compares the invitation email with the caller's **confirmed** email from `auth.users` (not a JWT claim, which can be stale), then inserts the membership and marks the invitation used. Failures raise stable message codes, checked in this order so a stranger holding a link learns nothing about its state: `not_authenticated`, `invitation_not_found`, `invitation_email_mismatch`, `invitation_used`, `invitation_revoked`, `invitation_expired`, `already_member`. The app maps these codes to friendly text.
+- `create_organization(org_name text)`: raises `invalid_organization_name` for names outside 2 to 60 characters after trimming.
 
 Trigger `ensure_one_owner` on `memberships` (before update or delete): rejects a change that would leave an organization with no owner.
 
@@ -36,7 +42,14 @@ RLS policies (RLS enabled on all three; no policy means no access):
 - `memberships`: select if `is_org_member(org_id)`; delete if `has_org_role(org_id, {owner,admin})` and (target is not owner or actor is owner), or the row is the user's own (leave); update (role change) if actor is owner, or actor is admin and both old and new role are below owner. Insert only through `accept_invitation`.
 - `invitations`: select, insert, update (revoke) only if `has_org_role(org_id, {owner,admin})`; insert of an `owner` role invitation additionally requires actor is owner. Rows are never exposed to invitees directly; they use the RPC.
 
-Generate types: `supabase gen types typescript --local > src/lib/db/database.types.ts`.
+Privileges (least privilege, on top of RLS): `anon` has no access to these tables or functions.
+`authenticated` gets table `select`, and only these writes: `organizations.name` update;
+`memberships.role` update and delete; `invitations` insert of `(org_id, email, role, token_hash)`
+and update of `revoked_at`. There is no direct insert on organizations or memberships (RPCs only).
+`invitations.token_hash` is not selectable, so always list columns explicitly instead of `select('*')`
+on that table (the generated type still lists the column). Clients cannot set `expires_at` or `invited_by`.
+
+Generate types: `npm run db:types` (writes `src/lib/db/database.types.ts`).
 
 ## Contracts (Zod, in `src/features/*/schema.ts`)
 - `signInSchema`: `{ email: string().email() }` (lowercased and trimmed)
@@ -50,8 +63,10 @@ Server actions (return `{ ok: true, data } | { ok: false, error }`; never throw 
 `revokeInvitation`, `acceptInvitation`, `changeMemberRole`, `removeMember`, `leaveOrganization`.
 
 Invitation token flow: server generates 32 random bytes, base64url-encodes it as the raw token,
-stores `sha256(token)` as `token_hash`, returns `${APP_URL}/invite/${token}` once. The accept
-path hashes the incoming token the same way before calling the RPC.
+stores `sha256(token)` as lowercase hex in `token_hash` (UTF-8 bytes of the token), and returns
+`${APP_URL}/invite/${token}` once. The accept path passes the **raw** token to `accept_invitation`,
+which hashes it in SQL. A unit test in T5 must prove Node's hash equals the SQL hash (the SQL side is
+pinned to the published SHA-256 test vector in `06-accept-invitation.test.sql`).
 
 ## Components touched
 Routes (`src/app/`): `(marketing)/page`, `sign-in`, `auth/callback` (exchanges code, validates `next`),
@@ -70,8 +85,25 @@ UI: sign-in form, create-org form, members table, invite dialog with copy button
 | Integration | Vitest against local Supabase | Server actions end to end for org creation, invite, accept |
 | End to end | Playwright with local Supabase mail inbox | Magic-link sign-in, create org, invite, accept in a second browser context |
 
-Every acceptance criterion in `spec.md` maps to at least one policy, unit, or e2e test. The
-tasks below name which.
+Every acceptance criterion in `spec.md` maps to at least one policy, unit, or e2e test.
+
+| Acceptance criterion (spec.md) | Test | Task |
+|---|---|---|
+| Unauthenticated visit redirects to sign-in | e2e | T3 |
+| Magic link requested from the sign-in page | e2e | T3 |
+| User in org X gets no rows from org Y | `supabase/tests/database/02-tenant-isolation.test.sql` | T2 (done) |
+| Creating "Acme" creates org and owner membership | `05-create-organization.test.sql` | T2 (done) |
+| Owner invites: pending, 7-day expiry, only hash stored, link shown once | `03-role-rules.test.sql` (expiry, roles); unit and integration for hash-only and one-time link | T2 (done) / T5 |
+| Valid invitation accepted by matching email | `06-accept-invitation.test.sql` | T2 (done) |
+| Different email cannot use the link | `06-accept-invitation.test.sql` | T2 (done) |
+| Expired, revoked, or used invitation creates no membership | `06-accept-invitation.test.sql` | T2 (done) |
+| Member or approver cannot invite, remove, or change roles | `03-role-rules.test.sql` | T2 (done) |
+| Admin cannot invite an owner or change an owner | `03-role-rules.test.sql` | T2 (done) |
+| Only owner cannot leave or be demoted | `04-last-owner.test.sql` | T2 (done) |
+| External `next` redirect is ignored | unit | T3 |
+
+Structure checks (RLS enabled, no `anon` access, least-privilege grants, exact policy list) live in
+`01-schema-and-privileges.test.sql`. Test helpers are in `00000-test-helpers.sql`.
 
 ## Risks and rollback
 - **Magic-link email limits:** Supabase's default hosted mailer is rate limited and meant for testing.

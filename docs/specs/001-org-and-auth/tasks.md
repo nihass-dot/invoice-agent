@@ -6,7 +6,7 @@ One task per working session. Tick a task only when its tests pass. See `plan.md
   - Create the Next.js (TypeScript, App Router) app, install `@supabase/ssr`, `@supabase/supabase-js`, `zod`, Vitest, Playwright; `supabase init`; `src/lib/env.ts` validating env vars; `.env.example`; `lint`, `typecheck`, `test` scripts.
   - Done when: `npm run dev` serves a placeholder page, `supabase start` works, and CI app job (lint, typecheck, test) passes with one trivial test.
 
-- [ ] **T2: Tenancy migration, RLS, and policy tests**
+- [x] **T2: Tenancy migration, RLS, and policy tests**
   - Migration `0001_orgs_and_auth.sql`: enum, tables, helper functions, `create_organization`, `accept_invitation`, `ensure_one_owner` trigger, RLS policies. pgTAP tests. Generate types.
   - Done when: `supabase db reset` and `supabase test db` pass, covering cross-tenant isolation on all three tables, role rules, last-owner protection, and every invitation RPC outcome.
 
