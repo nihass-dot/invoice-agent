@@ -24,6 +24,15 @@ with SLA timers and rollback. Built spec-driven, architecture first, on free tie
 ## Next.js version warning
 This project uses Next.js 16, which differs from older versions. Before writing Next-specific code,
 read the relevant guide in `node_modules/next/dist/docs/` (see `AGENTS.md`). Do not rely on memory.
+Rules learned so far:
+- `middleware.ts` is now `src/proxy.ts` (exports `proxy`).
+- `cacheComponents` is on: reading `cookies()`, `headers()`, `searchParams` or `params` must happen
+  inside `<Suspense>`; the static shell must not imply who is signed in. Code that reads time or
+  randomness after request data needs `await io()` first (`next/cache`). Run `npm run build`, since
+  dev mode does not catch everything.
+- `searchParams` and `params` are Promises; use the global `PageProps<"/route">` type.
+- Route handlers are prerendered at build time unless they read request data first. Read `request`
+  before calling `getEnv()`. CI builds with no env vars, so verify with `.env.local` moved away.
 
 ## How we work (spec-driven)
 1. Every feature has `docs/specs/NNN-name/{spec,plan,tasks}.md`. Read all three before coding.

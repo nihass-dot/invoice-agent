@@ -71,10 +71,12 @@ pinned to the published SHA-256 test vector in `06-accept-invitation.test.sql`).
 ## Components touched
 Routes (`src/app/`): `(marketing)/page`, `sign-in`, `auth/callback` (exchanges code, validates `next`),
 `onboarding` (create org), `invite/[token]`, `[orgSlug]/layout` (membership guard), `[orgSlug]/settings/members`.
-Middleware: refresh the Supabase session cookies; redirect unauthenticated requests to `/sign-in?next=...`.
+Proxy (`src/proxy.ts`; Next 16's name for middleware): refreshes the Supabase session cookies with `getClaims()` and redirects unauthenticated requests to `/sign-in?next=...`. It is deny-by-default (see `features/auth/paths.ts`) and is only a first line of defense: pages and actions still call `getUser()`, and RLS enforces data access. `getClaims()` verifies the token locally, so a session revoked on the server still looks signed in to the proxy until the access token expires; therefore the proxy never redirects *away* from `/sign-in`. The sign-in page asks the auth server with `getUser()` and skips the form only for a live session, which avoids a redirect loop with pages that reject a revoked session. Sign-out revokes all sessions (global scope) and falls back to clearing this browser's cookies if the auth server is unreachable.
 Features: `features/auth`, `features/organizations`, `features/members`, `features/invitations`
 (each with `actions.ts`, `service.ts`, `repo.ts`, `schema.ts`).
-Lib: `lib/supabase/{server,browser,middleware}.ts`, `lib/env.ts`, `lib/errors.ts`.
+Lib: `lib/supabase/{server,route,proxy}.ts` (a browser client is added when first needed), `lib/env.ts`, `lib/errors.ts`.
+Cache Components note: this app has `cacheComponents` on, so any page that reads `searchParams` or the session streams that part behind `<Suspense>`, and the server client calls `await io()` before the Supabase client reads the clock.
+Local Supabase auth settings (`supabase/config.jsonc`): `site_url` and redirect allow-list use `http://localhost:3000`, and email confirmations stay **on** because `accept_invitation` requires a confirmed email. Hosted projects need the same three settings.
 UI: sign-in form, create-org form, members table, invite dialog with copy button, org switcher.
 
 ## Testing
