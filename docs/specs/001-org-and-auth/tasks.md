@@ -6,7 +6,7 @@ One task per working session. Tick a task only when its tests pass. See `plan.md
   - Create the Next.js (TypeScript, App Router) app, install `@supabase/ssr`, `@supabase/supabase-js`, `zod`, Vitest, Playwright; `supabase init`; `src/lib/env.ts` validating env vars; `.env.example`; `lint`, `typecheck`, `test` scripts.
   - Done when: `npm run dev` serves a placeholder page, `supabase start` works, and CI app job (lint, typecheck, test) passes with one trivial test.
 
-- [ ] **T2: Tenancy migration, RLS, and policy tests**
+- [x] **T2: Tenancy migration, RLS, and policy tests**
   - Migration `0001_orgs_and_auth.sql`: enum, tables, helper functions, `create_organization`, `accept_invitation`, `ensure_one_owner` trigger, RLS policies. pgTAP tests. Generate types.
   - Done when: `supabase db reset` and `supabase test db` pass, covering cross-tenant isolation on all three tables, role rules, last-owner protection, and every invitation RPC outcome.
 
@@ -19,7 +19,7 @@ One task per working session. Tick a task only when its tests pass. See `plan.md
   - Done when: integration test creates an org and owner membership; a non-member gets 404; slug collision test passes.
 
 - [ ] **T5: Invitations (create, copy link, revoke)**
-  - Token generation and hashing, `createInvitation` returning the one-time link, members settings page with invite dialog and copy button, pending list with revoke, duplicate-pending replacement, already-a-member message.
+  - Token generation and hashing, `createInvitation` returning the one-time link, members settings page with invite dialog and copy button, pending list with revoke, duplicate-pending replacement (revoke any unaccepted invitation for the same org and email, including expired ones, before inserting), already-a-member message.
   - Done when: unit tests for token and hash pass; integration tests cover role restrictions (member/approver rejected, admin cannot invite owner); only the hash is stored (asserted).
 
 - [ ] **T6: Accept invitation**

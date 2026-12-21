@@ -29,6 +29,35 @@ jobs:
           done
           exit $status
 
+  db:
+    name: Database tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect Supabase project
+        id: detect
+        run: |
+          if [ -d supabase/tests/database ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
+        if: steps.detect.outputs.present == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        if: steps.detect.outputs.present == 'true'
+        run: npm ci
+      - name: Start local Supabase
+        if: steps.detect.outputs.present == 'true'
+        run: npx supabase start
+      - name: Run pgTAP tests
+        if: steps.detect.outputs.present == 'true'
+        run: npm run db:test
+      - name: Check generated types are up to date
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          npm run db:types
+          git diff --exit-code src/lib/db/database.types.ts
+
   app:
     name: Lint, typecheck, test
     runs-on: ubuntu-latest
