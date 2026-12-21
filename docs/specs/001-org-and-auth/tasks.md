@@ -19,7 +19,7 @@ One task per working session. Tick a task only when its tests pass. See `plan.md
   - Done when: integration test creates an org and owner membership; a non-member gets 404; slug collision test passes.
 
 - [ ] **T5: Invitations (create, copy link, revoke)**
-  - Token generation and hashing, `createInvitation` returning the one-time link, members settings page with invite dialog and copy button, pending list with revoke, duplicate-pending replacement, already-a-member message.
+  - Token generation and hashing, `createInvitation` returning the one-time link, members settings page with invite dialog and copy button, pending list with revoke, duplicate-pending replacement (revoke any unaccepted invitation for the same org and email, including expired ones, before inserting), already-a-member message.
   - Done when: unit tests for token and hash pass; integration tests cover role restrictions (member/approver rejected, admin cannot invite owner); only the hash is stored (asserted).
 
 - [ ] **T6: Accept invitation**

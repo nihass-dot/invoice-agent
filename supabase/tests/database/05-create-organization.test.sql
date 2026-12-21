@@ -1,6 +1,6 @@
 -- Spec 001: creating an organization makes the caller its owner, with a unique, route-safe slug.
 begin;
-select plan(13);
+select plan(15);
 
 select tests.create_user('dddddddd-0000-0000-0000-000000000001', 'alice@example.com');
 select tests.create_user('dddddddd-0000-0000-0000-000000000002', 'bob@example.com');
@@ -36,10 +36,17 @@ select matches(
 select results_eq(
   $$select char_length(slug) from public.create_organization(repeat('a', 60))$$,
   $$values (40)$$, 'long names produce a bounded slug');
+-- 39 letters, a space, then more text: truncating the slug at 40 characters lands on the hyphen.
+select results_eq(
+  $$select slug from public.create_organization(repeat('a', 39) || ' bcd')$$,
+  $$select repeat('a', 39)$$, 'truncating a long slug never leaves a trailing hyphen');
+select matches(
+  (select slug from public.create_organization(repeat('a', 39) || ' bcd')),
+  '^a{39}-[0-9a-f]{6}$', 'a colliding truncated slug gets a clean single-hyphen suffix');
 select throws_ok($$select public.create_organization('A')$$, 'P0001', 'invalid_organization_name', 'too-short names are rejected');
 select throws_ok($$select public.create_organization(repeat('a', 61))$$, 'P0001', 'invalid_organization_name', 'too-long names are rejected');
 select throws_ok($$select public.create_organization(null)$$, 'P0001', 'invalid_organization_name', 'a null name is rejected');
-select results_eq($$select count(*)::int from public.memberships$$, $$values (4)$$, 'one user can own several organizations');
+select results_eq($$select count(*)::int from public.memberships$$, $$values (6)$$, 'one user can own several organizations');
 
 select * from finish();
 rollback;

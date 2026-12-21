@@ -1,6 +1,6 @@
 -- Spec 001 rule 2: an organization always keeps at least one owner.
 begin;
-select plan(9);
+select plan(10);
 
 select tests.create_user('cccccccc-0000-0000-0000-000000000001', 'owner@example.com');
 select tests.create_user('cccccccc-0000-0000-0000-000000000002', 'admin@example.com');
@@ -43,6 +43,14 @@ select tests.act_as('cccccccc-0000-0000-0000-000000000002');
 select throws_ok(
   $$delete from public.memberships where user_id = 'cccccccc-0000-0000-0000-000000000002'$$,
   'P0001', 'last_owner', 'the new sole owner cannot leave either');
+
+-- Known limitation, pinned on purpose: deleting an auth user who is the sole owner fails.
+-- Account deletion is out of scope for spec 001; when it is added, transfer ownership or delete
+-- the organization first. Changing this behavior should be a deliberate decision, not an accident.
+reset role;
+select throws_ok(
+  $$delete from auth.users where id = 'cccccccc-0000-0000-0000-000000000002'$$,
+  'P0001', 'last_owner', 'deleting the sole owner''s account is blocked until ownership is handled');
 
 -- Deleting the whole organization must still work (cascade is not blocked) ----------------
 reset role;

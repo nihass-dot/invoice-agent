@@ -111,4 +111,6 @@ Structure checks (RLS enabled, no `anon` access, least-privilege grants, exact p
 - **Recursive RLS policies:** avoided by routing membership checks through `security definer` helpers.
 - **Open redirect in callback:** `next` validated as a relative path in a unit-tested helper.
 - **Token exposure:** only hashes stored; the raw link is shown once; never log it.
+- **Account deletion is blocked for a sole owner:** deleting an `auth.users` row cascades to `memberships`, and the last-owner trigger rejects it (`last_owner`). This is pinned by a test. Account deletion is out of scope for spec 001; when added, transfer ownership or delete the organization first.
+- **Expired invitations still count as pending:** the partial unique index cannot use `now()`, so an expired but never revoked invitation blocks a new one for the same org and email. T5's `createInvitation` must revoke any existing unaccepted invitation (expired or not) for that org and email in the same step, as the spec already requires ("replaced").
 - **Rollback:** migration is additive and isolated; revert by a down migration that drops the three tables, functions, and enum.

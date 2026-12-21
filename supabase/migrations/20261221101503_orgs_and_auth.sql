@@ -198,7 +198,9 @@ begin
     raise exception 'invalid_organization_name';
   end if;
 
-  base_slug := left(btrim(regexp_replace(lower(clean_name), '[^a-z0-9]+', '-', 'g'), '-'), 40);
+  -- Truncate first, then trim hyphens again: cutting at 40 characters can land on a hyphen,
+  -- which the slug CHECK rejects (and would turn "-" + suffix into a double hyphen).
+  base_slug := btrim(left(btrim(regexp_replace(lower(clean_name), '[^a-z0-9]+', '-', 'g'), '-'), 40), '-');
   if base_slug = '' then
     base_slug := 'workspace';
   end if;
