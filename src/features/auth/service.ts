@@ -4,7 +4,11 @@ import { signInSchema } from "./schema";
 /** What the service needs from the data layer. Implemented in repo.ts, faked in tests. */
 export type AuthRepoError = { status?: number; code?: string } | null;
 
+export type CurrentUser = { id: string; email: string | null };
+
 export interface AuthRepo {
+  /** Asks the auth server who the caller is (never trusts cookie contents alone). */
+  getUser(): Promise<CurrentUser | null>;
   sendMagicLink(email: string, redirectTo: string): Promise<AuthRepoError>;
   exchangeCodeForSession(code: string): Promise<AuthRepoError>;
   /** `global` revokes every session of the user; `local` only clears this browser's cookies. */
@@ -73,4 +77,9 @@ export async function signOut(deps: { repo: AuthRepo }): Promise<SignOutResult> 
 
   const localError = await deps.repo.signOut("local");
   return { ok: !localError, revokedEverywhere: false };
+}
+
+/** The verified signed-in user, or null. */
+export async function getCurrentUser(deps: { repo: AuthRepo }): Promise<CurrentUser | null> {
+  return deps.repo.getUser();
 }

@@ -14,9 +14,9 @@ One task per working session. Tick a task only when its tests pass. See `plan.md
   - Supabase clients (server, route-handler, proxy; the browser client is deferred until a client component needs it), `/sign-in` form with `requestMagicLink`, `/auth/callback` with safe `next` handling, `src/proxy.ts` redirect for unauthenticated users (Next 16 renamed middleware to proxy), plus a minimal sign-out and a placeholder `/onboarding` page so sign-in has somewhere to land.
   - Done when: unit tests for `next` validation and schema pass; e2e test signs in through the local test inbox; unauthenticated visit to `/acme/invoices` redirects to sign-in.
 
-- [ ] **T4: Create organization and onboarding**
+- [x] **T4: Create organization and onboarding**
   - `/onboarding` form, `createOrganization` action calling the RPC, redirect to `/[orgSlug]`, `[orgSlug]/layout` membership guard (404 for non-members).
-  - Done when: integration test creates an org and owner membership; a non-member gets 404; slug collision test passes.
+  - Done when: an e2e test creates an org and shows the caller as its owner (role read back through RLS); a non-member sees the not-found page, identical to an unknown org; the slug collision test passes. (The Vitest-against-Supabase integration harness is not built yet, so these are Playwright tests; the RPC itself is covered by `05-create-organization.test.sql`. The harness is a prerequisite of T5.)
 
 - [ ] **T5: Invitations (create, copy link, revoke)**
   - Token generation and hashing, `createInvitation` returning the one-time link, members settings page with invite dialog and copy button, pending list with revoke, duplicate-pending replacement (revoke any unaccepted invitation for the same org and email, including expired ones, before inserting), already-a-member message.

@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { signOutAction } from "@/features/auth/actions";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/features/auth/queries";
+import { CreateOrgForm } from "./create-org-form";
 
-// Placeholder landing page after sign-in. T4 replaces this with "create your organization".
+// Landing page after sign-in: create your first organization.
 //
 // Reading the session is request-time data (Cache Components), so everything that depends on the
 // user streams in behind <Suspense>. The static shell below is deliberately neutral: it contains
@@ -19,23 +20,18 @@ export default function OnboardingPage() {
 }
 
 async function SignedInContent() {
-  const supabase = await createSupabaseServerClient();
-  // getUser() asks the auth server to verify the token. Never rely on cookie contents alone.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Asks the auth server to verify the token. Never rely on cookie contents alone.
+  const user = await getCurrentUser();
 
   if (!user) redirect("/sign-in?next=%2Fonboarding");
 
   return (
     <>
-      <h1 className="text-3xl font-semibold tracking-tight">You are signed in</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">Create your organization</h1>
       <p className="text-zinc-600 dark:text-zinc-400">
         Signed in as <strong data-testid="signed-in-email">{user.email}</strong>
       </p>
-      <p className="text-sm text-zinc-500">
-        Organizations arrive in the next task (spec 001, T4).
-      </p>
+      <CreateOrgForm />
       <form action={signOutAction}>
         <button
           type="submit"
