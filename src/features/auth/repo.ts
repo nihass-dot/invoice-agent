@@ -8,6 +8,13 @@ export function createAuthRepo(supabase: { auth: SupabaseClient["auth"] }): Auth
   ): AuthRepoError => (error ? { status: error.status, code: error.code } : null);
 
   return {
+    async getUser() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      return user ? { id: user.id, email: user.email ?? null } : null;
+    },
+
     async sendMagicLink(email, redirectTo) {
       const { error } = await supabase.auth.signInWithOtp({
         email,

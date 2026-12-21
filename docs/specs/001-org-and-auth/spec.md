@@ -18,7 +18,7 @@ organizations they are members of. This is the tenancy foundation every later fe
 ## Rules and behavior
 1. Authentication uses Supabase Auth with **magic link (email OTP) only**. There are no passwords. First sign-in creates the account.
 2. Roles: `owner`, `admin`, `approver`, `member`. An organization always has at least one owner.
-3. Creating an organization requires a name (2 to 60 characters). A unique URL slug is generated from it.
+3. Creating an organization requires a name (2 to 60 characters). A unique URL slug is generated from it. A user can create at most 10 organizations (counted by creator), to limit abuse.
 4. **Invitations are copy-link.** The app does not send invitation emails. Creating an invitation shows a link
    (`/invite/<token>`) once, for the inviter to copy and share.
 5. Invitation tokens are random and single-use. Only a hash of the token is stored. Invitations expire after 7 days and can be revoked by owner/admin.

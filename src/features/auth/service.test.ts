@@ -9,6 +9,7 @@ import {
 
 function fakeRepo(overrides: Partial<AuthRepo> = {}): AuthRepo {
   return {
+    getUser: vi.fn(async () => null),
     sendMagicLink: vi.fn(async () => null as AuthRepoError),
     exchangeCodeForSession: vi.fn(async () => null as AuthRepoError),
     signOut: vi.fn(async () => null as AuthRepoError),
