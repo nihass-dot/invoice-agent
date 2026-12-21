@@ -1,0 +1,35 @@
+# 001 Tasks
+
+One task per working session. Tick a task only when its tests pass. See `plan.md` for design.
+
+- [ ] **T1: Scaffold app and local Supabase**
+  - Create the Next.js (TypeScript, App Router) app, install `@supabase/ssr`, `@supabase/supabase-js`, `zod`, Vitest, Playwright; `supabase init`; `src/lib/env.ts` validating env vars; `.env.example`; `lint`, `typecheck`, `test` scripts.
+  - Done when: `npm run dev` serves a placeholder page, `supabase start` works, and CI app job (lint, typecheck, test) passes with one trivial test.
+
+- [ ] **T2: Tenancy migration, RLS, and policy tests**
+  - Migration `0001_orgs_and_auth.sql`: enum, tables, helper functions, `create_organization`, `accept_invitation`, `ensure_one_owner` trigger, RLS policies. pgTAP tests. Generate types.
+  - Done when: `supabase db reset` and `supabase test db` pass, covering cross-tenant isolation on all three tables, role rules, last-owner protection, and every invitation RPC outcome.
+
+- [ ] **T3: Magic-link sign-in and route protection**
+  - Supabase clients (server, browser, middleware), `/sign-in` form with `requestMagicLink`, `/auth/callback` with safe `next` handling, middleware redirect for unauthenticated users.
+  - Done when: unit tests for `next` validation and schema pass; e2e test signs in through the local test inbox; unauthenticated visit to `/acme/invoices` redirects to sign-in.
+
+- [ ] **T4: Create organization and onboarding**
+  - `/onboarding` form, `createOrganization` action calling the RPC, redirect to `/[orgSlug]`, `[orgSlug]/layout` membership guard (404 for non-members).
+  - Done when: integration test creates an org and owner membership; a non-member gets 404; slug collision test passes.
+
+- [ ] **T5: Invitations (create, copy link, revoke)**
+  - Token generation and hashing, `createInvitation` returning the one-time link, members settings page with invite dialog and copy button, pending list with revoke, duplicate-pending replacement, already-a-member message.
+  - Done when: unit tests for token and hash pass; integration tests cover role restrictions (member/approver rejected, admin cannot invite owner); only the hash is stored (asserted).
+
+- [ ] **T6: Accept invitation**
+  - `/invite/[token]` landing page (prompts sign-in if needed and preserves the link), `acceptInvitation` action calling the RPC, friendly errors for expired, revoked, used, wrong email.
+  - Done when: e2e test has user B accept in a second browser context; mismatched-email, expired, revoked, and reused cases create no membership.
+
+- [ ] **T7: Member management and org switcher**
+  - Members table with change role and remove, leave organization, last-owner protection messages, org switcher listing the user's organizations.
+  - Done when: integration and policy tests cover owner/admin/member permissions and last-owner rules; switcher shows only the user's organizations.
+
+- [ ] **T8: Hardening and sign-off**
+  - Review checklist: every table has RLS and a policy test, no service-role key in request paths, no secrets or tokens in logs, `docs/progress.md` updated, spec status set to `implemented`.
+  - Done when: full CI is green and each acceptance criterion in `spec.md` has a named passing test noted in this file.
