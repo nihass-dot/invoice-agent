@@ -37,12 +37,17 @@ Week 1: planning and scaffolding complete. Next: implement spec 001, starting wi
       errors (wrong email names only the domain; an existing member is redirected into the organization),
       `referrer: no-referrer` and `noindex` on the page. pgTAP 09, integration and e2e tests.
 
+- [x] 001 T7: member management and org switcher. `list_members` function (roster with emails for members of
+      that org only), `features/members` (change role, remove, leave; the database `last_owner` rule becomes a
+      friendly message), roster on the members page, org switcher in the header, "Your organizations" on
+      onboarding, pgTAP 10. 129 unit, 148 pgTAP, 34 integration, 27 e2e tests.
+
 ## In progress
 - [ ] None
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
-- [ ] 001 T7: member management and org switcher
+- [ ] 001 T8: hardening and sign-off (spec status to `implemented`)
 - [ ] Decide when to create/link the hosted Supabase project (see docs/dev-setup.md checklist)
 
 ## Notes

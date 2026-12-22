@@ -12,6 +12,8 @@ export interface OrgRepo {
   ): Promise<{ org: OrgSummary | null; error: { message?: string } | null }>;
   /** The caller's membership in the organization with this slug, or null. Throws on DB errors. */
   findMembership(slug: string, userId: string): Promise<Membership | null>;
+  /** Every organization the user belongs to, with their role. Throws on DB errors. */
+  listForUser(userId: string): Promise<Membership[]>;
 }
 
 export type CreateOrganizationResult =
@@ -49,4 +51,13 @@ export async function findMembership(
 ): Promise<Membership | null> {
   if (!orgSlugSchema.safeParse(input.slug).success) return null;
   return deps.repo.findMembership(input.slug, input.userId);
+}
+
+/** The organizations a user belongs to (for the switcher), sorted by name. Only their own. */
+export async function listMyOrganizations(
+  input: { userId: string },
+  deps: { repo: OrgRepo },
+): Promise<Membership[]> {
+  const rows = await deps.repo.listForUser(input.userId);
+  return [...rows].sort((a, b) => a.org.name.localeCompare(b.org.name, undefined, { sensitivity: "base" }));
 }

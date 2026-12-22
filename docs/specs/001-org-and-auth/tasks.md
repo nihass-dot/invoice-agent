@@ -28,9 +28,10 @@ One task per working session. Tick a task only when its tests pass. See `plan.md
   - Delivered as: migration `20261221160000_accept_invitation_details.sql` (error DETAIL: invited email domain only, org slug for an existing member), `/invite/[token]` page and `acceptInvitationAction`, `acceptInvitation` service. Accepting is a button press (POST), never a page load, so link scanners cannot use up an invitation.
   - Done when: e2e test has user B accept in a second browser context; mismatched-email, expired, revoked, and reused cases create no membership. Met: e2e covers signed-out sign-in round trip, wrong email, revoked and reused; integration covers wrong email, reused, revoked and unknown; expired is covered in pgTAP 06 (an expired invitation cannot be created through the app).
 
-- [ ] **T7: Member management and org switcher**
+- [x] **T7: Member management and org switcher**
   - Members table with change role and remove, leave organization, last-owner protection messages, org switcher listing the user's organizations.
-  - Done when: integration and policy tests cover owner/admin/member permissions and last-owner rules; switcher shows only the user's organizations.
+  - Delivered as: migration `20261221170000_list_members.sql` (`list_members`, see plan), `features/members` (permissions, service, actions), roster with role menu / remove / leave on `/[orgSlug]/settings/members`, `OrgSwitcher` in the org header, "Your organizations" list on `/onboarding`, pgTAP `10-list-members.test.sql`, `members.int.test.ts`, `e2e/members.spec.ts`.
+  - Done when: integration and policy tests cover owner/admin/member permissions and last-owner rules; switcher shows only the user's organizations. Met: integration covers role change/remove/leave per role and the last-owner rules (including the friendly message); e2e covers an owner promoting then removing a member (who then loses access), a member leaving, the sole owner being refused, an admin having no controls over the owner, and the switcher listing only the user's own organizations.
 
 - [ ] **T8: Hardening and sign-off**
   - Review checklist: every table has RLS and a policy test, no service-role key in request paths, no secrets or tokens in logs, `docs/progress.md` updated, spec status set to `implemented`.

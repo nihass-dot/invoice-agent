@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createOrganization,
   findMembership,
+  listMyOrganizations,
   type OrgRepo,
   type OrgSummary,
 } from "./service";
@@ -12,6 +13,7 @@ function fakeRepo(overrides: Partial<OrgRepo> = {}): OrgRepo {
   return {
     createOrganization: vi.fn(async () => ({ org: acme, error: null })),
     findMembership: vi.fn(async () => null),
+    listForUser: vi.fn(async () => []),
     ...overrides,
   };
 }
@@ -80,5 +82,23 @@ describe("findMembership", () => {
       expect(await findMembership({ slug, userId: "u1" }, { repo })).toBeNull();
       expect(repo.findMembership).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe("listMyOrganizations", () => {
+  it("returns the caller's organizations sorted by name, ignoring case", async () => {
+    const rows = [
+      { org: { id: "3", name: "zeta", slug: "zeta" }, role: "member" as const },
+      { org: { id: "1", name: "Acme", slug: "acme" }, role: "owner" as const },
+      { org: { id: "2", name: "beta", slug: "beta" }, role: "admin" as const },
+    ];
+    const repo = fakeRepo({ listForUser: vi.fn(async () => rows) });
+    const result = await listMyOrganizations({ userId: "u1" }, { repo });
+    expect(result.map((entry) => entry.org.name)).toEqual(["Acme", "beta", "zeta"]);
+    expect(repo.listForUser).toHaveBeenCalledWith("u1");
+  });
+
+  it("returns an empty list for a user with no organizations", async () => {
+    expect(await listMyOrganizations({ userId: "u1" }, { repo: fakeRepo() })).toEqual([]);
   });
 });

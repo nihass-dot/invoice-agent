@@ -1,10 +1,14 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { getCurrentUser } from "@/features/auth/queries";
 import { getPendingInvitations } from "@/features/invitations/queries";
+import { getMembers } from "@/features/members/queries";
+import { canChangeRole, canRemoveMember } from "@/features/members/permissions";
 import { canInviteRole, canManageInvitations } from "@/features/invitations/permissions";
 import { getMembershipForSlug } from "@/features/organizations/queries";
 import type { OrgRole } from "@/features/organizations/service";
 import { InviteForm } from "./invite-form";
+import { LeaveButton, RemoveButton, RoleForm } from "./member-controls";
 import { RevokeButton } from "./revoke-button";
 
 const ALL_ROLES: OrgRole[] = ["member", "approver", "admin", "owner"];
@@ -31,11 +35,76 @@ async function Invitations({
   const membership = await getMembershipForSlug(orgSlug);
   if (!membership) notFound();
 
+  const user = await getCurrentUser();
+  const members = await getMembers(membership.org.id);
+  const roster = (
+    <section className="flex flex-col gap-3" aria-labelledby="people-heading">
+      <h2 id="people-heading" className="text-xl font-semibold">
+        People
+      </h2>
+      <ul className="flex flex-col divide-y divide-zinc-200 dark:divide-zinc-800" data-testid="member-list">
+        {members.map((member) => {
+          const isSelf = member.userId === user?.id;
+          const roleOptions = ALL_ROLES.filter(
+            (role) => role === member.role || canChangeRole(membership.role, member.role, role),
+          );
+          const canEditRole = roleOptions.length > 1;
+          return (
+            <li
+              key={member.userId}
+              data-testid={`member-${member.email}`}
+              className="flex flex-wrap items-center justify-between gap-2 py-3"
+            >
+              <div className="flex flex-col">
+                <span className="font-medium">
+                  {member.email}
+                  {isSelf && <span className="ml-2 text-sm text-zinc-500">(you)</span>}
+                </span>
+                <span className="text-sm text-zinc-600 dark:text-zinc-400">
+                  joined {member.joinedAt.slice(0, 10)}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                {canEditRole ? (
+                  <RoleForm
+                    orgSlug={membership.org.slug}
+                    userId={member.userId}
+                    email={member.email}
+                    current={member.role}
+                    options={roleOptions}
+                  />
+                ) : (
+                  <span className="text-sm" data-testid={`role-${member.email}`}>
+                    {member.role}
+                  </span>
+                )}
+                {isSelf ? (
+                  <LeaveButton orgSlug={membership.org.slug} />
+                ) : (
+                  canRemoveMember(membership.role, member.role, false) && (
+                    <RemoveButton
+                      orgSlug={membership.org.slug}
+                      userId={member.userId}
+                      email={member.email}
+                    />
+                  )
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+
   if (!canManageInvitations(membership.role)) {
     return (
-      <p className="text-zinc-600 dark:text-zinc-400">
-        Only owners and admins can invite people to {membership.org.name}.
-      </p>
+      <>
+        {roster}
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Only owners and admins can invite people to {membership.org.name}.
+        </p>
+      </>
     );
   }
 
@@ -44,6 +113,7 @@ async function Invitations({
 
   return (
     <>
+      {roster}
       <section className="flex flex-col gap-3" aria-labelledby="invite-heading">
         <h2 id="invite-heading" className="text-xl font-semibold">
           Invite someone

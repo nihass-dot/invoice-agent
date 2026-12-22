@@ -64,6 +64,8 @@ Server actions (return `{ ok: true, data } | { ok: false, error }`; never throw 
 
 `create_invitation(org, invite_email, invite_role, hash)` (T5, migration `20261221150000_create_invitation.sql`) is the only path the app uses to create invitations. It is `security definer` because the already-member check reads `auth.users`, and it does everything atomically: caller must be owner or admin (only an owner may invite an owner), refuse an email that belongs to a member, revoke any earlier unaccepted invitation for the same org and email (expired ones included), insert. It takes the token **hash**, returns only `inv_id, inv_email, inv_role, inv_expires_at`, and raises stable codes: `not_authenticated`, `forbidden` (also for an unknown org, so it cannot probe), `invalid_email`, `invalid_token_hash`, `already_member`. The direct-insert policy from T2 remains as defense in depth. Revoking is a direct update of `revoked_at` under RLS (an admin cannot revoke an owner invitation).
 
+`list_members(org)` (T7, migration `20261221170000_list_members.sql`) returns `member_id, member_email, member_role, joined_at` for the roster. It is `security definer` only because member emails live in `auth.users`, which clients cannot read. It raises `forbidden` (42501) for a non-member or an unknown org (indistinguishable), and orders owner, admin, approver, member, then email. **Decision:** every member of an organization may see the roster with emails (not only owners and admins); the people are already colleagues in the same tenant, and the roster is how a member knows who to ask. Changing a role and removing a member are direct updates and deletes under the existing RLS policies; the app only hides controls the policies would reject. The org switcher lists the signed-in user's own memberships (RLS already limits `memberships` select to rows of organizations the user is in, so it also never lists anyone else's).
+
 Invitation token flow: server generates 32 random bytes, base64url-encodes it as the raw token,
 stores `sha256(token)` as lowercase hex in `token_hash` (UTF-8 bytes of the token), and returns
 `${APP_URL}/invite/${token}` once. The accept path passes the **raw** token to `accept_invitation`,
@@ -102,9 +104,10 @@ Every acceptance criterion in `spec.md` maps to at least one policy, unit, or e2
 | Valid invitation accepted by matching email | `06-accept-invitation.test.sql` | T2 (done) |
 | Different email cannot use the link | `06-accept-invitation.test.sql` | T2 (done) |
 | Expired, revoked, or used invitation creates no membership | `06-accept-invitation.test.sql` | T2 (done) |
-| Member or approver cannot invite, remove, or change roles | `03-role-rules.test.sql` | T2 (done) |
-| Admin cannot invite an owner or change an owner | `03-role-rules.test.sql` | T2 (done) |
-| Only owner cannot leave or be demoted | `04-last-owner.test.sql` | T2 (done) |
+| Member or approver cannot invite, remove, or change roles | `03-role-rules.test.sql`; `members.int.test.ts`; `e2e/members.spec.ts` (no controls shown to a plain member) | T2 / T7 (done) |
+| Admin cannot invite an owner or change an owner | `03-role-rules.test.sql`; `members.int.test.ts`; `e2e/members.spec.ts` | T2 / T7 (done) |
+| Only owner cannot leave or be demoted | `04-last-owner.test.sql`; `members.int.test.ts`; `e2e/members.spec.ts` (friendly message) | T2 / T7 (done) |
+| Roster visible to members of that organization only; switcher lists only your organizations | `10-list-members.test.sql`; `members.int.test.ts`; `e2e/members.spec.ts` | T7 (done) |
 | External `next` redirect is ignored | unit | T3 |
 
 Structure checks (RLS enabled, no `anon` access, least-privilege grants, exact policy list) live in

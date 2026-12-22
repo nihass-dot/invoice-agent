@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { signOutAction } from "@/features/auth/actions";
 import { getCurrentUser } from "@/features/auth/queries";
 import { getMembershipForSlug } from "@/features/organizations/queries";
+import { OrgSwitcher } from "./org-switcher";
 
 // Membership guard for everything under /[orgSlug]. The session and `params` are request-time data
 // (Cache Components), so the guard streams behind <Suspense>; the shell above it is neutral and
@@ -41,6 +42,7 @@ async function OrgGuard({
           <Link href={`/${membership.org.slug}`} className="font-semibold" data-testid="org-name">
             {membership.org.name}
           </Link>
+          <OrgSwitcher currentSlug={membership.org.slug} />
           <Link
             href={`/${membership.org.slug}/settings/members`}
             className="text-sm text-zinc-600 underline dark:text-zinc-400"

@@ -121,6 +121,11 @@ isOneToOne: false
 "is_org_member":
 { Args: { "org": string }; Returns: boolean
                            },
+"list_members":
+{ Args: { "org": string }; Returns: {
+              "joined_at": string,"member_email": string,"member_id": string,"member_role": Database["public"]['Enums']["org_role"]
+            }[]
+                           },
 "org_role_of":
 { Args: { "org": string }; Returns: Database["public"]['Enums']["org_role"]
                            },

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createOrganization, signInNewUser, uniqueOrgName } from "./helpers/auth";
+import { inviteRole } from "./helpers/members";
 
 async function openMembersPage(page: Page) {
   await page.getByRole("link", { name: "Members" }).click();
@@ -8,7 +9,7 @@ async function openMembersPage(page: Page) {
 
 async function invite(page: Page, email: string, role?: string) {
   await page.getByLabel("Email").fill(email);
-  if (role) await page.getByLabel("Role").selectOption(role);
+  if (role) await inviteRole(page).selectOption(role);
   await page.getByRole("button", { name: "Create invitation" }).click();
 }
 

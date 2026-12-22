@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createOrganization, newSignedInUser, uniqueOrgName } from "./helpers/auth";
+import { inviteRole } from "./helpers/members";
 import { uniqueEmail, waitForMagicLink } from "./helpers/mailpit";
 
 /** An owner with a fresh organization, ready to invite. Returns the page on the members screen. */
@@ -15,7 +16,7 @@ async function ownerWithOrg(browser: Browser) {
 
 async function createInvite(page: Page, email: string, role: string) {
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Role").selectOption(role);
+  await inviteRole(page).selectOption(role);
   await page.getByRole("button", { name: "Create invitation" }).click();
   const link = page.getByTestId("invitation-link");
   await expect(link).toHaveValue(/\/invite\//);

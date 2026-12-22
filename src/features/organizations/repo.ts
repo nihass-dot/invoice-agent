@@ -26,5 +26,19 @@ export function createOrgRepo(supabase: SupabaseClient<Database>): OrgRepo {
       const { organizations: org, role } = data;
       return { org: { id: org.id, name: org.name, slug: org.slug }, role };
     },
+
+    async listForUser(userId) {
+      // Filter on the caller's own rows: RLS lets members read every membership of their
+      // organizations, so without `user_id` this would list colleagues' memberships too.
+      const { data, error } = await supabase
+        .from("memberships")
+        .select("role, organizations!inner(id, name, slug)")
+        .eq("user_id", userId);
+      if (error) throw new Error(`Could not load organizations: ${error.message}`);
+      return data.map(({ organizations: org, role }) => ({
+        org: { id: org.id, name: org.name, slug: org.slug },
+        role,
+      }));
+    },
   };
 }

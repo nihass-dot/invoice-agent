@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { signOutAction } from "@/features/auth/actions";
+import Link from "next/link";
 import { getCurrentUser } from "@/features/auth/queries";
+import { getMyOrganizations } from "@/features/organizations/queries";
 import { CreateOrgForm } from "./create-org-form";
 
 // Landing page after sign-in: create your first organization.
@@ -25,9 +27,30 @@ async function SignedInContent() {
 
   if (!user) redirect("/sign-in?next=%2Fonboarding");
 
+  const organizations = await getMyOrganizations();
+
   return (
     <>
-      <h1 className="text-3xl font-semibold tracking-tight">Create your organization</h1>
+      {organizations.length > 0 && (
+        <section className="flex flex-col gap-2" aria-labelledby="mine-heading">
+          <h2 id="mine-heading" className="text-xl font-semibold">
+            Your organizations
+          </h2>
+          <ul className="flex flex-col gap-1" data-testid="my-organizations">
+            {organizations.map(({ org, role }) => (
+              <li key={org.id}>
+                <Link href={`/${org.slug}`} className="underline">
+                  {org.name}
+                </Link>{" "}
+                <span className="text-sm text-zinc-500">{role}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <h1 className="text-3xl font-semibold tracking-tight">
+        {organizations.length > 0 ? "Create another organization" : "Create your organization"}
+      </h1>
       <p className="text-zinc-600 dark:text-zinc-400">
         Signed in as <strong data-testid="signed-in-email">{user.email}</strong>
       </p>
