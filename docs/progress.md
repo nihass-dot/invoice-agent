@@ -3,7 +3,7 @@
 Update at the end of every working session. A new session reads this first.
 
 ## Current phase
-Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice upload) is implemented (T1 to T7); it becomes final when CI on its pull request is green.
+Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice upload) is implemented (T1 to T7); merged in PR #8 with CI green.
 
 ## Done
 - [x] Repo docs skeleton: constitution, brief, architecture, ADRs, spec template
@@ -90,7 +90,8 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       cleanup (operations spec; deleting an organization orphans its files), spec 003 must re-verify stored files.
 
 ## In progress
-- [ ] Open the pull request for `feat/002-invoice-upload` into `main` and confirm the 4 CI checks are green
+- [ ] Spec 003 (invoice extraction) drafted on branch `docs/003-extraction-spec`: spec, plan, tasks and ADR 0005
+      (proposed). Needs review of its five open questions before status becomes `reviewed`; no code yet.
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
