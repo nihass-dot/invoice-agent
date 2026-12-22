@@ -107,13 +107,29 @@ are invisible and bounded, because the insert policy needs a row and rows are ca
   constants `MAX_INVOICE_BYTES` (4 MiB) and `MAX_DISPLAY_NAME_LENGTH` (200). `cleanDisplayName` takes `unknown` because
   it reads form data. No dependency is added (Node's `crypto` and a few byte comparisons are enough).
 - `schema.ts` (Zod): `orgSlug`, `invoiceId` (uuid), `page` (integer from 1).
-- Server actions (never throw to the client): `uploadInvoiceAction` (state: `error { message }`, `duplicate
-  { invoiceId, message }`, or redirect to the new invoice), `deleteInvoiceAction`.
+- `service.ts` (built in T3): `uploadInvoice({ orgId, file: { bytes, name } }, { repo })` never throws and returns
+  `{ ok: true, invoiceId }` or `{ ok: false, reason }` with reason one of `invalid_input`, `empty`, `too_large`,
+  `unsupported_type`, `duplicate` (plus `invoiceId` of the finished first copy), `duplicate_in_progress` (the first
+  copy is still uploading: no link), `too_many_pending`, `invoice_limit`, `storage_limit`, `forbidden`, `try_again`
+  (finish found the pending row gone), `unavailable`. `InvoiceRepo` (`createPending`, `storeFile`, `finish`,
+  `removeFile`, `abort`) is the seam: `repo.ts` is the only code touching Supabase and Storage, tests use a fake.
+  After any failure once the row exists: remove the file (one retry after a short pause), then abort; if the file
+  cannot be removed the row is left on purpose (it keeps counting, and the database refuses to abort it). Known
+  gap until the operations spec: such a row keeps its hash as "in progress" and counts towards the member's 5
+  pending uploads; the messages tell the person to ask an owner or admin, who can remove the stale file (storage
+  policy) after 10 minutes, but there is no screen for it yet.
+- Server actions (never throw to the client): `uploadInvoiceAction` (form fields `orgSlug`, `file`; state: `error
+  { message }`, `duplicate { invoiceId | null, message }`, or `done { invoiceId }`; the form in T4 decides where to
+  go next), `deleteInvoiceAction` (T6). The organization comes from the slug and the caller's verified membership.
+  Messages for every reason live in `messages.ts`.
 - Download is a route handler, `GET /[orgSlug]/invoices/[invoiceId]/download`: reads `request` first, checks the
   user can see the row (RLS), then redirects to `createSignedUrl(path, 60, { download: fileName })`. A plain link
   works without JavaScript and the signed URL is never rendered into the page.
-- `next.config`: raise the server-action body limit to a little above 4 MB (default 1 MB). Confirm the exact
-  option in `node_modules/next/dist/docs/` first, as CLAUDE.md requires.
+- `next.config`: `experimental.serverActions.bodySizeLimit` is `"4.5mb"` (default 1 MB; confirmed in
+  `node_modules/next/dist/docs/app/api-reference/config/next-config-js/serverActions.md`): room for a 4 MiB file plus
+  the form's overhead, under the roughly 4.5 MB request cap of the free hosting tiers. The action also refuses a
+  file over 4 MiB before reading it into memory. The real 4 MiB path through the action is exercised by the
+  browser test in T4.
 
 ## Components touched
 - New `src/features/invoices/` (`schema`, `file`, `service`, `repo`, `queries`, `actions`, `permissions`, tests).

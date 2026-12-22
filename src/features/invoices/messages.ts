@@ -1,0 +1,19 @@
+import type { UploadFailure } from "./service";
+
+/** What the person sees for each way an upload can fail. Plain words, no internal codes. */
+export const UPLOAD_MESSAGES: Record<UploadFailure, string> = {
+  invalid_input: "That upload was not valid. Reload the page and try again.",
+  empty: "That file is empty. Choose a PDF, PNG or JPEG invoice.",
+  too_large: "That file is larger than 4 MB. Choose a smaller PDF, PNG or JPEG.",
+  unsupported_type: "Only PDF, PNG and JPEG files can be uploaded, and this file's content is not one of those.",
+  duplicate: "This file has already been uploaded to this organization.",
+  duplicate_in_progress:
+    "This file is already being uploaded. Wait a minute, then check the invoice list. If this keeps happening, ask an owner or admin for help.",
+  too_many_pending:
+    "You already have several uploads in progress. Wait for them to finish, then try again. If none are running, ask an owner or admin for help.",
+  invoice_limit: "This organization has reached its limit of 200 invoices. An owner or admin can delete one to make room.",
+  storage_limit: "This organization has reached its 200 MB storage limit. An owner or admin can delete an invoice to make room.",
+  forbidden: "You do not have permission to upload invoices to this organization.",
+  try_again: "The upload took too long and was cancelled. Please try again.",
+  unavailable: "Something went wrong. Check the invoice list before trying again, in case the upload did finish.",
+};

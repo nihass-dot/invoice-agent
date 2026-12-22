@@ -1,0 +1,48 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/db/database.types";
+import type { InvoiceRepo } from "./service";
+
+const BUCKET = "invoices";
+
+/** The only place in the invoices feature that talks to Supabase (database and Storage). */
+export function createInvoiceRepo(supabase: SupabaseClient<Database>): InvoiceRepo {
+  return {
+    async createPending(input) {
+      const { data, error } = await supabase.rpc("create_invoice", {
+        org: input.orgId,
+        invoice_file_name: input.fileName,
+        invoice_content_type: input.contentType,
+        invoice_size_bytes: input.sizeBytes,
+        invoice_sha256: input.sha256,
+      });
+      // The database reports its rule as the error message (a stable code) and, for a duplicate, the
+      // first invoice's id as the error detail.
+      if (error) return { ok: false, code: error.message, detail: error.details || null };
+      const row = data?.[0];
+      if (!row) return { ok: false, code: "no_result", detail: null };
+      return { ok: true, invoiceId: row.invoice_id, path: row.storage_path };
+    },
+
+    async storeFile(path, bytes, contentType) {
+      // No upsert: a stored file is never overwritten.
+      const { error } = await supabase.storage.from(BUCKET).upload(path, bytes, { contentType, upsert: false });
+      return { error: error ? { message: error.message } : null };
+    },
+
+    async finish(invoiceId) {
+      const { error } = await supabase.rpc("finish_invoice_upload", { invoice: invoiceId });
+      return { error: error ? { message: error.message } : null };
+    },
+
+    async removeFile(path) {
+      const { data, error } = await supabase.storage.from(BUCKET).remove([path]);
+      if (error) return { removed: false, error: { message: error.message } };
+      return { removed: data.length > 0, error: null };
+    },
+
+    async abort(invoiceId) {
+      const { error } = await supabase.rpc("abort_invoice_upload", { invoice: invoiceId });
+      return { error: error ? { message: error.message } : null };
+    },
+  };
+}
