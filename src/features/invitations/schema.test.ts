@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createInvitationSchema, revokeInvitationSchema } from "./schema";
+import { acceptInvitationSchema, createInvitationSchema, revokeInvitationSchema } from "./schema";
+import { generateInvitationToken } from "./token";
 
 const orgId = "11111111-1111-4111-8111-111111111111";
 
@@ -33,5 +34,19 @@ describe("revokeInvitationSchema", () => {
     expect(revokeInvitationSchema.safeParse({ invitationId: orgId }).success).toBe(true);
     expect(revokeInvitationSchema.safeParse({ invitationId: "x" }).success).toBe(false);
     expect(revokeInvitationSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe("acceptInvitationSchema", () => {
+  it("accepts the tokens this app generates", () => {
+    for (let i = 0; i < 50; i++) {
+      expect(acceptInvitationSchema.safeParse({ token: generateInvitationToken() }).success).toBe(true);
+    }
+  });
+
+  it("rejects anything that cannot be a token, so odd URL text never reaches the database", () => {
+    for (const token of ["", "short", "a".repeat(31), "a".repeat(129), `${"a".repeat(40)}!`, `${"a".repeat(40)} x`, `${"a".repeat(40)}/..`, "%2e".repeat(20), undefined, null, 42]) {
+      expect(acceptInvitationSchema.safeParse({ token }).success, String(token)).toBe(false);
+    }
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  acceptInvitation,
   createInvitation,
   listPendingInvitations,
   revokeInvitation,
@@ -20,6 +21,7 @@ function fakeRepo(overrides: Partial<InvitationRepo> = {}): InvitationRepo {
     create: vi.fn(async () => ({ invitation: stored, error: null })),
     listPending: vi.fn(async () => []),
     revoke: vi.fn(async () => ({ revoked: true, error: null })),
+    accept: vi.fn(async () => ({ accepted: { orgSlug: "acme", role: "member" as const }, error: null })),
     ...overrides,
   };
 }
@@ -137,5 +139,64 @@ describe("revokeInvitation", () => {
 
     const failing = fakeRepo({ revoke: vi.fn(async () => ({ revoked: false, error: { message: "boom" } })) });
     expect(await revokeInvitation({ orgId, invitationId }, "owner", { repo: failing })).toEqual({ ok: false, reason: "unavailable" });
+  });
+});
+
+describe("acceptInvitation", () => {
+  const token = "A".repeat(43);
+
+  it("passes the raw token to the repo and returns where to go", async () => {
+    const repo = fakeRepo();
+    expect(await acceptInvitation({ token }, { repo })).toEqual({ ok: true, orgSlug: "acme", role: "member" });
+    expect(repo.accept).toHaveBeenCalledWith(token);
+  });
+
+  it("rejects a malformed token without calling the repo", async () => {
+    for (const bad of ["", "x", "a b".repeat(20), null, undefined, 5]) {
+      const repo = fakeRepo();
+      expect(await acceptInvitation({ token: bad }, { repo })).toEqual({ ok: false, reason: "invalid_link" });
+      expect(repo.accept).not.toHaveBeenCalled();
+    }
+  });
+
+  it("maps database codes to reasons and carries only the allowed details", async () => {
+    const fail = (message: string, details?: string) =>
+      fakeRepo({ accept: vi.fn(async () => ({ accepted: null, error: { message, details } })) });
+    const run = (repo: InvitationRepo) => acceptInvitation({ token }, { repo });
+
+    expect(await run(fail("invitation_not_found"))).toEqual({ ok: false, reason: "not_found" });
+    expect(await run(fail("invitation_email_mismatch", "corp.example.org"))).toEqual({
+      ok: false, reason: "wrong_email", domain: "corp.example.org",
+    });
+    expect(await run(fail("invitation_used"))).toEqual({ ok: false, reason: "used" });
+    expect(await run(fail("invitation_revoked"))).toEqual({ ok: false, reason: "revoked" });
+    expect(await run(fail("invitation_expired"))).toEqual({ ok: false, reason: "expired" });
+    expect(await run(fail("already_member", "acme"))).toEqual({ ok: false, reason: "already_member", orgSlug: "acme" });
+    expect(await run(fail("not_authenticated"))).toEqual({ ok: false, reason: "not_authenticated" });
+    expect(await run(fail("boom"))).toEqual({ ok: false, reason: "unavailable" });
+  });
+
+  it("never passes on anything that looks like a full email address", async () => {
+    const repo = fakeRepo({
+      accept: vi.fn(async () => ({
+        accepted: null,
+        error: { message: "invitation_email_mismatch", details: "someone@corp.example.org" },
+      })),
+    });
+    // A malformed detail is dropped rather than shown.
+    expect(await acceptInvitation({ token }, { repo })).toEqual({ ok: false, reason: "wrong_email", domain: null });
+  });
+
+  it("falls back safely when an expected detail is missing or malformed", async () => {
+    const mismatch = fakeRepo({ accept: vi.fn(async () => ({ accepted: null, error: { message: "invitation_email_mismatch" } })) });
+    expect(await acceptInvitation({ token }, { repo: mismatch })).toEqual({ ok: false, reason: "wrong_email", domain: null });
+
+    const member = fakeRepo({ accept: vi.fn(async () => ({ accepted: null, error: { message: "already_member", details: "../evil" } })) });
+    expect(await acceptInvitation({ token }, { repo: member })).toEqual({ ok: false, reason: "already_member", orgSlug: null });
+  });
+
+  it("treats an empty successful answer as unavailable", async () => {
+    const repo = fakeRepo({ accept: vi.fn(async () => ({ accepted: null, error: null })) });
+    expect(await acceptInvitation({ token }, { repo })).toEqual({ ok: false, reason: "unavailable" });
   });
 });

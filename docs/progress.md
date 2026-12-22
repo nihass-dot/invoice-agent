@@ -30,14 +30,19 @@ Week 1: planning and scaffolding complete. Next: implement spec 001, starting wi
       pending incl. expired, insert; takes the hash only), `features/invitations`, members page
       (`/[orgSlug]/settings/members`: invite form, one-time link with copy button, pending list, revoke),
       Vitest integration harness (`npm run test:integration`), pgTAP 08. 100 unit, 133 pgTAP,
-      16 integration, 18 e2e tests. Invitation links point at `/invite/<token>`, built in T6.
+      16 integration, 18 e2e tests. Invitation links point at `/invite/<token>`.
+
+- [x] 001 T6: accept invitation. `/invite/[token]` (signed-out visitors sign in and return to the link;
+      accepting is a POST button, so link scanners cannot consume it), `acceptInvitation` service with friendly
+      errors (wrong email names only the domain; an existing member is redirected into the organization),
+      `referrer: no-referrer` and `noindex` on the page. pgTAP 09, integration and e2e tests.
 
 ## In progress
 - [ ] None
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
-- [ ] 001 T6: accept invitation (`/invite/[token]` page, `acceptInvitation` action, friendly errors)
+- [ ] 001 T7: member management and org switcher
 - [ ] Decide when to create/link the hosted Supabase project (see docs/dev-setup.md checklist)
 
 ## Notes

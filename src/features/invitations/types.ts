@@ -14,3 +14,9 @@ export type RevokeInvitationState =
   | { status: "revoked" };
 
 export const initialRevokeInvitationState: RevokeInvitationState = { status: "idle" };
+
+export type AcceptInvitationState =
+  | { status: "idle" }
+  | { status: "error"; message: string };
+
+export const initialAcceptInvitationState: AcceptInvitationState = { status: "idle" };

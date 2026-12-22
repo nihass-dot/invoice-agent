@@ -57,5 +57,23 @@ export function createInvitationRepo(supabase: SupabaseClient<Database>): Invita
       if (error) return { revoked: false, error: { message: error.message } };
       return { revoked: data.length > 0, error: null };
     },
+
+    async accept(token) {
+      const { data, error } = await supabase.rpc("accept_invitation", { invitation_token: token });
+      if (error) return { accepted: null, error: { message: error.message, details: error.details } };
+
+      // The caller is now a member, so RLS lets them read the organization's slug.
+      const { data: org, error: orgError } = await supabase
+        .from("organizations")
+        .select("slug")
+        .eq("id", data.org_id)
+        .single();
+      if (orgError) {
+        // They did join; only the redirect target is missing. Report it as an error the service
+        // maps to "unavailable"; opening the link again says it was already used.
+        return { accepted: null, error: { message: orgError.message } };
+      }
+      return { accepted: { orgSlug: org.slug, role: data.role }, error: null };
+    },
   };
 }

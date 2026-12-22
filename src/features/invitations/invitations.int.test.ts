@@ -3,7 +3,7 @@ import { createOrgRepo } from "@/features/organizations/repo";
 import { createOrganization, type OrgRole } from "@/features/organizations/service";
 import { createTestUser, type TestUser } from "@/test/integration";
 import { createInvitationRepo } from "./repo";
-import { createInvitation, listPendingInvitations, revokeInvitation } from "./service";
+import { acceptInvitation, createInvitation, listPendingInvitations, revokeInvitation } from "./service";
 import { generateInvitationToken, hashInvitationToken } from "./token";
 
 // Integration tests: the real service and repo code against the local Supabase stack, acting as
@@ -227,5 +227,67 @@ describe("revoking", () => {
 
     const rows = await listPendingInvitations({ orgId }, { repo: repoFor(owner) });
     expect(rows.some((row) => row.id === invitation.id)).toBe(true);
+  });
+});
+
+describe("accepting an invitation", () => {
+  const accept = (user: TestUser, link: string) =>
+    acceptInvitation({ token: tokenFromLink(link) }, { repo: repoFor(user) });
+
+  async function memberCount(userId: string) {
+    // The owner can read the roster of the organization (RLS lets members see memberships).
+    const { data, error } = await owner.client.from("memberships").select("user_id").eq("org_id", orgId).eq("user_id", userId);
+    expect(error).toBeNull();
+    return data?.length ?? 0;
+  }
+
+  it("lets the invited person join and tells the app where to go", async () => {
+    const invitee = await createTestUser("accepts");
+    const { link } = await mustInvite(owner, "owner", invitee.email, "approver");
+
+    const result = await accept(invitee, link);
+    expect(result).toMatchObject({ ok: true, role: "approver" });
+    expect(result.ok && result.orgSlug).toMatch(/^int-org-/);
+    expect(await memberCount(invitee.userId)).toBe(1);
+  });
+
+  it("refuses a different signed-in email, names only the domain, and creates no membership", async () => {
+    const invited = await createTestUser("invited-one");
+    const intruder = await createTestUser("intruder");
+    const { link } = await mustInvite(owner, "owner", invited.email, "member");
+
+    const result = await accept(intruder, link);
+    expect(result).toEqual({ ok: false, reason: "wrong_email", domain: "example.com" });
+    expect(JSON.stringify(result)).not.toContain(invited.email);
+    expect(await memberCount(intruder.userId)).toBe(0);
+
+    // The intruder did not use up the invitation: the real invitee can still accept.
+    expect(await accept(invited, link)).toMatchObject({ ok: true });
+  });
+
+  it("refuses a used link and creates nothing twice", async () => {
+    const invitee = await createTestUser("reuse");
+    const { link } = await mustInvite(owner, "owner", invitee.email, "member");
+    expect((await accept(invitee, link)).ok).toBe(true);
+
+    expect(await accept(invitee, link)).toEqual({ ok: false, reason: "used" });
+    expect(await memberCount(invitee.userId)).toBe(1);
+  });
+
+  it("refuses a revoked link", async () => {
+    const invitee = await createTestUser("revoked-accept");
+    const { link, invitation } = await mustInvite(owner, "owner", invitee.email, "member");
+    await revokeInvitation({ orgId, invitationId: invitation.id }, "owner", { repo: repoFor(owner) });
+
+    expect(await accept(invitee, link)).toEqual({ ok: false, reason: "revoked" });
+    expect(await memberCount(invitee.userId)).toBe(0);
+  });
+
+  it("refuses an unknown or malformed token without revealing anything", async () => {
+    const someone = await createTestUser("nobody");
+    const unknown = `http://localhost:3000/invite/${generateInvitationToken()}`;
+    expect(await accept(someone, unknown)).toEqual({ ok: false, reason: "not_found" });
+    expect(await acceptInvitation({ token: "short" }, { repo: repoFor(someone) })).toEqual({ ok: false, reason: "invalid_link" });
+    expect(await memberCount(someone.userId)).toBe(0);
   });
 });

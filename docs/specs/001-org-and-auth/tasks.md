@@ -23,9 +23,10 @@ One task per working session. Tick a task only when its tests pass. See `plan.md
   - Delivered as: migration `20261221150000_create_invitation.sql` (atomic `create_invitation` function), `features/invitations`, `/[orgSlug]/settings/members`, the Vitest integration harness (`npm run test:integration`, `src/test/integration.ts`), pgTAP `08-create-invitation.test.sql`.
   - Done when: unit tests for token and hash pass; integration tests cover role restrictions (member/approver rejected, admin cannot invite owner); only the hash is stored (asserted). All met; the integration test also proves Node's sha256 equals the one `accept_invitation` computes in SQL.
 
-- [ ] **T6: Accept invitation**
+- [x] **T6: Accept invitation**
   - `/invite/[token]` landing page (prompts sign-in if needed and preserves the link), `acceptInvitation` action calling the RPC, friendly errors for expired, revoked, used, wrong email.
-  - Done when: e2e test has user B accept in a second browser context; mismatched-email, expired, revoked, and reused cases create no membership.
+  - Delivered as: migration `20261221160000_accept_invitation_details.sql` (error DETAIL: invited email domain only, org slug for an existing member), `/invite/[token]` page and `acceptInvitationAction`, `acceptInvitation` service. Accepting is a button press (POST), never a page load, so link scanners cannot use up an invitation.
+  - Done when: e2e test has user B accept in a second browser context; mismatched-email, expired, revoked, and reused cases create no membership. Met: e2e covers signed-out sign-in round trip, wrong email, revoked and reused; integration covers wrong email, reused, revoked and unknown; expired is covered in pgTAP 06 (an expired invitation cannot be created through the app).
 
 - [ ] **T7: Member management and org switcher**
   - Members table with change role and remove, leave organization, last-owner protection messages, org switcher listing the user's organizations.

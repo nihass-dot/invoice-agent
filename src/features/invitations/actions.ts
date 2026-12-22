@@ -7,8 +7,9 @@ import { getMembershipForSlug } from "@/features/organizations/queries";
 import { getEnv } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createInvitationRepo } from "./repo";
-import { createInvitation, revokeInvitation } from "./service";
-import type { CreateInvitationState, RevokeInvitationState } from "./types";
+import { acceptInvitation, createInvitation, revokeInvitation } from "./service";
+import { acceptInvitationSchema } from "./schema";
+import type { AcceptInvitationState, CreateInvitationState, RevokeInvitationState } from "./types";
 
 const CREATE_MESSAGES = {
   invalid_input: "Enter a valid email address and choose a role.",
@@ -80,4 +81,51 @@ export async function revokeInvitationAction(
 
   revalidatePath(`/${membership.org.slug}/settings/members`);
   return { status: "revoked" };
+}
+
+const ACCEPT_MESSAGES = {
+  invalid_link: "This invitation link is not valid. Ask the person who invited you for a new one.",
+  not_found: "This invitation link is not valid. Ask the person who invited you for a new one.",
+  used: "This invitation has already been used.",
+  revoked: "This invitation was cancelled. Ask the person who invited you for a new one.",
+  expired: "This invitation has expired. Ask the person who invited you for a new one.",
+  unavailable: "We couldn't accept the invitation. Please try again shortly.",
+} as const;
+
+/** Joins the organization. Runs only on a button press (POST), never when the page loads. */
+export async function acceptInvitationAction(
+  _previous: AcceptInvitationState,
+  formData: FormData,
+): Promise<AcceptInvitationState> {
+  const token = formData.get("token");
+  const validToken = acceptInvitationSchema.safeParse({ token });
+  const signInPath = validToken.success
+    ? `/sign-in?next=${encodeURIComponent(`/invite/${validToken.data.token}`)}`
+    : "/sign-in";
+
+  const user = await getCurrentUser();
+  if (!user) redirect(signInPath);
+
+  const supabase = await createSupabaseServerClient();
+  const result = await acceptInvitation({ token }, { repo: createInvitationRepo(supabase) });
+
+  if (result.ok) redirect(`/${result.orgSlug}`);
+
+  switch (result.reason) {
+    case "already_member":
+      // Already in this organization: take them there instead of showing an error.
+      if (result.orgSlug) redirect(`/${result.orgSlug}`);
+      return { status: "error", message: "You are already a member of this organization." };
+    case "not_authenticated":
+      redirect(signInPath);
+    case "wrong_email":
+      return {
+        status: "error",
+        message: result.domain
+          ? `This invitation was sent to an email address at ${result.domain}. Sign out and sign in with that address to accept it.`
+          : "This invitation was sent to a different email address. Sign out and sign in with the address it was sent to.",
+      };
+    default:
+      return { status: "error", message: ACCEPT_MESSAGES[result.reason] };
+  }
 }
