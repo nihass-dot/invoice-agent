@@ -89,9 +89,20 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       252 unit, 292 pgTAP, 86 integration and 38 browser tests. Left open on purpose: stale-upload and orphaned-file
       cleanup (operations spec; deleting an organization orphans its files), spec 003 must re-verify stored files.
 
+- [x] 003 T1: database. `invoice_extractions` (RLS, select for members only, no direct writes), functions
+      `start_extraction` (limits: 3 counted runs per invoice, 50 per organization per UTC day, 2 in progress per member,
+      one per invoice, stale after 5 minutes), `record_extraction`, `fail_extraction`, `list_extractions`. pgTAP 15 (87
+      assertions), mutation-checked. Known and accepted: member-recorded results are not trustworthy for automatic
+      decisions (spec 004 must use a trusted recorder or a person).
+
+- [x] 003 T2: agent service skeleton (`services/agents`, Python 3, FastAPI). Shared-secret auth and a body-size limit run in
+      middleware before the body is parsed; the file is re-checked (hash, type from the first bytes, 4 MiB, 10 PDF pages,
+      25 megapixels, unreadable and encrypted files); the answer shape is strict and mirrors the database checks; a fake
+      provider is the default; no endpoint docs; 112 pytest tests, mutation-checked, reviewed; new CI job "Agent service (Python)".
+
 ## In progress
-- [ ] Spec 003 (invoice extraction) drafted on branch `docs/003-extraction-spec`: spec, plan, tasks and ADR 0005
-      (proposed). Needs review of its five open questions before status becomes `reviewed`; no code yet.
+- [ ] Spec 003 (invoice extraction) on branch `feat/003-invoice-extraction`: spec reviewed (all five questions decided
+      with the defaults), ADR 0005 accepted, T1 and T2 done; T3 (extraction logic and prompt) next.
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
