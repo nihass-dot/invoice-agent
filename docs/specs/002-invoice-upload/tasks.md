@@ -1,0 +1,32 @@
+# 002 Tasks
+
+One task per working session. Tick a task only when its tests pass. See `plan.md` for design.
+Resolve the spec's open questions (status `reviewed`) before starting T1.
+
+- [ ] **T1: Table, functions, bucket and policies (database only)**
+  - Migration: `invoice_status`, `invoices` with indexes and RLS, `create_invoice`, `finish_invoice_upload`, `abort_invoice_upload`, `delete_invoice`, the `invoices` bucket, storage policies and their helper. Regenerate types (`npm run db:types`).
+  - Done when: `npm run db:test` passes new files `12-invoices.test.sql` and `13-invoice-storage.test.sql` covering isolation, every role, every error code, duplicates, limits, concurrent duplicates, and storage select/insert/delete; `11-tenant-table-rules.test.sql` still passes with the new table.
+
+- [ ] **T2: File inspection (pure code)**
+  - `features/invoices/file.ts`: content type from magic bytes, size limits, SHA-256, display-name cleaning. No new dependency.
+  - Done when: unit tests cover valid PDF, PNG and JPEG, a renamed text file, empty, exactly the limit and one byte over, a published SHA-256 vector, and hostile names (traversal, control characters, very long, emoji, HTML).
+
+- [ ] **T3: Upload service, repo and action**
+  - Service, repo (the only code touching storage), Zod schema, `uploadInvoiceAction`, the body-limit setting in `next.config`, error messages for every code.
+  - Done when: integration tests (real local Supabase, users per role) show the byte-for-byte round trip, rejection of wrong type, empty and oversize files, same-organization duplicate versus another organization, limits, a simulated storage failure leaving nothing listed, and a removed member being unable to upload.
+
+- [ ] **T4: Invoices list and upload page**
+  - `/[orgSlug]/invoices` with the upload form, 25 per page with next and previous, "Invoices" link in the header.
+  - Done when: an e2e test uploads a PDF and finds it listed, sees the message for a renamed text file, sees the duplicate message with a working link, pages through 30 invoices, and a file name containing HTML is shown as text.
+
+- [ ] **T5: Invoice detail and download**
+  - `/[orgSlug]/invoices/[invoiceId]`, the download route handler with a 60-second signed link, identical not-found for other organizations' ids.
+  - Done when: integration tests show a member gets a link, a non-member does not, and an expired link fails; an e2e test downloads the file and its bytes match.
+
+- [ ] **T6: Delete**
+  - `delete_invoice` wiring, storage removal, delete button for owner and admin only, confirmation.
+  - Done when: integration and e2e tests show owner and admin can delete an `uploaded` invoice (file gone, hash can be uploaded again, limits freed) and member or approver cannot, in the service and in the database.
+
+- [ ] **T7: Hardening and sign-off**
+  - Extend the guardrail test (no public bucket, no public URLs, storage calls only in the repo), run the review checklist as in spec 001 T8, map every acceptance criterion to a named test here, update `docs/progress.md`, set the spec status to `implemented`.
+  - Done when: full CI is green and each acceptance criterion in `spec.md` has a named passing test noted in this file.
