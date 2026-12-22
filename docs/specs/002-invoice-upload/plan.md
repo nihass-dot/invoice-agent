@@ -84,7 +84,10 @@ JPEG, so those limits hold even for a direct call to the storage API. Object nam
 `<org id>/<invoice id>` (lowercase uuids). Four small helper functions parse and check the name (a malformed name
 maps to "no access" instead of raising a cast error inside a policy). Policies on `storage.objects`, all
 `to authenticated`:
-- select: `is_org_member(org id from the path)`
+- select (`can_read_invoice_object`): a member of the organization in the path, but only for a file whose invoice is
+  finished (`uploaded`); a file whose invoice is still `uploading` is readable only by its uploader, and by owners and
+  admins when the delete rule below would let them remove it (a stale pending row or a stray file with no row; the
+  Storage API reads a row before it removes it). So a half-finished upload is never visible to other members
 - insert: allowed only if `can_upload_invoice_object(name)` (security definer) confirms an `uploading` invoice with that
   exact id and org exists, `uploaded_by = auth.uid()`, and the caller is still a member
 - delete (`can_delete_invoice_object`): the uploader of their own still-`uploading` invoice (cleanup after a
@@ -131,7 +134,7 @@ are invisible and bounded, because the insert policy needs a row and rows are ca
   go next), `deleteInvoiceAction` (T6). The organization comes from the slug and the caller's verified membership.
   Messages for every reason live in `messages.ts`.
 - Download is a route handler, `GET /[orgSlug]/invoices/[invoiceId]/download`: reads `request` first, checks the
-  user can see the row (RLS), then redirects to `createSignedUrl(path, 60, { download: fileName })`. A plain link
+  user can see the row (RLS), then redirects to a signed link made with `createSignedUrl(path, 60)`, to which the repo adds the `download` name itself. A plain link
   works without JavaScript and the signed URL is never rendered into the page. The `download` query parameter is
   added by our repo, not through supabase-js's `download` option, which encodes the name twice (accents and
   non-Latin letters would be saved as literal `%C3%A9`). The saved name comes from `downloadName` in `file.ts`:

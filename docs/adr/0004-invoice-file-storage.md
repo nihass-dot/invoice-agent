@@ -1,6 +1,6 @@
 # ADR 0004: Private bucket, row first, upload through the server
 
-- Status: proposed (becomes accepted when spec 002 is marked reviewed)
+- Status: accepted (spec 002 is implemented)
 - Date: 2026-12-22
 
 ## Context
@@ -29,7 +29,11 @@ download. Option 5 stays available if the size limit proves too small.
 
 ## Consequences
 - "No half invoices" and "no unlimited storage" are enforced by the database, not by careful app code.
-- Abandoned `uploading` rows and stray objects need a scheduled cleanup (operations spec).
+- Abandoned `uploading` rows and stray objects need a scheduled cleanup (operations spec). Deleting an organization
+  cascades to its invoice rows but not to its files in storage, so those would be orphaned: the same cleanup must
+  cover them.
+- A file whose invoice is not finished is readable only by its uploader (and by owner/admin when it is stale or has no
+  row), through `can_read_invoice_object`, so a half-finished upload is never visible to other members.
 - The 4 MB limit follows from request size caps. Raising it means option 5 or a bigger host plan.
 - Storage policies live on a Supabase-owned table and need policy tests (`13-invoice-storage.test.sql`).
 - The service-role key is not needed anywhere in the upload or download path.

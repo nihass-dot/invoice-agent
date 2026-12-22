@@ -2,7 +2,7 @@
 -- A file can be stored only for a pending invoice row the database already approved, so nobody can
 -- fill storage with files that have no invoice.
 begin;
-select plan(32);
+select plan(37);
 
 -- Supabase blocks plain SQL deletes on its storage tables so nobody orphans files by accident. The Storage
 -- API sets this switch itself; the tests set it (for this transaction only) so the delete POLICIES can be tested.
@@ -61,7 +61,7 @@ select policies_are('storage', 'objects',
   'exactly three policies on storage.objects, and none that allow updates');
 select is(
   (select bool_or(has_function_privilege('anon', f, 'execute'))
-     from unnest(array['public.invoice_path_org(text)', 'public.can_upload_invoice_object(text)', 'public.can_delete_invoice_object(text)']) f),
+     from unnest(array['public.invoice_path_org(text)', 'public.can_upload_invoice_object(text)', 'public.can_delete_invoice_object(text)', 'public.can_read_invoice_object(text)']) f),
   false, 'anon cannot execute the policy helper functions');
 
 -- anonymous: nothing -------------------------------------------------------------------------------
@@ -115,10 +115,33 @@ select throws_ok(
 reset role;
 
 -- select: members of the organization only ------------------------------------------------------------
-select tests.act_as('d2d2d2d2-0000-0000-0000-000000000004');
+select tests.act_as('d2d2d2d2-0000-0000-0000-000000000003');
 select is((select count(*)::int from storage.objects where bucket_id = 'invoices'), 3,
-  'a member sees the files of their organization');
+  'a member sees the files of finished invoices and of their own pending upload');
 reset role;
+-- ... but not another member's pending upload, which is "never visible to anyone" until it is finished
+select tests.act_as('d2d2d2d2-0000-0000-0000-000000000004');
+select is((select count(*)::int from storage.objects where bucket_id = 'invoices'), 2,
+  'another member sees only the finished invoices'' files, not a pending upload''s');
+select is((select count(*)::int from storage.objects where bucket_id = 'invoices' and name like '%000000000001'), 0,
+  'and cannot read that pending file directly either');
+reset role;
+select tests.act_as('d2d2d2d2-0000-0000-0000-000000000002');
+select is((select count(*)::int from storage.objects where bucket_id = 'invoices'), 2,
+  'even an admin does not see a fresh pending upload''s file');
+reset role;
+-- a file with no invoice row at all (left behind): only an owner or admin can see it, so they can clean it up
+insert into storage.objects (bucket_id, name, metadata) values
+  ('invoices', 'e2e2e2e2-0000-0000-0000-000000000001/c2c2c2c2-0000-0000-0000-0000000000ff', '{"size": 10}');
+select tests.act_as('d2d2d2d2-0000-0000-0000-000000000003');
+select is((select count(*)::int from storage.objects where bucket_id = 'invoices' and name like '%0000000000ff'), 0,
+  'a plain member cannot see a stray file');
+reset role;
+select tests.act_as('d2d2d2d2-0000-0000-0000-000000000002');
+select is((select count(*)::int from storage.objects where bucket_id = 'invoices' and name like '%0000000000ff'), 1,
+  'an admin can see a stray file, so they can remove it');
+reset role;
+delete from storage.objects where bucket_id = 'invoices' and name like '%0000000000ff';
 select tests.act_as('d2d2d2d2-0000-0000-0000-000000000005');
 select is((select count(*)::int from storage.objects where bucket_id = 'invoices'), 0,
   'a member of another organization sees none of them');

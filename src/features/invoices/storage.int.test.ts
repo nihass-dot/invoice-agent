@@ -121,6 +121,26 @@ describe("what the storage policies refuse", () => {
   });
 });
 
+describe("who can read a stored file", () => {
+  it("shows a file to other members only once its invoice is finished", async () => {
+    const bytes = pdf();
+    const { id, path } = await startUpload(f.member, bytes);
+    await store(f.member, path, bytes);
+
+    // Pending: only its uploader sees it. Other members, even admins and owners, do not (it is "never visible").
+    expect((await f.member.client.storage.from("invoices").download(path)).error).toBeNull();
+    for (const other of [f.approver, f.admin, f.owner]) {
+      expect((await other.client.storage.from("invoices").download(path)).error).not.toBeNull();
+      expect((await other.client.storage.from("invoices").createSignedUrl(path, 30)).error).not.toBeNull();
+    }
+
+    await f.member.client.rpc("finish_invoice_upload", { invoice: id });
+    for (const other of [f.approver, f.admin, f.owner]) {
+      expect((await other.client.storage.from("invoices").download(path)).error).toBeNull();
+    }
+  });
+});
+
 describe("failures", () => {
   it("finish refuses a file whose real size differs from the announced one", async () => {
     const announced = pdf(600);

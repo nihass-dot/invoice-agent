@@ -3,7 +3,7 @@
 Update at the end of every working session. A new session reads this first.
 
 ## Current phase
-Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice upload) is reviewed and under way.
+Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice upload) is implemented (T1 to T7); it becomes final when CI on its pull request is green.
 
 ## Done
 - [x] Repo docs skeleton: constitution, brief, architecture, ADRs, spec template
@@ -80,8 +80,17 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - [x] 002 T6: delete. Owner and admin only, with a confirmation step; the row goes first, then the file; a file that
       cannot be removed is reported to the person with its reference. 247 unit, 85 integration and 38 browser tests in total.
 
+- [x] 002 T7: hardening and sign-off. Spec 002 is `implemented` (ADR 0004 accepted). New guardrails: Storage only
+      through `features/*/repo.ts`, no public URLs, no bucket changes from app code, no public bucket in any migration
+      or config, no-store and no-referrer on the download redirect. pgTAP rules: no public bucket, every bucket has a
+      policy that mentions it, no policy for `anon`/`public` on storage objects. Review fix: a file whose invoice is not
+      finished is readable only by its uploader (`can_read_invoice_object`; owner/admin also see stale or stray files so
+      they can clean them up). Every acceptance criterion maps to a named test in `tasks.md`.
+      252 unit, 292 pgTAP, 86 integration and 38 browser tests. Left open on purpose: stale-upload and orphaned-file
+      cleanup (operations spec; deleting an organization orphans its files), spec 003 must re-verify stored files.
+
 ## In progress
-- [ ] Spec 002 on branch `feat/002-invoice-upload` (T1 to T6 done; T7 hardening and sign-off next)
+- [ ] Open the pull request for `feat/002-invoice-upload` into `main` and confirm the 4 CI checks are green
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)

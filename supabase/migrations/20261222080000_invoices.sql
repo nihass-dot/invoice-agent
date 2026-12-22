@@ -324,9 +324,31 @@ as $$
          );
 $$;
 
+-- Who may see (list, download, sign a link for) a stored file: members of the organization, but only for a FINISHED
+-- invoice. A file whose upload is still pending, or that was left behind, is visible only to the people who may
+-- remove it (the uploader of their own pending upload; owners and admins once nothing accounts for it any more).
+-- This also matters for the Storage API's remove, which reads the rows it deletes.
+create function public.can_read_invoice_object(object_name text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.can_delete_invoice_object(object_name)
+      or (
+        public.is_org_member(public.invoice_path_org(object_name))
+        and exists (
+          select 1 from public.invoices i
+           where i.id = public.invoice_path_invoice(object_name)
+             and i.org_id = public.invoice_path_org(object_name)
+             and i.status = 'uploaded')
+      );
+$$;
+
 create policy invoices_objects_select on storage.objects
   for select to authenticated
-  using (bucket_id = 'invoices' and public.is_org_member(public.invoice_path_org(name)));
+  using (bucket_id = 'invoices' and public.can_read_invoice_object(name));
 
 create policy invoices_objects_insert on storage.objects
   for insert to authenticated
@@ -348,6 +370,7 @@ revoke all on function public.invoice_path_org(text) from public, anon;
 revoke all on function public.invoice_path_invoice(text) from public, anon;
 revoke all on function public.can_upload_invoice_object(text) from public, anon;
 revoke all on function public.can_delete_invoice_object(text) from public, anon;
+revoke all on function public.can_read_invoice_object(text) from public, anon;
 
 grant execute on function public.create_invoice(uuid, text, text, integer, text) to authenticated;
 grant execute on function public.finish_invoice_upload(uuid) to authenticated;
@@ -357,6 +380,7 @@ grant execute on function public.invoice_path_org(text) to authenticated;
 grant execute on function public.invoice_path_invoice(text) to authenticated;
 grant execute on function public.can_upload_invoice_object(text) to authenticated;
 grant execute on function public.can_delete_invoice_object(text) to authenticated;
+grant execute on function public.can_read_invoice_object(text) to authenticated;
 
 comment on table public.invoices is
   'Uploaded invoice files. Changed only through create_invoice, finish_invoice_upload, abort_invoice_upload and delete_invoice.';

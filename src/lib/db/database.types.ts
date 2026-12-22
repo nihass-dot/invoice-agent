@@ -122,6 +122,9 @@ isOneToOne: false
 "can_delete_invoice_object":
 { Args: { "object_name": string }; Returns: boolean
                            },
+"can_read_invoice_object":
+{ Args: { "object_name": string }; Returns: boolean
+                           },
 "can_upload_invoice_object":
 { Args: { "object_name": string }; Returns: boolean
                            },
