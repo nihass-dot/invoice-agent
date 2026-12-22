@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
+import { MAX_INVOICE_BYTES } from "./limits";
 
 // Pure checks for an uploaded invoice file (spec 002, rules 2, 3 and 6). No framework imports and
 // no database access: the service and the tests can call it with plain bytes.
 
-/** Largest file we accept (spec 002 rule 3). */
-export const MAX_INVOICE_BYTES = 4 * 1024 * 1024;
+export { MAX_INVOICE_BYTES };
 
 /** Longest display name we keep, counted in characters a person would count, not UTF-16 units. */
 export const MAX_DISPLAY_NAME_LENGTH = 200;

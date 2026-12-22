@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { UPLOAD_MESSAGES } from "./messages";
+import { duplicateMessage, UPLOAD_MESSAGES } from "./messages";
 
 describe("upload messages", () => {
   it("has a distinct, plain-words message for every failure", () => {
@@ -17,5 +17,17 @@ describe("upload messages", () => {
     expect(UPLOAD_MESSAGES.too_large).toMatch(/4 MB/);
     expect(UPLOAD_MESSAGES.invoice_limit).toMatch(/200 invoices/);
     expect(UPLOAD_MESSAGES.storage_limit).toMatch(/200 MB/);
+  });
+});
+
+describe("duplicateMessage", () => {
+  it("says who uploaded the first copy and when, as plain text", () => {
+    expect(duplicateMessage({ uploaderEmail: "ann@example.com", uploadedAt: "2026-03-01T10:30:00Z" })).toBe(
+      "This file was already uploaded by ann@example.com on 1 Mar 2026, 10:30 UTC.",
+    );
+  });
+  it("copes with a former member and with an unknown first copy", () => {
+    expect(duplicateMessage({ uploaderEmail: null, uploadedAt: "2026-03-01T10:30:00Z" })).toMatch(/a former member/);
+    expect(duplicateMessage(null)).toBe(UPLOAD_MESSAGES.duplicate);
   });
 });

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/db/database.types";
-import type { InvoiceRepo } from "./service";
+import type { InvoiceDetail, InvoiceQueryRepo, InvoiceRepo, InvoiceSummary } from "./service";
 
 const BUCKET = "invoices";
 
@@ -43,6 +43,45 @@ export function createInvoiceRepo(supabase: SupabaseClient<Database>): InvoiceRe
     async abort(invoiceId) {
       const { error } = await supabase.rpc("abort_invoice_upload", { invoice: invoiceId });
       return { error: error ? { message: error.message } : null };
+    },
+  };
+}
+
+/** Reads (list and detail). Both database functions return finished invoices the caller may see, nothing else. */
+export function createInvoiceQueryRepo(supabase: SupabaseClient<Database>): InvoiceQueryRepo {
+  return {
+    async list(orgId, page) {
+      const { data, error } = await supabase.rpc("list_invoices", { org: orgId, page_number: page });
+      if (error) throw new Error(`Could not load invoices: ${error.message}`);
+      const rows: InvoiceSummary[] = data.map((row) => ({
+        id: row.invoice_id,
+        fileName: row.file_name,
+        contentType: row.content_type,
+        sizeBytes: row.size_bytes,
+        uploaderEmail: row.uploader_email,
+        uploadedAt: row.uploaded_at,
+        status: "uploaded",
+      }));
+      return { rows, total: Number(data[0]?.total_count ?? 0) };
+    },
+
+    async find(invoiceId) {
+      const { data, error } = await supabase.rpc("get_invoice", { invoice: invoiceId });
+      if (error) throw new Error(`Could not load the invoice: ${error.message}`);
+      const row = data[0];
+      if (!row) return null;
+      const invoice: InvoiceDetail = {
+        id: row.invoice_id,
+        orgId: row.org_id,
+        fileName: row.file_name,
+        contentType: row.content_type,
+        sizeBytes: row.size_bytes,
+        sha256: row.content_sha256,
+        uploaderEmail: row.uploader_email,
+        uploadedAt: row.uploaded_at,
+        status: "uploaded",
+      };
+      return invoice;
     },
   };
 }

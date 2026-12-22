@@ -1,3 +1,4 @@
+import { formatUploadedAt } from "./format";
 import type { UploadFailure } from "./service";
 
 /** What the person sees for each way an upload can fail. Plain words, no internal codes. */
@@ -17,3 +18,10 @@ export const UPLOAD_MESSAGES: Record<UploadFailure, string> = {
   try_again: "The upload took too long and was cancelled. Please try again.",
   unavailable: "Something went wrong. Check the invoice list before trying again, in case the upload did finish.",
 };
+
+/** The duplicate message, saying when and by whom the first copy was uploaded when that is known (spec rule 4). */
+export function duplicateMessage(first: { uploaderEmail: string | null; uploadedAt: string } | null): string {
+  if (!first) return UPLOAD_MESSAGES.duplicate;
+  const who = first.uploaderEmail ?? "a former member";
+  return `This file was already uploaded by ${who} on ${formatUploadedAt(first.uploadedAt)}.`;
+}

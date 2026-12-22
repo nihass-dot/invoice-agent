@@ -1,5 +1,8 @@
 import { inspectInvoiceFile } from "./file";
-import { invoiceIdSchema, uploadInputSchema } from "./schema";
+import { PAGE_SIZE } from "./limits";
+import { invoiceIdSchema, orgIdSchema, pageSchema, uploadInputSchema } from "./schema";
+
+export { PAGE_SIZE };
 
 type RepoError = { message?: string } | null;
 
@@ -140,4 +143,74 @@ export async function uploadInvoice(
 
   await cleanUp(repo, pending.invoiceId, pending.path, deps.sleep ?? defaultSleep);
   return { ok: false, reason: failure };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reading invoices (spec 002 T4)
+// ---------------------------------------------------------------------------------------------
+
+export type InvoiceSummary = {
+  id: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  /** Null when the uploader has since deleted their account. */
+  uploaderEmail: string | null;
+  uploadedAt: string;
+  status: "uploaded";
+};
+
+export type InvoiceDetail = InvoiceSummary & { orgId: string; sha256: string };
+
+/** What the reading side needs from the data layer. Implemented in repo.ts, faked in tests. */
+export interface InvoiceQueryRepo {
+  /** One page of finished invoices (newest first) and the total number of them. Throws on database errors. */
+  list(orgId: string, page: number): Promise<{ rows: InvoiceSummary[]; total: number }>;
+  /** A finished invoice the caller may see, or null. Throws on database errors. */
+  find(invoiceId: string): Promise<InvoiceDetail | null>;
+}
+
+export type InvoicePage = {
+  rows: InvoiceSummary[];
+  page: number;
+  total: number;
+  totalPages: number;
+  hasPrevious: boolean;
+  hasNext: boolean;
+  /** True when the requested page was past the end, so `page` is the last page instead (the caller redirects). */
+  clamped: boolean;
+};
+
+/** A page of an organization's invoices. A bad page number means page 1; a bad organization id is a bug and throws. */
+export async function listInvoices(
+  input: { orgId: unknown; page: unknown },
+  deps: { repo: InvoiceQueryRepo },
+): Promise<InvoicePage> {
+  const orgId = orgIdSchema.parse(input.orgId);
+  let page = pageSchema.parse(input.page);
+
+  let current = await deps.repo.list(orgId, page);
+  let clamped = false;
+  if (current.rows.length === 0 && page > 1) {
+    // Past the end. An empty page carries no total (the database returns it on each row), so ask page 1 for the
+    // real total and show the last page instead of "0 invoices".
+    const first = await deps.repo.list(orgId, 1);
+    page = Math.max(1, Math.ceil(first.total / PAGE_SIZE));
+    current = page === 1 ? first : await deps.repo.list(orgId, page);
+    clamped = true;
+  }
+
+  const { rows, total } = current;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  return { rows, page, total, totalPages, hasPrevious: page > 1, hasNext: page < totalPages, clamped };
+}
+
+/** One invoice, or null for an unknown id, another organization's invoice or a pending upload. */
+export async function getInvoice(
+  input: { invoiceId: unknown },
+  deps: { repo: InvoiceQueryRepo },
+): Promise<InvoiceDetail | null> {
+  const id = invoiceIdSchema.safeParse(input.invoiceId);
+  if (!id.success) return null;
+  return deps.repo.find(id.data);
 }

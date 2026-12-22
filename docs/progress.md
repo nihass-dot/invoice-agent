@@ -68,8 +68,13 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       failure. 28 service unit tests, 17 integration tests against the real stack (193 unit and 63 integration
       tests in total), mutation-checked, reviewed (medium findings fixed).
 
+- [x] 002 T4: invoices list and upload page. `list_invoices` and `get_invoice` (uploader emails, 25 per page, pending
+      never shown), list with pagination, upload form (browser size check, plain messages), duplicate message with who and
+      when, a detail page without Download, header link. 284 database assertions, 213 unit, 67 integration and 35
+      browser tests in total. Reviewed; medium findings fixed.
+
 ## In progress
-- [ ] Spec 002 on branch `feat/002-invoice-upload` (T1 to T3 done; T4 list and upload page next)
+- [ ] Spec 002 on branch `feat/002-invoice-upload` (T1 to T4 done; T5 download next)
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)

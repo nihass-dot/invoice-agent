@@ -7,7 +7,8 @@ import { getActor } from "@/features/organizations/queries";
 import { orgSlugSchema } from "@/features/organizations/schema";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MAX_INVOICE_BYTES } from "./file";
-import { UPLOAD_MESSAGES } from "./messages";
+import { duplicateMessage, UPLOAD_MESSAGES } from "./messages";
+import { getInvoiceById } from "./queries";
 import { createInvoiceRepo } from "./repo";
 import { uploadInvoice } from "./service";
 import type { UploadActionState } from "./types";
@@ -58,7 +59,11 @@ export async function uploadInvoiceAction(
     return { status: "done", invoiceId: result.invoiceId };
   }
   const message = UPLOAD_MESSAGES[result.reason];
-  if (result.reason === "duplicate") return { status: "duplicate", message, invoiceId: result.invoiceId ?? null };
+  if (result.reason === "duplicate") {
+    // Say when and by whom the first copy was uploaded. If that lookup fails, the plain message still works.
+    const first = result.invoiceId ? await getInvoiceById(result.invoiceId).catch(() => null) : null;
+    return { status: "duplicate", message: duplicateMessage(first), invoiceId: result.invoiceId ?? null };
+  }
   if (result.reason === "duplicate_in_progress") return { status: "duplicate", message, invoiceId: null };
   return { status: "error", message };
 }

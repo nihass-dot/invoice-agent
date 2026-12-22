@@ -1,0 +1,56 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { contentTypeLabel, formatBytes, formatUploadedAt } from "@/features/invoices/format";
+import { getInvoiceById } from "@/features/invoices/queries";
+import { getMembershipForSlug } from "@/features/organizations/queries";
+
+export default function InvoiceDetailPage({ params }: PageProps<"/[orgSlug]/invoices/[invoiceId]">) {
+  return (
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-6 py-12">
+      <Suspense fallback={<p className="text-zinc-500">Loading...</p>}>
+        <InvoiceDetail params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoices/[invoiceId]">["params"] }) {
+  const { orgSlug, invoiceId } = await params;
+  const membership = await getMembershipForSlug(orgSlug);
+  if (!membership) notFound();
+
+  // An unknown id, another organization's invoice, a pending upload and an id under the wrong slug all
+  // show the same not-found page.
+  const invoice = await getInvoiceById(invoiceId);
+  if (!invoice || invoice.orgId !== membership.org.id) notFound();
+
+  const rows: [string, string][] = [
+    ["File type", contentTypeLabel(invoice.contentType)],
+    ["Size", formatBytes(invoice.sizeBytes)],
+    ["Uploaded by", invoice.uploaderEmail ?? "Former member"],
+    ["Uploaded", formatUploadedAt(invoice.uploadedAt)],
+    ["Status", invoice.status],
+    ["SHA-256", invoice.sha256],
+  ];
+
+  return (
+    <>
+      <Link href={`/${orgSlug}/invoices`} className="text-sm underline">
+        All invoices
+      </Link>
+      {/* An untrusted file name, shown as plain text. */}
+      <h1 className="text-3xl font-semibold tracking-tight break-all" data-testid="invoice-name">
+        {invoice.fileName}
+      </h1>
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm" data-testid="invoice-details">
+        {rows.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="font-medium">{label}</dt>
+            <dd className="break-all">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}

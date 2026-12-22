@@ -155,6 +155,11 @@ isOneToOne: false
 "finish_invoice_upload":
 { Args: { "invoice": string }; Returns: undefined
                            },
+"get_invoice":
+{ Args: { "invoice": string }; Returns: {
+              "content_sha256": string,"content_type": string,"file_name": string,"invoice_id": string,"org_id": string,"size_bytes": number,"status": Database["public"]['Enums']["invoice_status"],"uploaded_at": string,"uploader_email": string
+            }[]
+                           },
 "has_org_role":
 { Args: { "org": string,"roles": (Database["public"]['Enums']["org_role"])[] }; Returns: boolean
                            },
@@ -166,6 +171,11 @@ isOneToOne: false
                            },
 "is_org_member":
 { Args: { "org": string }; Returns: boolean
+                           },
+"list_invoices":
+{ Args: { "org": string,"page_number"?: number }; Returns: {
+              "content_type": string,"file_name": string,"invoice_id": string,"size_bytes": number,"status": Database["public"]['Enums']["invoice_status"],"total_count": number,"uploaded_at": string,"uploader_email": string
+            }[]
                            },
 "list_members":
 { Args: { "org": string }; Returns: {

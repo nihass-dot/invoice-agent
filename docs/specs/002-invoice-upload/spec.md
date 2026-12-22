@@ -55,6 +55,9 @@ build on.
 11. **Detail.** `/[orgSlug]/invoices/[invoiceId]` shows the same fields plus the file type and the hash,
     and a Download button. An id that belongs to another organization, or does not exist, shows the same
     not-found page.
+    The list shows the uploader's email even after that person has left the organization (the invoice still
+    belongs to the organization, and the duplicate message names who uploaded the first copy); an uploader who
+    deleted their account shows as "Former member". A page past the end shows the last page.
 12. **Untrusted content.** The file is stored and served back unchanged. This spec never opens, renders or
     parses its content (no preview, no text extraction). Spec 003 will treat extracted text as untrusted.
     The database only knows the type, size and hash that the uploading app declared and checks the stored size

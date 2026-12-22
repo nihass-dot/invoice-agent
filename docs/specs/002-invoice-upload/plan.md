@@ -67,6 +67,14 @@ Functions (stable error codes, like spec 001; all `security definer`, `set searc
 - `abort_invoice_upload(invoice)`: the uploader deletes their own `uploading` row; for anyone else, or any other
   status, it quietly does nothing (safe to call after any failure). It raises `delete_file_first` while a file is
   stored for that row, because the row is what accounts for the file's space; the caller removes the file, then aborts.
+- `list_invoices(org, page_number)` (T4): one page of 25 finished invoices, newest first (`uploaded_at desc, id desc`),
+  each row with the uploader's email (members cannot read `auth.users`, so the function joins it, like `list_members`;
+  null if the uploader deleted their account) and `total_count`, the number of finished invoices, repeated on every
+  row. Codes: `not_authenticated`, `forbidden` (non-member or unknown organization), `invalid_page` (below 1, null or
+  above 10000). Pending uploads are never returned.
+- `get_invoice(invoice)` (T4): one finished invoice with the uploader's email and hash, or no row for a pending upload,
+  an unknown id or another organization's invoice (all look the same). Used by the detail page and by the duplicate
+  message ("already uploaded by x on d").
 - `delete_invoice(invoice)`: `owner` or `admin`, status `uploaded` only. Codes: `not_found` (a non-member, an unknown
   id and a pending upload all look the same), `forbidden`, `not_deletable` (for later statuses).
 
@@ -134,8 +142,10 @@ are invisible and bounded, because the insert policy needs a row and rows are ca
 ## Components touched
 - New `src/features/invoices/` (`schema`, `file`, `service`, `repo`, `queries`, `actions`, `permissions`, tests).
   The service imports nothing from `next/*` and nothing from the database client (the guardrail test enforces it).
-- Routes: `/[orgSlug]/invoices` (list and upload form), `/[orgSlug]/invoices/[invoiceId]` (detail), the download
-  route above. Each page keeps its own `<Suspense>` (the layout stays mounted).
+- Routes: `/[orgSlug]/invoices` (list and upload form, T4), `/[orgSlug]/invoices/[invoiceId]` (detail: fields only in T4,
+  the Download button comes with T5), the download route above (T5). The upload form is a client component that checks
+  the size in the browser (a body over the request limit is rejected by Next.js before the action runs) and shows a
+  plain message if the action call itself fails. Each page keeps its own `<Suspense>` (the layout stays mounted).
 - Header link "Invoices" in `src/app/[orgSlug]/layout.tsx`.
 - Storage client calls live only in the repo.
 - Test helpers: extend `src/test/fixtures.ts` with an invoice fixture.
