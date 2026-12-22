@@ -2,7 +2,9 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { contentTypeLabel, formatBytes, formatUploadedAt } from "@/features/invoices/format";
+import { canDeleteInvoice } from "@/features/invoices/permissions";
 import { getInvoicePage } from "@/features/invoices/queries";
+import { invoiceIdSchema } from "@/features/invoices/schema";
 import { getMembershipForSlug } from "@/features/organizations/queries";
 import { UploadForm } from "./upload-form";
 
@@ -27,7 +29,7 @@ async function InvoiceList({
   searchParams: PageProps<"/[orgSlug]/invoices">["searchParams"];
 }) {
   const { orgSlug } = await params;
-  const { page: pageParam } = await searchParams;
+  const { page: pageParam, notice, ref } = await searchParams;
   const membership = await getMembershipForSlug(orgSlug);
   if (!membership) notFound();
 
@@ -36,8 +38,23 @@ async function InvoiceList({
   // A page past the end (an old bookmark after deletions) goes to the last page.
   if (list.clamped) redirect(href(list.page));
 
+  // After a delete whose file could not be removed, the person who deleted it is told, with the reference an
+  // operator needs. Only owners and admins can delete, so only they see it; the id is checked before it is shown.
+  const leftoverRef = invoiceIdSchema.safeParse(Array.isArray(ref) ? undefined : ref);
+  const showLeftover = notice === "file_left" && leftoverRef.success && canDeleteInvoice(membership.role);
+
   return (
     <>
+      {showLeftover && (
+        <p role="alert" className="rounded-md border border-amber-700 p-3 text-sm" data-testid="file-left-notice">
+          The invoice was deleted, but its file could not be removed from storage and is still stored. It no longer
+          counts or shows anywhere. Ask whoever runs this system to remove the file{" "}
+          <code className="break-all">
+            {membership.org.id}/{leftoverRef.data}
+          </code>
+          .
+        </p>
+      )}
       <section className="flex flex-col gap-3" aria-labelledby="upload-heading">
         <h2 id="upload-heading" className="text-xl font-semibold">
           Upload an invoice

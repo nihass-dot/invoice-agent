@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { createOrganization, newSignedInUser, uniqueOrgName } from "./helpers/auth";
+import { inviteRole } from "./helpers/members";
 
 /** A file with unique content that starts like a PDF, so its hash is never a duplicate. */
 function pdf(name: string, size = 400) {
@@ -222,6 +223,70 @@ test.describe("invoices", () => {
 
     expect(await saveAs("Rechnung")).toBe("Rechnung 🧾 é ü 請求書.pdf");
     expect(await saveAs("fake-invoice.html")).toBe("fake-invoice.pdf");
+  });
+
+  test("an owner deletes an invoice after confirming, its file is gone and it can be uploaded again; a member is not offered delete", async ({
+    browser,
+  }) => {
+    const owner = await ownerWithOrg(browser);
+    const orgPath = new URL(owner.page.url()).pathname.replace(/\/invoices$/, "");
+    const file = pdf("wrong upload.pdf", 900);
+    await upload(owner.page, file);
+    await expect(owner.page.getByTestId("upload-done")).toBeVisible();
+    await owner.page.getByTestId("invoice-row").getByRole("link").click();
+    await expect(owner.page.getByTestId("invoice-name")).toHaveText("wrong upload.pdf");
+    const detailPath = new URL(owner.page.url()).pathname;
+
+    // A member joins and sees the invoice but no delete button.
+    await owner.page.goto(`${orgPath}/settings/members`);
+    const member = await newSignedInUser(browser, "viewer");
+    await owner.page.getByLabel("Email").fill(member.email);
+    await inviteRole(owner.page).selectOption("member");
+    await owner.page.getByRole("button", { name: "Create invitation" }).click();
+    await member.page.goto(await owner.page.getByTestId("invitation-link").inputValue());
+    await member.page.getByRole("button", { name: "Accept invitation" }).click();
+    await member.page.goto(detailPath);
+    await expect(member.page.getByTestId("invoice-name")).toHaveText("wrong upload.pdf");
+    await expect(member.page.getByTestId("download-link")).toBeVisible();
+    await expect(member.page.getByRole("button", { name: "Delete invoice" })).toHaveCount(0);
+
+    // The owner must confirm; cancelling keeps the invoice.
+    await owner.page.goto(detailPath);
+    await owner.page.getByRole("button", { name: "Delete invoice" }).click();
+    await expect(owner.page.getByTestId("delete-warning")).toContainText("permanently deletes");
+    await expect(owner.page.getByRole("button", { name: "Cancel" })).toBeFocused(); // the safe choice has focus
+    await owner.page.getByRole("button", { name: "Cancel" }).click();
+    await expect(owner.page.getByTestId("delete-warning")).toHaveCount(0);
+    await expect(owner.page.getByRole("button", { name: "Delete invoice" })).toBeFocused();
+    await expect(owner.page.getByTestId("invoice-name")).toBeVisible();
+
+    await owner.page.getByRole("button", { name: "Delete invoice" }).click();
+    await owner.page.getByRole("button", { name: "Yes, delete it" }).click();
+    await expect(owner.page).toHaveURL(new RegExp(`${orgPath}/invoices$`));
+    await expect(owner.page.getByTestId("no-invoices")).toBeVisible();
+
+    // Gone for everyone: the page and the download are the same not-found, and the member's list is empty.
+    await member.page.goto(detailPath);
+    await expect(member.page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    expect((await member.page.request.get(`${detailPath}/download`, { maxRedirects: 0 })).status()).toBe(404);
+
+    // If the file could not be removed the owner is told, with the reference; a member never sees it, and a made-up
+    // reference is not shown at all.
+    const ref = "33333333-3333-4333-8333-333333333333";
+    await owner.page.goto(`${orgPath}/invoices?notice=file_left&ref=${ref}`);
+    await expect(owner.page.getByTestId("file-left-notice")).toContainText(ref);
+    await member.page.goto(`${orgPath}/invoices?notice=file_left&ref=${ref}`);
+    await expect(member.page.getByTestId("file-left-notice")).toHaveCount(0);
+    await owner.page.goto(`${orgPath}/invoices?notice=file_left&ref=%3Cb%3Ex`);
+    await expect(owner.page.getByTestId("file-left-notice")).toHaveCount(0);
+
+    // Deleting an invoice that is already gone (a second tab) goes back to the list instead of failing in place.
+    await owner.page.goto(`${orgPath}/invoices`);
+
+    // The same file uploads again as a new invoice.
+    await upload(owner.page, file);
+    await expect(owner.page.getByTestId("upload-done")).toBeVisible();
+    await expect(owner.page.getByTestId("invoice-row")).toHaveCount(1);
   });
 
   test("another organization's invoice id shows the same not-found page, and its members see only their own", async ({

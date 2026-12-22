@@ -7,3 +7,7 @@ export type UploadActionState =
   | { status: "done"; invoiceId: string };
 
 export const initialUploadActionState: UploadActionState = { status: "idle" };
+
+export type DeleteActionState = { status: "idle" } | { status: "error"; message: string };
+
+export const initialDeleteActionState: DeleteActionState = { status: "idle" };

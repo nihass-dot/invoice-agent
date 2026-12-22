@@ -1,5 +1,5 @@
 import { formatUploadedAt } from "./format";
-import type { UploadFailure } from "./service";
+import type { DeleteFailure, UploadFailure } from "./service";
 
 /** What the person sees for each way an upload can fail. Plain words, no internal codes. */
 export const UPLOAD_MESSAGES: Record<UploadFailure, string> = {
@@ -25,3 +25,12 @@ export function duplicateMessage(first: { uploaderEmail: string | null; uploaded
   const who = first.uploaderEmail ?? "a former member";
   return `This file was already uploaded by ${who} on ${formatUploadedAt(first.uploadedAt)}.`;
 }
+
+/** What the person sees when a delete fails. */
+export const DELETE_MESSAGES: Record<DeleteFailure, string> = {
+  invalid_input: "That request was not valid. Reload the page and try again.",
+  forbidden: "Only an owner or admin can delete an invoice.",
+  not_found: "This invoice no longer exists.",
+  not_deletable: "This invoice has already moved on and can no longer be deleted.",
+  unavailable: "Something went wrong and the invoice was not deleted. Please try again shortly.",
+};

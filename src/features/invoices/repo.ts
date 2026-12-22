@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/db/database.types";
-import type { InvoiceDetail, InvoiceQueryRepo, InvoiceRepo, InvoiceSummary } from "./service";
+import type { InvoiceDeleteRepo, InvoiceDetail, InvoiceQueryRepo, InvoiceRepo, InvoiceSummary } from "./service";
 
 const BUCKET = "invoices";
 
@@ -94,6 +94,24 @@ export function createInvoiceQueryRepo(supabase: SupabaseClient<Database>): Invo
       const url = new URL(data.signedUrl);
       url.searchParams.set("download", fileName);
       return { url: url.toString() };
+    },
+  };
+}
+
+/** Deleting: the row through `delete_invoice`, then the file through the Storage API (never SQL). */
+export function createInvoiceDeleteRepo(supabase: SupabaseClient<Database>): InvoiceDeleteRepo {
+  const reads = createInvoiceQueryRepo(supabase);
+  const writes = createInvoiceRepo(supabase);
+  return {
+    find: reads.find,
+    removeFile: writes.removeFile,
+    async fileExists(path) {
+      const { data, error } = await supabase.storage.from(BUCKET).exists(path);
+      return error ? null : data;
+    },
+    async deleteRow(invoiceId) {
+      const { error } = await supabase.rpc("delete_invoice", { invoice: invoiceId });
+      return { error: error ? { message: error.message } : null };
     },
   };
 }

@@ -7,11 +7,11 @@ import { getActor } from "@/features/organizations/queries";
 import { orgSlugSchema } from "@/features/organizations/schema";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MAX_INVOICE_BYTES } from "./file";
-import { duplicateMessage, UPLOAD_MESSAGES } from "./messages";
+import { DELETE_MESSAGES, duplicateMessage, UPLOAD_MESSAGES } from "./messages";
 import { getInvoiceById } from "./queries";
-import { createInvoiceRepo } from "./repo";
-import { uploadInvoice } from "./service";
-import type { UploadActionState } from "./types";
+import { createInvoiceDeleteRepo, createInvoiceRepo } from "./repo";
+import { deleteInvoice, uploadInvoice } from "./service";
+import type { DeleteActionState, UploadActionState } from "./types";
 
 /**
  * Uploads one invoice file (form fields: `orgSlug`, `file`). Never throws to the client.
@@ -66,4 +66,51 @@ export async function uploadInvoiceAction(
   }
   if (result.reason === "duplicate_in_progress") return { status: "duplicate", message, invoiceId: null };
   return { status: "error", message };
+}
+
+/**
+ * Deletes an invoice and its file (form fields: `orgSlug`, `invoiceId`). Owner or admin only: the role comes from
+ * the caller's verified membership, never from the form, and the database checks it again. Goes back to the list on
+ * success. Never throws to the client.
+ */
+export async function deleteInvoiceAction(
+  _previous: DeleteActionState,
+  formData: FormData,
+): Promise<DeleteActionState> {
+  // `redirect` works by throwing, so it stays outside every try block.
+  if (!(await getCurrentUser())) redirect("/sign-in");
+
+  const orgSlug = orgSlugSchema.safeParse(formData.get("orgSlug"));
+  let actor;
+  try {
+    actor = orgSlug.success ? await getActor(orgSlug.data) : null;
+  } catch {
+    return { status: "error", message: DELETE_MESSAGES.unavailable };
+  }
+  if (!actor) return { status: "error", message: DELETE_MESSAGES.forbidden };
+
+  let result;
+  try {
+    const supabase = await createSupabaseServerClient();
+    result = await deleteInvoice(
+      { orgId: actor.membership.org.id, invoiceId: formData.get("invoiceId") },
+      { role: actor.membership.role },
+      { repo: createInvoiceDeleteRepo(supabase) },
+    );
+  } catch {
+    return { status: "error", message: DELETE_MESSAGES.unavailable };
+  }
+  const listPath = `/${actor.membership.org.slug}/invoices`;
+  // Already gone (a second tab, or someone else deleted it first): there is nothing left to retry on this page.
+  if (!result.ok && result.reason === "not_found") redirect(listPath);
+  if (!result.ok) return { status: "error", message: DELETE_MESSAGES[result.reason] };
+
+  try {
+    revalidatePath(listPath);
+  } catch {
+    // The invoice is deleted; a failed cache refresh must not say otherwise.
+  }
+  // If the file could not be removed the invoice is still gone, but the person is told, with the reference
+  // (`invoiceId`) an operator needs to remove the file. Nothing else in the app can see it any more.
+  redirect(result.fileRemoved ? listPath : `${listPath}?notice=file_left&ref=${result.invoiceId}`);
 }

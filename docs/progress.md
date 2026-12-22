@@ -77,8 +77,11 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       link that lives 60 seconds and forces a download; everyone else gets the same 404 (signed out goes to sign-in).
       The signed address is never rendered. The saved name takes its extension from the detected type. Reviewed; high and medium findings fixed. 230 unit, 77 integration and 37 browser tests in total.
 
+- [x] 002 T6: delete. Owner and admin only, with a confirmation step; the row goes first, then the file; a file that
+      cannot be removed is reported to the person with its reference. 247 unit, 85 integration and 38 browser tests in total.
+
 ## In progress
-- [ ] Spec 002 on branch `feat/002-invoice-upload` (T1 to T5 done; T6 delete next)
+- [ ] Spec 002 on branch `feat/002-invoice-upload` (T1 to T6 done; T7 hardening and sign-off next)
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)

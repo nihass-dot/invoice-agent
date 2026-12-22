@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duplicateMessage, UPLOAD_MESSAGES } from "./messages";
+import { DELETE_MESSAGES, duplicateMessage, UPLOAD_MESSAGES } from "./messages";
 
 describe("upload messages", () => {
   it("has a distinct, plain-words message for every failure", () => {
@@ -29,5 +29,13 @@ describe("duplicateMessage", () => {
   it("copes with a former member and with an unknown first copy", () => {
     expect(duplicateMessage({ uploaderEmail: null, uploadedAt: "2026-03-01T10:30:00Z" })).toMatch(/a former member/);
     expect(duplicateMessage(null)).toBe(UPLOAD_MESSAGES.duplicate);
+  });
+});
+
+describe("delete messages", () => {
+  it("has a distinct plain-words message for every failure", () => {
+    const messages = Object.values(DELETE_MESSAGES);
+    expect(new Set(messages).size).toBe(messages.length);
+    for (const message of messages) expect(message).not.toMatch(/[a-z]+_[a-z]+/);
   });
 });

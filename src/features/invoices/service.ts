@@ -1,5 +1,7 @@
 import { downloadName, inspectInvoiceFile } from "./file";
+import type { OrgRole } from "@/features/organizations/service";
 import { PAGE_SIZE } from "./limits";
+import { canDeleteInvoice } from "./permissions";
 import { invoiceIdSchema, orgIdSchema, pageSchema, uploadInputSchema } from "./schema";
 
 export { PAGE_SIZE };
@@ -251,5 +253,85 @@ export async function getDownloadLink(
     return signed ? { ok: true, url: signed.url } : { ok: false, reason: "unavailable" };
   } catch {
     return { ok: false, reason: "unavailable" };
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Deleting an invoice (spec 002 T6)
+// ---------------------------------------------------------------------------------------------
+
+/** What deleting needs from the data layer. Implemented in repo.ts, faked in tests. */
+export interface InvoiceDeleteRepo {
+  /** A finished invoice the caller may see, or null. Throws on database errors. */
+  find(invoiceId: string): Promise<InvoiceDetail | null>;
+  /** `delete_invoice`: removes the row for an owner or admin of a finished invoice; otherwise a stable error code. */
+  deleteRow(invoiceId: string): Promise<{ error: RepoError }>;
+  /** Removes a stored file. `removed: false` with no error means nothing was removed (it may be gone, or refused). */
+  removeFile(path: string): Promise<{ removed: boolean; error: RepoError }>;
+  /** Whether the file is still stored: true or false, or null when that cannot be told. */
+  fileExists(path: string): Promise<boolean | null>;
+}
+
+export type DeleteFailure = "invalid_input" | "forbidden" | "not_found" | "not_deletable" | "unavailable";
+
+export type DeleteResult =
+  /**
+   * `fileRemoved: false`: the invoice is gone but its file is still in storage (or could not be confirmed gone). It
+   * is not counted or listed any more; the caller must tell the person, with `orgId/invoiceId`, so it can be removed.
+   */
+  | { ok: true; invoiceId: string; fileRemoved: boolean }
+  | { ok: false; reason: DeleteFailure };
+
+const DELETE_CODES: Record<string, DeleteFailure> = {
+  not_found: "not_found",
+  forbidden: "forbidden",
+  not_deletable: "not_deletable",
+};
+
+/**
+ * Deletes an invoice and its file. Owner or admin only (checked here and again by `delete_invoice`). The ROW goes
+ * first, then the file: storage lets an owner or admin remove a file only once no invoice row accounts for it, so
+ * the order is not a choice. If the file cannot be removed after one retry the invoice is still deleted (the person
+ * asked for it to be gone, and it no longer counts or shows); the leftover file is reported to the caller, never hidden.
+ * Never throws.
+ */
+export async function deleteInvoice(
+  input: { orgId: unknown; invoiceId: unknown },
+  actor: { role: OrgRole },
+  deps: { repo: InvoiceDeleteRepo; sleep?: Sleep },
+): Promise<DeleteResult> {
+  if (!canDeleteInvoice(actor.role)) return { ok: false, reason: "forbidden" };
+
+  const orgId = orgIdSchema.safeParse(input.orgId);
+  const invoiceId = invoiceIdSchema.safeParse(input.invoiceId);
+  if (!orgId.success || !invoiceId.success) return { ok: false, reason: "invalid_input" };
+
+  const { repo } = deps;
+  let invoice: InvoiceDetail | null;
+  try {
+    invoice = await repo.find(invoiceId.data);
+    if (!invoice || invoice.orgId !== orgId.data) return { ok: false, reason: "not_found" };
+
+    const deleted = await repo.deleteRow(invoice.id);
+    if (deleted.error) return { ok: false, reason: DELETE_CODES[deleted.error.message ?? ""] ?? "unavailable" };
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+
+  const path = `${invoice.orgId}/${invoice.id}`;
+  const sleep = deps.sleep ?? defaultSleep;
+  try {
+    let removal = await repo.removeFile(path);
+    if (removal.error) {
+      await sleep(RETRY_DELAY_MS);
+      removal = await repo.removeFile(path);
+    }
+    if (removal.error) return { ok: true, invoiceId: invoice.id, fileRemoved: false };
+    if (removal.removed) return { ok: true, invoiceId: invoice.id, fileRemoved: true };
+    // Nothing was removed and nothing failed. Storage answers an empty list both when the file was already gone and
+    // when the delete was refused (row security), so look before saying it is gone.
+    return { ok: true, invoiceId: invoice.id, fileRemoved: (await repo.fileExists(path)) === false };
+  } catch {
+    return { ok: true, invoiceId: invoice.id, fileRemoved: false };
   }
 }

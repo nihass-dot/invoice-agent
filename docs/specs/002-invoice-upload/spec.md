@@ -92,6 +92,10 @@ build on.
 - A user in two organizations opens an invoice id from the other organization under the wrong slug:
   not-found, as for any other organization's data.
 - The organization is at its invoice or size limit and an owner deletes one: the next upload works.
+- Deleting removes the invoice first, then its file. If the file cannot be removed (storage failure) the invoice is
+  still deleted and no longer counts or shows; the person who deleted it is told on the list page, with the
+  reference (`organization id/invoice id`) needed to remove the file, until the operations cleanup exists.
+- Deleting an invoice that is already gone (a second tab) simply returns to the list.
 
 ## Acceptance criteria
 - Given a member of org X, when they upload a valid PDF, then an invoice with status `uploaded` appears

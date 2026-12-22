@@ -2,8 +2,10 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { contentTypeLabel, formatBytes, formatUploadedAt } from "@/features/invoices/format";
+import { canDeleteInvoice } from "@/features/invoices/permissions";
 import { getInvoiceById } from "@/features/invoices/queries";
 import { getMembershipForSlug } from "@/features/organizations/queries";
+import { DeleteForm } from "./delete-form";
 
 export default function InvoiceDetailPage({ params }: PageProps<"/[orgSlug]/invoices/[invoiceId]">) {
   return (
@@ -62,6 +64,8 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
           </div>
         ))}
       </dl>
+      {/* Only owners and admins are offered delete; the action and the database check the role again. */}
+      {canDeleteInvoice(membership.role) && <DeleteForm orgSlug={membership.org.slug} invoiceId={invoice.id} />}
     </>
   );
 }
