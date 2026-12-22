@@ -5,6 +5,7 @@ import {
   cleanDisplayName,
   detectContentType,
   inspectInvoiceFile,
+  downloadName,
   sha256Hex,
 } from "./file";
 
@@ -219,5 +220,38 @@ describe("inspectInvoiceFile", () => {
     const result = inspectInvoiceFile({ bytes: ascii("not an invoice"), name: "x.pdf" });
     expect(result).toEqual({ ok: false, reason: "unsupported_type" });
     expect(Object.keys(result)).toEqual(["ok", "reason"]);
+  });
+});
+
+describe("downloadName", () => {
+  it("ends in the extension of the DETECTED type, whatever the uploader called the file", () => {
+    expect(downloadName("evil.html", "application/pdf")).toBe("evil.pdf");
+    expect(downloadName("setup.exe", "image/png")).toBe("setup.png");
+    expect(downloadName("photo.JPEG", "image/jpeg")).toBe("photo.jpg");
+    expect(downloadName("March supplier.pdf", "application/pdf")).toBe("March supplier.pdf");
+    expect(downloadName("no extension", "application/pdf")).toBe("no extension.pdf");
+    expect(downloadName("archive.tar.gz", "application/pdf")).toBe("archive.tar.pdf");
+  });
+
+  it("keeps a dot that is part of the name rather than an extension", () => {
+    expect(downloadName("Invoice 12.5", "application/pdf")).toBe("Invoice 12.5.pdf");
+  });
+
+  it("removes characters that mean something to a file system, a header or a shell", () => {
+    expect(downloadName('a/b\\c:d*e?f"g<h>i|j;k.pdf', "application/pdf")).toBe("abcdefghijk.pdf");
+    expect(downloadName("../../etc/passwd", "application/pdf")).toBe("etcpasswd.pdf");
+    expect(downloadName("...hidden", "application/pdf")).toBe("hidden.pdf");
+  });
+
+  it("keeps readable unicode, and falls back to 'invoice' when nothing is left", () => {
+    expect(downloadName("Rechnung 🧾 é.pdf", "application/pdf")).toBe("Rechnung 🧾 é.pdf");
+    expect(downloadName("///.pdf", "application/pdf")).toBe("invoice.pdf");
+    expect(downloadName("", "image/png")).toBe("invoice.png");
+  });
+
+  it("limits the length", () => {
+    const name = downloadName("x".repeat(500) + ".pdf", "application/pdf");
+    expect(Array.from(name).length).toBeLessThanOrEqual(120 + ".pdf".length);
+    expect(name.endsWith(".pdf")).toBe(true);
   });
 });

@@ -2,7 +2,7 @@
 -- without row level security, an org_id column, or a policy fails here instead of shipping.
 -- (01-schema-and-privileges lists the exact policies of today's tables; this file catches new ones.)
 begin;
-select plan(5);
+select plan(8);
 
 select is(
   (select count(*)::int from pg_class c
@@ -44,6 +44,31 @@ select is(
     where n.nspname = 'public' and c.relkind = 'v'),
   0,
   'no views in public (a view would run with its owner''s rights and skip row security)');
+
+-- Spec 002 T7: files are private. Any bucket added later must be private too, and its objects must sit behind row
+-- level security with at least one policy (the Storage API enforces them for every request).
+select is(
+  (select count(*)::int from storage.buckets where public),
+  0,
+  'no storage bucket is public');
+
+-- A presence check, not a proof that a policy is right (each bucket's own policy tests do that): a bucket with no
+-- policy that mentions it would be unreachable or, worse, someone's forgotten default.
+select is(
+  (select count(*)::int from storage.buckets b
+    where not exists (
+      select 1 from pg_policies p
+       where p.schemaname = 'storage' and p.tablename = 'objects'
+         and strpos(coalesce(p.qual, '') || ' ' || coalesce(p.with_check, ''), quote_literal(b.id)) > 0)),
+  0,
+  'every storage bucket has an object policy that names it');
+
+select is(
+  (select count(*)::int from pg_policies p
+    where p.schemaname = 'storage' and p.tablename = 'objects'
+      and (p.roles && array['anon', 'public']::name[])),
+  0,
+  'no policy on storage objects applies to anonymous or public callers');
 
 select * from finish();
 rollback;

@@ -67,6 +67,14 @@ Functions (stable error codes, like spec 001; all `security definer`, `set searc
 - `abort_invoice_upload(invoice)`: the uploader deletes their own `uploading` row; for anyone else, or any other
   status, it quietly does nothing (safe to call after any failure). It raises `delete_file_first` while a file is
   stored for that row, because the row is what accounts for the file's space; the caller removes the file, then aborts.
+- `list_invoices(org, page_number)` (T4): one page of 25 finished invoices, newest first (`uploaded_at desc, id desc`),
+  each row with the uploader's email (members cannot read `auth.users`, so the function joins it, like `list_members`;
+  null if the uploader deleted their account) and `total_count`, the number of finished invoices, repeated on every
+  row. Codes: `not_authenticated`, `forbidden` (non-member or unknown organization), `invalid_page` (below 1, null or
+  above 10000). Pending uploads are never returned.
+- `get_invoice(invoice)` (T4): one finished invoice with the uploader's email and hash, or no row for a pending upload,
+  an unknown id or another organization's invoice (all look the same). Used by the detail page and by the duplicate
+  message ("already uploaded by x on d").
 - `delete_invoice(invoice)`: `owner` or `admin`, status `uploaded` only. Codes: `not_found` (a non-member, an unknown
   id and a pending upload all look the same), `forbidden`, `not_deletable` (for later statuses).
 
@@ -76,7 +84,10 @@ JPEG, so those limits hold even for a direct call to the storage API. Object nam
 `<org id>/<invoice id>` (lowercase uuids). Four small helper functions parse and check the name (a malformed name
 maps to "no access" instead of raising a cast error inside a policy). Policies on `storage.objects`, all
 `to authenticated`:
-- select: `is_org_member(org id from the path)`
+- select (`can_read_invoice_object`): a member of the organization in the path, but only for a file whose invoice is
+  finished (`uploaded`); a file whose invoice is still `uploading` is readable only by its uploader, and by owners and
+  admins when the delete rule below would let them remove it (a stale pending row or a stray file with no row; the
+  Storage API reads a row before it removes it). So a half-finished upload is never visible to other members
 - insert: allowed only if `can_upload_invoice_object(name)` (security definer) confirms an `uploading` invoice with that
   exact id and org exists, `uploaded_by = auth.uid()`, and the caller is still a member
 - delete (`can_delete_invoice_object`): the uploader of their own still-`uploading` invoice (cleanup after a
@@ -107,19 +118,40 @@ are invisible and bounded, because the insert policy needs a row and rows are ca
   constants `MAX_INVOICE_BYTES` (4 MiB) and `MAX_DISPLAY_NAME_LENGTH` (200). `cleanDisplayName` takes `unknown` because
   it reads form data. No dependency is added (Node's `crypto` and a few byte comparisons are enough).
 - `schema.ts` (Zod): `orgSlug`, `invoiceId` (uuid), `page` (integer from 1).
-- Server actions (never throw to the client): `uploadInvoiceAction` (state: `error { message }`, `duplicate
-  { invoiceId, message }`, or redirect to the new invoice), `deleteInvoiceAction`.
+- `service.ts` (built in T3): `uploadInvoice({ orgId, file: { bytes, name } }, { repo })` never throws and returns
+  `{ ok: true, invoiceId }` or `{ ok: false, reason }` with reason one of `invalid_input`, `empty`, `too_large`,
+  `unsupported_type`, `duplicate` (plus `invoiceId` of the finished first copy), `duplicate_in_progress` (the first
+  copy is still uploading: no link), `too_many_pending`, `invoice_limit`, `storage_limit`, `forbidden`, `try_again`
+  (finish found the pending row gone), `unavailable`. `InvoiceRepo` (`createPending`, `storeFile`, `finish`,
+  `removeFile`, `abort`) is the seam: `repo.ts` is the only code touching Supabase and Storage, tests use a fake.
+  After any failure once the row exists: remove the file (one retry after a short pause), then abort; if the file
+  cannot be removed the row is left on purpose (it keeps counting, and the database refuses to abort it). Known
+  gap until the operations spec: such a row keeps its hash as "in progress" and counts towards the member's 5
+  pending uploads; the messages tell the person to ask an owner or admin, who can remove the stale file (storage
+  policy) after 10 minutes, but there is no screen for it yet.
+- Server actions (never throw to the client): `uploadInvoiceAction` (form fields `orgSlug`, `file`; state: `error
+  { message }`, `duplicate { invoiceId | null, message }`, or `done { invoiceId }`; the form in T4 decides where to
+  go next), `deleteInvoiceAction` (T6). The organization comes from the slug and the caller's verified membership.
+  Messages for every reason live in `messages.ts`.
 - Download is a route handler, `GET /[orgSlug]/invoices/[invoiceId]/download`: reads `request` first, checks the
-  user can see the row (RLS), then redirects to `createSignedUrl(path, 60, { download: fileName })`. A plain link
-  works without JavaScript and the signed URL is never rendered into the page.
-- `next.config`: raise the server-action body limit to a little above 4 MB (default 1 MB). Confirm the exact
-  option in `node_modules/next/dist/docs/` first, as CLAUDE.md requires.
+  user can see the row (RLS), then redirects to a signed link made with `createSignedUrl(path, 60)`, to which the repo adds the `download` name itself. A plain link
+  works without JavaScript and the signed URL is never rendered into the page. The `download` query parameter is
+  added by our repo, not through supabase-js's `download` option, which encodes the name twice (accents and
+  non-Latin letters would be saved as literal `%C3%A9`). The saved name comes from `downloadName` in `file.ts`:
+  the stem the uploader chose with unsafe characters removed, plus the extension of the DETECTED type.
+- `next.config`: `experimental.serverActions.bodySizeLimit` is `"4.5mb"` (default 1 MB; confirmed in
+  `node_modules/next/dist/docs/app/api-reference/config/next-config-js/serverActions.md`): room for a 4 MiB file plus
+  the form's overhead, under the roughly 4.5 MB request cap of the free hosting tiers. The action also refuses a
+  file over 4 MiB before reading it into memory. The real 4 MiB path through the action is exercised by the
+  browser test in T4.
 
 ## Components touched
 - New `src/features/invoices/` (`schema`, `file`, `service`, `repo`, `queries`, `actions`, `permissions`, tests).
   The service imports nothing from `next/*` and nothing from the database client (the guardrail test enforces it).
-- Routes: `/[orgSlug]/invoices` (list and upload form), `/[orgSlug]/invoices/[invoiceId]` (detail), the download
-  route above. Each page keeps its own `<Suspense>` (the layout stays mounted).
+- Routes: `/[orgSlug]/invoices` (list and upload form, T4), `/[orgSlug]/invoices/[invoiceId]` (detail: fields only in T4,
+  the Download button comes with T5), the download route above (T5). The upload form is a client component that checks
+  the size in the browser (a body over the request limit is rejected by Next.js before the action runs) and shows a
+  plain message if the action call itself fails. Each page keeps its own `<Suspense>` (the layout stays mounted).
 - Header link "Invoices" in `src/app/[orgSlug]/layout.tsx`.
 - Storage client calls live only in the repo.
 - Test helpers: extend `src/test/fixtures.ts` with an invoice fixture.

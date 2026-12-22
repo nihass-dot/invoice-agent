@@ -44,6 +44,12 @@ async function OrgGuard({
           </Link>
           <OrgSwitcher currentSlug={membership.org.slug} />
           <Link
+            href={`/${membership.org.slug}/invoices`}
+            className="text-sm text-zinc-600 underline dark:text-zinc-400"
+          >
+            Invoices
+          </Link>
+          <Link
             href={`/${membership.org.slug}/settings/members`}
             className="text-sm text-zinc-600 underline dark:text-zinc-400"
           >

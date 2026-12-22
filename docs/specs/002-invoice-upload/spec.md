@@ -1,8 +1,8 @@
 # 002 Invoice upload, storage and list
 
-- Status: draft
+- Status: implemented
 - Owner: nihass-dot
-- Related ADRs: 0001 (RLS multi-tenancy), 0002 (supabase-js, no ORM), 0004 (invoice file storage, proposed)
+- Related ADRs: 0001 (RLS multi-tenancy), 0002 (supabase-js, no ORM), 0004 (invoice file storage, accepted)
 - Depends on: spec 001 (organizations, memberships, roles)
 
 ## Goal
@@ -26,7 +26,7 @@ build on.
 2. **Allowed files.** PDF, PNG and JPEG only. The type is decided by the **content of the file** (its
    first bytes), not by the file name or the type the browser reports. A file whose content does not
    match an allowed type is rejected, whatever its name says.
-3. **Size.** An empty file is rejected. The maximum size is **4 MB** per file (see open question 2).
+3. **Size.** An empty file is rejected. The maximum size is **4 MB** per file (open question 2, decided).
    The limit is checked on the server, not only in the browser.
 4. **Duplicates.** The app computes a SHA-256 hash of the file content. If the same organization has
    already uploaded a file with the same hash, the upload is refused with a message that says when it was
@@ -35,7 +35,7 @@ build on.
 5. **Organization limits** (to stay inside free tiers): at most **200 invoices** and **200 MB** of stored
    files per organization. At the limit the upload is refused with a clear message and nothing is stored.
    An upload in progress counts towards both limits, so one member may have at most **5 uploads in progress**
-   at a time (a sixth is refused with "finish or cancel your current uploads"), and cannot use up the
+   at a time (a sixth is refused with a message to wait for the current ones to finish, or to ask an owner or admin for help if none is running), and cannot use up the
    organization's quota with unfinished uploads.
 6. **File names are untrusted text.** The original name is kept for display (trimmed, at most 200
    characters, with control characters, text-direction overrides and unpaired surrogates removed; a name
@@ -43,10 +43,15 @@ build on.
    storage path. Files are stored under a generated id.
 7. **Files are private.** The storage bucket is not public. A download uses a signed link that works for
    **60 seconds** and is created on demand for a member who passes the check in rule 1. The link
-   forces a download (it is not displayed inside our site).
+   forces a download (it is not displayed inside our site). The file is saved under the uploader's name
+   with an extension that matches its detected type (`evil.html` that really is a PDF is saved as `evil.pdf`)
+   and characters that mean something to a file system or a header removed. A signed link is a bearer
+   token: one already issued keeps working until it expires (at most 60 seconds), even if the person was
+   removed from the organization or the invoice was deleted in that time. No new link is issued after that.
 8. **One upload, one outcome.** An upload either creates a complete invoice (a row and its file) or
    nothing. A failure part-way (network drop, storage error) leaves no invoice in the list. Left-over
-   pieces are cleaned up and are never visible to anyone.
+   pieces are cleaned up and are never visible to anyone: a file whose invoice is not finished can be read only by
+   its uploader (and, once it is stale or has no invoice at all, removed by an owner or admin).
 9. **Status.** A new invoice has the status `uploaded`. Later specs add statuses. Delete is only allowed
    while the status is `uploaded`.
 10. **List.** The list shows file name, size, uploader's email, upload time and status, newest first,
@@ -55,6 +60,9 @@ build on.
 11. **Detail.** `/[orgSlug]/invoices/[invoiceId]` shows the same fields plus the file type and the hash,
     and a Download button. An id that belongs to another organization, or does not exist, shows the same
     not-found page.
+    The list shows the uploader's email even after that person has left the organization (the invoice still
+    belongs to the organization, and the duplicate message names who uploaded the first copy); an uploader who
+    deleted their account shows as "Former member". A page past the end shows the last page.
 12. **Untrusted content.** The file is stored and served back unchanged. This spec never opens, renders or
     parses its content (no preview, no text extraction). Spec 003 will treat extracted text as untrusted.
     The database only knows the type, size and hash that the uploading app declared and checks the stored size
@@ -85,6 +93,10 @@ build on.
 - A user in two organizations opens an invoice id from the other organization under the wrong slug:
   not-found, as for any other organization's data.
 - The organization is at its invoice or size limit and an owner deletes one: the next upload works.
+- Deleting removes the invoice first, then its file. If the file cannot be removed (storage failure) the invoice is
+  still deleted and no longer counts or shows; the person who deleted it is told on the list page, with the
+  reference (`organization id/invoice id`) needed to remove the file, until the operations cleanup exists.
+- Deleting an invoice that is already gone (a second tab) simply returns to the list.
 
 ## Acceptance criteria
 - Given a member of org X, when they upload a valid PDF, then an invoice with status `uploaded` appears
@@ -117,10 +129,11 @@ build on.
 Reading, extracting or previewing file contents (spec 003); approval, statuses beyond `uploaded` and
 audit trail (spec 004 and later); email intake; bulk or drag-and-drop folder upload; renaming or editing
 an invoice; virus scanning (noted as a risk in the plan); retention rules and soft delete; a Redis rate
-limit on uploads (operations spec); files over the size limit (see open question 2).
+limit on uploads (operations spec); files over the size limit (open question 2, decided).
 
 ## Open questions
-Each has a recommended default so work can start. Change the default here before status becomes `reviewed`.
+All four were decided with the recommended default before T1 (**Decisions:** JPEG allowed; server action with a 4 MB
+limit; every member sees every invoice; owner and admin can delete an `uploaded` invoice). The reasoning is kept below.
 1. **JPEG as well as PDF and PNG?** Recommended: yes. Phone photos of paper invoices are usually JPEG, and
    the product brief's list (PDF, PNG) would turn them away.
 2. **How does the file get to storage, and what is the size limit?** Recommended: through a server action

@@ -3,7 +3,7 @@
 Update at the end of every working session. A new session reads this first.
 
 ## Current phase
-Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice upload) is reviewed and under way.
+Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice upload) is implemented (T1 to T7); it becomes final when CI on its pull request is green.
 
 ## Done
 - [x] Repo docs skeleton: constitution, brief, architecture, ADRs, spec template
@@ -63,8 +63,34 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       (4 MiB and PDF/PNG/JPEG enforced by the bucket too) with select/insert/delete policies on `storage.objects`.
       Limits: 200 invoices and 200 MiB per organization, 5 pending uploads per member. Review fixes: abort refuses while the file is stored, stale pending rows are released only without a stored file, owners and admins cannot remove a finished invoice's file while its row exists. pgTAP 12 and 13 (257 database assertions in total) and 12 integration tests against the real Storage API (46 integration tests in total).
 
+- [x] 002 T3: upload service, repo and server action (`features/invoices`). Flow: inspect, create pending row, store,
+      finish; on any failure remove the file first, then abort. Server-action body limit 4.5 MB. A message for every
+      failure. 28 service unit tests, 17 integration tests against the real stack (193 unit and 63 integration
+      tests in total), mutation-checked, reviewed (medium findings fixed).
+
+- [x] 002 T4: invoices list and upload page. `list_invoices` and `get_invoice` (uploader emails, 25 per page, pending
+      never shown), list with pagination, upload form (browser size check, plain messages), duplicate message with who and
+      when, a detail page without Download, header link. 284 database assertions, 213 unit, 67 integration and 35
+      browser tests in total. Reviewed; medium findings fixed.
+
+- [x] 002 T5: download. Route handler `GET /[orgSlug]/invoices/[invoiceId]/download` redirects a member to a signed
+      link that lives 60 seconds and forces a download; everyone else gets the same 404 (signed out goes to sign-in).
+      The signed address is never rendered. The saved name takes its extension from the detected type. Reviewed; high and medium findings fixed. 230 unit, 77 integration and 37 browser tests in total.
+
+- [x] 002 T6: delete. Owner and admin only, with a confirmation step; the row goes first, then the file; a file that
+      cannot be removed is reported to the person with its reference. 247 unit, 85 integration and 38 browser tests in total.
+
+- [x] 002 T7: hardening and sign-off. Spec 002 is `implemented` (ADR 0004 accepted). New guardrails: Storage only
+      through `features/*/repo.ts`, no public URLs, no bucket changes from app code, no public bucket in any migration
+      or config, no-store and no-referrer on the download redirect. pgTAP rules: no public bucket, every bucket has a
+      policy that mentions it, no policy for `anon`/`public` on storage objects. Review fix: a file whose invoice is not
+      finished is readable only by its uploader (`can_read_invoice_object`; owner/admin also see stale or stray files so
+      they can clean them up). Every acceptance criterion maps to a named test in `tasks.md`.
+      252 unit, 292 pgTAP, 86 integration and 38 browser tests. Left open on purpose: stale-upload and orphaned-file
+      cleanup (operations spec; deleting an organization orphans its files), spec 003 must re-verify stored files.
+
 ## In progress
-- [ ] Spec 002 on branch `feat/002-invoice-upload` (T1 and T2 done; T3 upload action next)
+- [ ] Open the pull request for `feat/002-invoice-upload` into `main` and confirm the 4 CI checks are green
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
