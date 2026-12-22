@@ -43,6 +43,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"invoice_extractions": {
+                  Row: {
+                    "confidence": Json | null,"currency": string | null,"due_date": string | null,"duration_ms": number | null,"error_code": string | null,"error_detail": string | null,"finished_at": string | null,"id": string,"input_tokens": number | null,"invoice_date": string | null,"invoice_id": string,"invoice_number": string | null,"model": string | null,"org_id": string,"output_tokens": number | null,"overall_confidence": number | null,"problems": (string)[] | null,"prompt_version": string | null,"provider": string | null,"requested_by": string | null,"started_at": string,"status": Database["public"]['Enums']["extraction_status"],"tax_minor": number | null,"total_minor": number | null,"used_vision": boolean | null,"vendor_name": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "confidence"?: Json | null,"currency"?: string | null,"due_date"?: string | null,"duration_ms"?: number | null,"error_code"?: string | null,"error_detail"?: string | null,"finished_at"?: string | null,"id"?: string,"input_tokens"?: number | null,"invoice_date"?: string | null,"invoice_id": string,"invoice_number"?: string | null,"model"?: string | null,"org_id": string,"output_tokens"?: number | null,"overall_confidence"?: number | null,"problems"?: (string)[] | null,"prompt_version"?: string | null,"provider"?: string | null,"requested_by"?: string | null,"started_at"?: string,"status"?: Database["public"]['Enums']["extraction_status"],"tax_minor"?: number | null,"total_minor"?: number | null,"used_vision"?: boolean | null,"vendor_name"?: string | null
+                  }
+                  Update: {
+                    "confidence"?: Json | null,"currency"?: string | null,"due_date"?: string | null,"duration_ms"?: number | null,"error_code"?: string | null,"error_detail"?: string | null,"finished_at"?: string | null,"id"?: string,"input_tokens"?: number | null,"invoice_date"?: string | null,"invoice_id"?: string,"invoice_number"?: string | null,"model"?: string | null,"org_id"?: string,"output_tokens"?: number | null,"overall_confidence"?: number | null,"problems"?: (string)[] | null,"prompt_version"?: string | null,"provider"?: string | null,"requested_by"?: string | null,"started_at"?: string,"status"?: Database["public"]['Enums']["extraction_status"],"tax_minor"?: number | null,"total_minor"?: number | null,"used_vision"?: boolean | null,"vendor_name"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "invoice_extractions_invoice_id_fkey"
+      columns: ["invoice_id"]
+isOneToOne: false
+      referencedRelation: "invoices"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "invoice_extractions_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"invoices": {
                   Row: {
                     "content_sha256": string,"content_type": string,"created_at": string,"file_name": string,"id": string,"org_id": string,"size_bytes": number,"status": Database["public"]['Enums']["invoice_status"],"uploaded_at": string | null,"uploaded_by": string | null
@@ -155,6 +181,9 @@ isOneToOne: false
 "delete_invoice":
 { Args: { "invoice": string }; Returns: undefined
                            },
+"fail_extraction":
+{ Args: { "code": string,"detail": string,"run": string }; Returns: undefined
+                           },
 "finish_invoice_upload":
 { Args: { "invoice": string }; Returns: undefined
                            },
@@ -175,6 +204,41 @@ isOneToOne: false
 "is_org_member":
 { Args: { "org": string }; Returns: boolean
                            },
+"list_extractions":
+{ Args: { "invoice": string }; Returns: {
+              "confidence": Json | null,
+"currency": string | null,
+"due_date": string | null,
+"duration_ms": number | null,
+"error_code": string | null,
+"error_detail": string | null,
+"finished_at": string | null,
+"id": string,
+"input_tokens": number | null,
+"invoice_date": string | null,
+"invoice_id": string,
+"invoice_number": string | null,
+"model": string | null,
+"org_id": string,
+"output_tokens": number | null,
+"overall_confidence": number | null,
+"problems": (string)[] | null,
+"prompt_version": string | null,
+"provider": string | null,
+"requested_by": string | null,
+"started_at": string,
+"status": Database["public"]['Enums']["extraction_status"],
+"tax_minor": number | null,
+"total_minor": number | null,
+"used_vision": boolean | null,
+"vendor_name": string | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "invoice_extractions"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "list_invoices":
 { Args: { "org": string,"page_number"?: number }; Returns: {
               "content_type": string,"file_name": string,"invoice_id": string,"size_bytes": number,"status": Database["public"]['Enums']["invoice_status"],"total_count": number,"uploaded_at": string,"uploader_email": string
@@ -188,12 +252,23 @@ isOneToOne: false
 "org_role_of":
 { Args: { "org": string }; Returns: Database["public"]['Enums']["org_role"]
                            },
+"record_extraction":
+{ Args: { "extracted_currency": string,"extracted_due_date": string,"extracted_invoice_date": string,"extracted_invoice_number": string,"extracted_tax_minor": number,"extracted_total_minor": number,"extracted_vendor_name": string,"field_confidence": Json,"result_confidence": number,"result_problems": (string)[],"run": string,"tokens_in": number,"tokens_out": number,"took_ms": number,"used_model": string,"used_prompt_version": string,"used_provider": string,"vision": boolean }; Returns: undefined
+                           },
 "reserved_org_slugs":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"start_extraction":
+{ Args: { "invoice": string }; Returns: {
+              "content_sha256": string,"content_type": string,"org_id": string,"run_id": string,"size_bytes": number,"storage_path": string
+            }[]
+                           },
+"valid_extraction_confidence":
+{ Args: { "conf": Json }; Returns: boolean
                            }
           }
           Enums: {
-            "invoice_status": "uploading"|"uploaded","org_role": "owner"|"admin"|"approver"|"member"
+            "extraction_status": "running"|"succeeded"|"needs_review"|"failed","invoice_status": "uploading"|"uploaded","org_role": "owner"|"admin"|"approver"|"member"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -313,7 +388,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "invoice_status": ["uploading", "uploaded"],"org_role": ["owner", "admin", "approver", "member"]
+            "extraction_status": ["running", "succeeded", "needs_review", "failed"],"invoice_status": ["uploading", "uploaded"],"org_role": ["owner", "admin", "approver", "member"]
           }
         }
 } as const

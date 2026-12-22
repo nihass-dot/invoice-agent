@@ -1,6 +1,6 @@
 # ADR 0005: The agent service is a stateless, tool-less function behind a shared secret
 
-- Status: proposed (accept when spec 003 is reviewed)
+- Status: accepted (spec 003 reviewed 2026-12-22)
 - Date: 2026-12-22
 
 ## Context
@@ -28,6 +28,8 @@ deliberate, temporary exception to "slow work lives in workflows" (constitution 
 - A compromised or misled model can produce only a wrong JSON answer; it cannot reach tenant data.
 - The provider key exists in exactly one place (the agent's environment).
 - Two layers validate the answer (Python and Zod), by design.
+- A result recorded by the web app is only as trustworthy as the member who triggered it (they can call the recording
+  function directly). Nothing in spec 003 acts on results; spec 004 needs a trusted recorder before any automatic decision.
 - Request size is bounded by the 4 MiB file limit; larger files would need the signed-link variant and an SSRF
   allowlist, which is a new decision.
 - New dependencies (a Python toolchain in CI, FastAPI, a PDF/image library, the provider SDK) are noted in the plan

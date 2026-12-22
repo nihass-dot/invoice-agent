@@ -1,8 +1,8 @@
 # 003 Invoice extraction (AI reads the invoice)
 
-- Status: draft
+- Status: reviewed
 - Owner: nihass-dot
-- Related ADRs: 0001 (RLS), 0002 (supabase-js, no ORM), 0004 (invoice file storage), 0005 (agent service boundary, proposed)
+- Related ADRs: 0001 (RLS), 0002 (supabase-js, no ORM), 0004 (invoice file storage), 0005 (agent service boundary, accepted)
 - Depends on: spec 002 (invoices and their private files)
 
 ## Goal
@@ -77,6 +77,24 @@ this spec moves money or changes an invoice's status.
 - A member is removed from the organization mid-run: the result is not recorded (the database checks again when
   recording).
 
+## Known and accepted
+- **Recorded results are the requester's word.** Because the web app records a result as the signed-in user (open
+  question 4), a member who calls the database function directly could record invented values on a run they started.
+  The values are only a proposal and nothing in this spec acts on them, but **spec 004 must not auto-approve on
+  member-recorded results**: it either re-runs extraction through a trusted worker that records them, or requires a
+  person to confirm. The run records who asked (`requested_by`), so a result is always attributable.
+- A refused start does not persist the release of stale runs; the next successful start or a listing does.
+- **A member can classify their own failure.** `fail_extraction` takes the error code from the caller, so a member
+  calling it directly can mark their run `provider_unavailable` or `provider_quota` and so keep it out of the 3 runs per
+  invoice. The 50 runs per organization per day still bounds the cost.
+- **Deleting an invoice forgets its runs.** The runs go with the invoice (cascade), so re-uploading the same bytes after
+  an owner or admin deleted it starts again at 0 of 3, and the deleted runs no longer count towards that day's 50.
+  Only owners and admins can do this. A usage ledger would fix it; it is not needed yet.
+- **Extreme values are refused, not flagged.** Amounts above 10^15 minor units, an empty vendor name or invoice number,
+  and over-long text fail the table checks (`invalid_result`). The agent's plausibility step (T3) must cap or flag such
+  values first, and the app (T4) must call `fail_extraction('invalid_answer')` after an `invalid_result`, so the run does
+  not sit in progress until it goes stale.
+
 ## Acceptance criteria
 1. Given a member and an uploaded sample PDF, when they run extraction, then a run is recorded as `succeeded`
    with the expected vendor, number, dates, currency, total and tax, and the invoice row is unchanged.
@@ -114,7 +132,7 @@ this spec moves money or changes an invoice's status.
 - A scheduled job that retries failed runs.
 
 ## Open questions
-Each has a recommended default so work can start. Change the default here before status becomes `reviewed`.
+All five were decided with the recommended default on 2026-12-22 (**Decisions:** provider interface with a fake provider and one real provider chosen in T6; the app sends the file bytes to the agent; extracted values are read-only here; the web app records results as the signed-in user; no automatic run after upload). The reasoning is kept below.
 1. **Which model provider for dev and demo on a free tier?** Recommended: a small provider interface in the agent
    service with two implementations, a deterministic **fake** (used in tests and CI) and one real provider chosen
    by an environment variable. Pick the real one in T6 after checking its current free quota, price, vision

@@ -89,9 +89,15 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       252 unit, 292 pgTAP, 86 integration and 38 browser tests. Left open on purpose: stale-upload and orphaned-file
       cleanup (operations spec; deleting an organization orphans its files), spec 003 must re-verify stored files.
 
+- [x] 003 T1: database. `invoice_extractions` (RLS, select for members only, no direct writes), functions
+      `start_extraction` (limits: 3 counted runs per invoice, 50 per organization per UTC day, 2 in progress per member,
+      one per invoice, stale after 5 minutes), `record_extraction`, `fail_extraction`, `list_extractions`. pgTAP 15 (87
+      assertions), mutation-checked. Known and accepted: member-recorded results are not trustworthy for automatic
+      decisions (spec 004 must use a trusted recorder or a person).
+
 ## In progress
-- [ ] Spec 003 (invoice extraction) drafted on branch `docs/003-extraction-spec`: spec, plan, tasks and ADR 0005
-      (proposed). Needs review of its five open questions before status becomes `reviewed`; no code yet.
+- [ ] Spec 003 (invoice extraction) on branch `feat/003-invoice-extraction`: spec reviewed (all five questions decided
+      with the defaults), ADR 0005 accepted, T1 done; T2 (agent service skeleton) next.
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
