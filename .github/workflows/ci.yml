@@ -58,6 +58,51 @@ jobs:
           npm run db:types
           git diff --exit-code src/lib/db/database.types.ts
 
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect e2e tests
+        id: detect
+        run: |
+          if [ -d e2e ] && [ -d supabase ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
+        if: steps.detect.outputs.present == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        if: steps.detect.outputs.present == 'true'
+        run: npm ci
+      - name: Start local Supabase
+        if: steps.detect.outputs.present == 'true'
+        run: npx supabase start
+      - name: Write .env.local from the local stack
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          npx supabase status -o json | node -e '
+            let s = "";
+            process.stdin.on("data", (d) => (s += d)).on("end", () => {
+              const j = JSON.parse(s);
+              const lines = [
+                "NEXT_PUBLIC_SUPABASE_URL=" + j.API_URL,
+                "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=" + j.PUBLISHABLE_KEY,
+                "NEXT_PUBLIC_APP_URL=http://localhost:3000",
+              ];
+              require("fs").writeFileSync(".env.local", lines.join("\n") + "\n");
+            });
+          '
+      - name: Run integration tests
+        if: steps.detect.outputs.present == 'true'
+        run: npm run test:integration
+      - name: Install Playwright browser
+        if: steps.detect.outputs.present == 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Run e2e tests
+        if: steps.detect.outputs.present == 'true'
+        run: npm run test:e2e
+
   app:
     name: Lint, typecheck, test
     runs-on: ubuntu-latest

@@ -15,7 +15,7 @@ with SLA timers and rollback. Built spec-driven, architecture first, on free tie
 - Deploy: k3d locally, k3s later. CI: GitHub Actions
 
 ## Commands
-- `npm run dev` / `build` / `lint` / `typecheck` / `test` (Vitest) / `test:e2e` (Playwright)
+- `npm run dev` / `build` / `lint` / `typecheck` / `test` (Vitest) / `test:integration` (Vitest against local Supabase) / `test:e2e` (Playwright)
 - `npm run db:start` / `db:stop` / `db:reset` / `db:test` (pgTAP) / `db:types` (regenerate types)
 - `npx supabase migration new <name>` to add a migration
 - Supabase CLI is a dev dependency: use `npx supabase ...`. Local config is `supabase/config.jsonc`.
@@ -24,6 +24,15 @@ with SLA timers and rollback. Built spec-driven, architecture first, on free tie
 ## Next.js version warning
 This project uses Next.js 16, which differs from older versions. Before writing Next-specific code,
 read the relevant guide in `node_modules/next/dist/docs/` (see `AGENTS.md`). Do not rely on memory.
+Rules learned so far:
+- `middleware.ts` is now `src/proxy.ts` (exports `proxy`).
+- `cacheComponents` is on: reading `cookies()`, `headers()`, `searchParams` or `params` must happen
+  inside `<Suspense>`; the static shell must not imply who is signed in. Code that reads time or
+  randomness after request data needs `await io()` first (`next/cache`). Run `npm run build`, since
+  dev mode does not catch everything.
+- `searchParams` and `params` are Promises; use the global `PageProps<"/route">` type.
+- Route handlers are prerendered at build time unless they read request data first. Read `request`
+  before calling `getEnv()`. CI builds with no env vars, so verify with `.env.local` moved away.
 
 ## How we work (spec-driven)
 1. Every feature has `docs/specs/NNN-name/{spec,plan,tasks}.md`. Read all three before coding.

@@ -3,7 +3,7 @@
 Update at the end of every working session. A new session reads this first.
 
 ## Current phase
-Week 1: planning and scaffolding complete. Next: implement spec 001, starting with T1.
+Spec 001 (organizations and auth) is implemented (T1 to T8). Next: spec 002, invoices.
 
 ## Done
 - [x] Repo docs skeleton: constitution, brief, architecture, ADRs, spec template
@@ -17,16 +17,57 @@ Week 1: planning and scaffolding complete. Next: implement spec 001, starting wi
       role helpers, `create_organization`, `accept_invitation`, last-owner trigger), 7 pgTAP files
       (96+ assertions), generated types in `src/lib/db/database.types.ts`, DB tests added to CI
 
+- [x] 001 T3: magic-link sign-in (`/sign-in`, `/auth/callback`, sign-out), deny-by-default `src/proxy.ts`,
+      safe `next` redirects, 64 unit tests, 10 Playwright e2e tests reading the local Mailpit inbox, e2e CI job
+
+- [x] 001 T4: create organization (`/onboarding` form -> `create_organization` RPC -> `/[orgSlug]`),
+      `[orgSlug]/layout` membership guard (non-member and unknown org both get the not-found page),
+      `features/organizations`, `features/auth/queries.ts` (`getCurrentUser`), 5 e2e tests, per-user cap of 10
+      created organizations (migration `20261221114509_organization_limit.sql`, pgTAP file 07; 106 assertions total),
+      77 unit tests; e2e now runs against the production build (`next build && next start`)
+
+- [x] 001 T5: invitations. `create_invitation` function (atomic: role check, already-member, replace
+      pending incl. expired, insert; takes the hash only), `features/invitations`, members page
+      (`/[orgSlug]/settings/members`: invite form, one-time link with copy button, pending list, revoke),
+      Vitest integration harness (`npm run test:integration`), pgTAP 08. 100 unit, 133 pgTAP,
+      16 integration, 18 e2e tests. Invitation links point at `/invite/<token>`.
+
+- [x] 001 T6: accept invitation. `/invite/[token]` (signed-out visitors sign in and return to the link;
+      accepting is a POST button, so link scanners cannot consume it), `acceptInvitation` service with friendly
+      errors (wrong email names only the domain; an existing member is redirected into the organization),
+      `referrer: no-referrer` and `noindex` on the page. pgTAP 09, integration and e2e tests.
+
+- [x] 001 T7: member management and org switcher. `list_members` function (roster with emails for members of
+      that org only), `features/members` (change role, remove, leave; the database `last_owner` rule becomes a
+      friendly message), roster on the members page, org switcher in the header, "Your organizations" on
+      onboarding, pgTAP 10. 129 unit, 148 pgTAP, 34 integration, 27 e2e tests.
+
+- [x] 001 T8: hardening and sign-off. Spec 001 is `implemented`. `11-tenant-table-rules.test.sql` (RLS, policy,
+      `org_id`, no anon access for every table, present and future) and `src/test/guardrails.test.ts` (no service-role
+      key, `process.env` only in `env.ts`, no logging, layering) turn the review checklist into tests; `/sign-in` no
+      longer touches the database client directly. Every acceptance criterion maps to a named test in `tasks.md`.
+      135 unit, 153 pgTAP, 34 integration, 27 e2e tests.
+      Left open on purpose (LOW, from the T7 review): action errors on a database outage are not caught, a role menu
+      can show a rejected choice until reload, posting a member's current role is a silent no-op even for plain
+      members, member emails are visible to every member (decision recorded in the plan), the roster email type is
+      not nullable, a failed leave reports "no permission".
+
 ## In progress
 - [ ] None
 
 ## Next
-- [ ] Protect `main` on GitHub and require CI (including the new "Database tests" check)
-- [ ] 001 T3: magic-link sign-in and route protection
+- [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
+- [ ] Spec 002: invoices (upload, storage, list). Write spec, plan and tasks first
+- [ ] Decide when to create/link the hosted Supabase project (see docs/dev-setup.md checklist)
 
 ## Notes
 - Invitation hash is sha256 hex of the raw token, computed in SQL on accept; T5 must hash identically in Node.
 - `invitations.token_hash` is not selectable by clients: list columns explicitly.
+
+- Integration tests: `npm run test:integration` (needs `npm run db:start`). `src/test/integration.ts` signs real
+  users in through the email-link flow using the local inbox; no service-role key is used anywhere.
+- With Cache Components the org guard streams, so a non-member gets the not-found UI with HTTP 200 (not 404).
+  No organization data is sent; a missing org and a non-member are indistinguishable.
 
 ## Decisions log
 - No ORM: `supabase-js` + generated types (ADR 0002)

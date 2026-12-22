@@ -96,6 +96,11 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"create_invitation":
+{ Args: { "hash": string,"invite_email": string,"invite_role": Database["public"]['Enums']["org_role"],"org": string }; Returns: {
+              "inv_email": string,"inv_expires_at": string,"inv_id": string,"inv_role": Database["public"]['Enums']["org_role"]
+            }[]
+                           },
 "create_organization":
 { Args: { "org_name": string }; Returns: {
               "created_at": string,
@@ -115,6 +120,11 @@ isOneToOne: false
                            },
 "is_org_member":
 { Args: { "org": string }; Returns: boolean
+                           },
+"list_members":
+{ Args: { "org": string }; Returns: {
+              "joined_at": string,"member_email": string,"member_id": string,"member_role": Database["public"]['Enums']["org_role"]
+            }[]
                            },
 "org_role_of":
 { Args: { "org": string }; Returns: Database["public"]['Enums']["org_role"]
