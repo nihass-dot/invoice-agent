@@ -21,6 +21,10 @@ Useful local URLs once `db:start` is running:
 ```bash
 npm run lint && npm run typecheck && npm test && npm run build
 ```
+Integration tests (real Supabase, real signed-in users) need `npm run db:start` running:
+`npm run test:integration`. The local auth rate limits (`sign_in_sign_ups`, `token_verifications`) are raised in
+`supabase/config.jsonc` because the test suites create many users within minutes.
+
 End-to-end tests need browsers once: `npx playwright install chromium`, then `npm run test:e2e`.
 
 Sign-in emails in local development appear in Mailpit (http://127.0.0.1:54324). The e2e tests read

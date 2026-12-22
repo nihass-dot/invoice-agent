@@ -26,21 +26,26 @@ Week 1: planning and scaffolding complete. Next: implement spec 001, starting wi
       created organizations (migration `20261221114509_organization_limit.sql`, pgTAP file 07; 106 assertions total),
       77 unit tests; e2e now runs against the production build (`next build && next start`)
 
+- [x] 001 T5: invitations. `create_invitation` function (atomic: role check, already-member, replace
+      pending incl. expired, insert; takes the hash only), `features/invitations`, members page
+      (`/[orgSlug]/settings/members`: invite form, one-time link with copy button, pending list, revoke),
+      Vitest integration harness (`npm run test:integration`), pgTAP 08. 100 unit, 133 pgTAP,
+      16 integration, 18 e2e tests. Invitation links point at `/invite/<token>`, built in T6.
+
 ## In progress
 - [ ] None
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
-- [ ] 001 T5: invitations (create, copy link, revoke). Needs the Vitest integration harness (see Notes).
+- [ ] 001 T6: accept invitation (`/invite/[token]` page, `acceptInvitation` action, friendly errors)
 - [ ] Decide when to create/link the hosted Supabase project (see docs/dev-setup.md checklist)
 
 ## Notes
 - Invitation hash is sha256 hex of the raw token, computed in SQL on accept; T5 must hash identically in Node.
 - `invitations.token_hash` is not selectable by clients: list columns explicitly.
 
-- Vitest-against-local-Supabase integration tests do not exist yet. T4 is covered by pgTAP (RPC) and
-  Playwright (UI + RLS read-back). T5's role-restriction tests need that harness: plan it first (test users
-  must be created without putting the service-role key in `src/`; read it via `getEnv()`-style test config).
+- Integration tests: `npm run test:integration` (needs `npm run db:start`). `src/test/integration.ts` signs real
+  users in through the email-link flow using the local inbox; no service-role key is used anywhere.
 - With Cache Components the org guard streams, so a non-member gets the not-found UI with HTTP 200 (not 404).
   No organization data is sent; a missing org and a non-member are indistinguishable.
 

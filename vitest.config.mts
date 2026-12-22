@@ -5,6 +5,6 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
-    exclude: ["node_modules", "e2e", ".next"],
+    exclude: ["node_modules", "e2e", ".next", "**/*.int.test.ts"],
   },
 });

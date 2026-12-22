@@ -18,9 +18,10 @@ One task per working session. Tick a task only when its tests pass. See `plan.md
   - `/onboarding` form, `createOrganization` action calling the RPC, redirect to `/[orgSlug]`, `[orgSlug]/layout` membership guard (404 for non-members).
   - Done when: an e2e test creates an org and shows the caller as its owner (role read back through RLS); a non-member sees the not-found page, identical to an unknown org; the slug collision test passes. (The Vitest-against-Supabase integration harness is not built yet, so these are Playwright tests; the RPC itself is covered by `05-create-organization.test.sql`. The harness is a prerequisite of T5.)
 
-- [ ] **T5: Invitations (create, copy link, revoke)**
+- [x] **T5: Invitations (create, copy link, revoke)**
   - Token generation and hashing, `createInvitation` returning the one-time link, members settings page with invite dialog and copy button, pending list with revoke, duplicate-pending replacement (revoke any unaccepted invitation for the same org and email, including expired ones, before inserting), already-a-member message.
-  - Done when: unit tests for token and hash pass; integration tests cover role restrictions (member/approver rejected, admin cannot invite owner); only the hash is stored (asserted).
+  - Delivered as: migration `20261221150000_create_invitation.sql` (atomic `create_invitation` function), `features/invitations`, `/[orgSlug]/settings/members`, the Vitest integration harness (`npm run test:integration`, `src/test/integration.ts`), pgTAP `08-create-invitation.test.sql`.
+  - Done when: unit tests for token and hash pass; integration tests cover role restrictions (member/approver rejected, admin cannot invite owner); only the hash is stored (asserted). All met; the integration test also proves Node's sha256 equals the one `accept_invitation` computes in SQL.
 
 - [ ] **T6: Accept invitation**
   - `/invite/[token]` landing page (prompts sign-in if needed and preserves the link), `acceptInvitation` action calling the RPC, friendly errors for expired, revoked, used, wrong email.

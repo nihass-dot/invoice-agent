@@ -93,6 +93,9 @@ jobs:
               require("fs").writeFileSync(".env.local", lines.join("\n") + "\n");
             });
           '
+      - name: Run integration tests
+        if: steps.detect.outputs.present == 'true'
+        run: npm run test:integration
       - name: Install Playwright browser
         if: steps.detect.outputs.present == 'true'
         run: npx playwright install --with-deps chromium

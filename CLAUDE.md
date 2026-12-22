@@ -15,7 +15,7 @@ with SLA timers and rollback. Built spec-driven, architecture first, on free tie
 - Deploy: k3d locally, k3s later. CI: GitHub Actions
 
 ## Commands
-- `npm run dev` / `build` / `lint` / `typecheck` / `test` (Vitest) / `test:e2e` (Playwright)
+- `npm run dev` / `build` / `lint` / `typecheck` / `test` (Vitest) / `test:integration` (Vitest against local Supabase) / `test:e2e` (Playwright)
 - `npm run db:start` / `db:stop` / `db:reset` / `db:test` (pgTAP) / `db:types` (regenerate types)
 - `npx supabase migration new <name>` to add a migration
 - Supabase CLI is a dev dependency: use `npx supabase ...`. Local config is `supabase/config.jsonc`.

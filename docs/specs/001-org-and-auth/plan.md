@@ -62,6 +62,8 @@ Server actions (return `{ ok: true, data } | { ok: false, error }`; never throw 
 `requestMagicLink`, `createOrganization`, `createInvitation` (returns the one-time link),
 `revokeInvitation`, `acceptInvitation`, `changeMemberRole`, `removeMember`, `leaveOrganization`.
 
+`create_invitation(org, invite_email, invite_role, hash)` (T5, migration `20261221150000_create_invitation.sql`) is the only path the app uses to create invitations. It is `security definer` because the already-member check reads `auth.users`, and it does everything atomically: caller must be owner or admin (only an owner may invite an owner), refuse an email that belongs to a member, revoke any earlier unaccepted invitation for the same org and email (expired ones included), insert. It takes the token **hash**, returns only `inv_id, inv_email, inv_role, inv_expires_at`, and raises stable codes: `not_authenticated`, `forbidden` (also for an unknown org, so it cannot probe), `invalid_email`, `invalid_token_hash`, `already_member`. The direct-insert policy from T2 remains as defense in depth. Revoking is a direct update of `revoked_at` under RLS (an admin cannot revoke an owner invitation).
+
 Invitation token flow: server generates 32 random bytes, base64url-encodes it as the raw token,
 stores `sha256(token)` as lowercase hex in `token_hash` (UTF-8 bytes of the token), and returns
 `${APP_URL}/invite/${token}` once. The accept path passes the **raw** token to `accept_invitation`,
@@ -85,7 +87,7 @@ UI: sign-in form, create-org form, members table, invite dialog with copy button
 |---|---|---|
 | Policy / SQL | pgTAP via `supabase test db` | Cross-tenant isolation per table, role rules, last-owner trigger, invitation RPC cases (expired, revoked, used, wrong email) |
 | Unit | Vitest | Zod schemas, `next` redirect validation, token generation and hashing, slug helper, role-permission helper |
-| Integration | Vitest against local Supabase | Server actions end to end for org creation, invite, accept |
+| Integration | Vitest against local Supabase (`npm run test:integration`, files `*.int.test.ts`) | Real service and repo code as real signed-in users (owner, admin, approver, member, stranger): role rules, replacement, revoke, hash equality with SQL. Users sign in through the real email-link flow via the local inbox, so no admin key is needed |
 | End to end | Playwright with local Supabase mail inbox | Magic-link sign-in, create org, invite, accept in a second browser context |
 
 Every acceptance criterion in `spec.md` maps to at least one policy, unit, or e2e test.
@@ -96,7 +98,7 @@ Every acceptance criterion in `spec.md` maps to at least one policy, unit, or e2
 | Magic link requested from the sign-in page | e2e | T3 |
 | User in org X gets no rows from org Y | `supabase/tests/database/02-tenant-isolation.test.sql` | T2 (done) |
 | Creating "Acme" creates org and owner membership | `05-create-organization.test.sql` | T2 (done) |
-| Owner invites: pending, 7-day expiry, only hash stored, link shown once | `03-role-rules.test.sql` (expiry, roles); unit and integration for hash-only and one-time link | T2 (done) / T5 |
+| Owner invites: pending, 7-day expiry, only hash stored, link shown once | `08-create-invitation.test.sql`, `03-role-rules.test.sql`; `invitations.int.test.ts` (hash equality, no token material, expiry); `e2e/invitations.spec.ts` (link shown once, gone after reload) | T2 / T5 (done) |
 | Valid invitation accepted by matching email | `06-accept-invitation.test.sql` | T2 (done) |
 | Different email cannot use the link | `06-accept-invitation.test.sql` | T2 (done) |
 | Expired, revoked, or used invitation creates no membership | `06-accept-invitation.test.sql` | T2 (done) |
@@ -115,5 +117,5 @@ Structure checks (RLS enabled, no `anon` access, least-privilege grants, exact p
 - **Open redirect in callback:** `next` validated as a relative path in a unit-tested helper.
 - **Token exposure:** only hashes stored; the raw link is shown once; never log it.
 - **Account deletion is blocked for a sole owner:** deleting an `auth.users` row cascades to `memberships`, and the last-owner trigger rejects it (`last_owner`). This is pinned by a test. Account deletion is out of scope for spec 001; when added, transfer ownership or delete the organization first.
-- **Expired invitations still count as pending:** the partial unique index cannot use `now()`, so an expired but never revoked invitation blocks a new one for the same org and email. T5's `createInvitation` must revoke any existing unaccepted invitation (expired or not) for that org and email in the same step, as the spec already requires ("replaced").
+- **Expired invitations still count as pending:** the partial unique index cannot use `now()`, so an expired but never revoked invitation would block a new one. `create_invitation` revokes every unaccepted invitation for that org and email in the same transaction (tested in pgTAP 08); an admin cannot replace a pending owner invitation (the function applies the revoke rule itself because it bypasses RLS).
 - **Rollback:** migration is additive and isolated; revert by a down migration that drops the three tables, functions, and enum.
