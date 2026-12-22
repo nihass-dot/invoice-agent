@@ -1,6 +1,6 @@
 # 001 Organizations and authentication
 
-- Status: reviewed
+- Status: implemented
 - Related ADRs: 0001 (RLS multi-tenancy), 0002 (supabase-js, no ORM)
 
 ## Goal

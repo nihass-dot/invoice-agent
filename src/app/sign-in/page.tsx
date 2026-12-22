@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { safeNextPath } from "@/features/auth/next-path";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/features/auth/queries";
 import { SignInForm } from "./sign-in-form";
 
 function first(value: string | string[] | undefined): string | undefined {
@@ -37,10 +37,7 @@ async function SignInFormLoader({
 
   // Already signed in? Skip the form. This asks the auth server (getUser), so a revoked session
   // is treated as signed out and shows the form instead of looping (see src/proxy.ts).
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (user) redirect(next);
 
   return <SignInForm next={next} linkProblem={linkProblem} />;

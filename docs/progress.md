@@ -3,7 +3,7 @@
 Update at the end of every working session. A new session reads this first.
 
 ## Current phase
-Week 1: planning and scaffolding complete. Next: implement spec 001, starting with T1.
+Spec 001 (organizations and auth) is implemented (T1 to T8). Next: spec 002, invoices.
 
 ## Done
 - [x] Repo docs skeleton: constitution, brief, architecture, ADRs, spec template
@@ -42,12 +42,22 @@ Week 1: planning and scaffolding complete. Next: implement spec 001, starting wi
       friendly message), roster on the members page, org switcher in the header, "Your organizations" on
       onboarding, pgTAP 10. 129 unit, 148 pgTAP, 34 integration, 27 e2e tests.
 
+- [x] 001 T8: hardening and sign-off. Spec 001 is `implemented`. `11-tenant-table-rules.test.sql` (RLS, policy,
+      `org_id`, no anon access for every table, present and future) and `src/test/guardrails.test.ts` (no service-role
+      key, `process.env` only in `env.ts`, no logging, layering) turn the review checklist into tests; `/sign-in` no
+      longer touches the database client directly. Every acceptance criterion maps to a named test in `tasks.md`.
+      135 unit, 153 pgTAP, 34 integration, 27 e2e tests.
+      Left open on purpose (LOW, from the T7 review): action errors on a database outage are not caught, a role menu
+      can show a rejected choice until reload, posting a member's current role is a silent no-op even for plain
+      members, member emails are visible to every member (decision recorded in the plan), the roster email type is
+      not nullable, a failed leave reports "no permission".
+
 ## In progress
 - [ ] None
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
-- [ ] 001 T8: hardening and sign-off (spec status to `implemented`)
+- [ ] Spec 002: invoices (upload, storage, list). Write spec, plan and tasks first
 - [ ] Decide when to create/link the hosted Supabase project (see docs/dev-setup.md checklist)
 
 ## Notes

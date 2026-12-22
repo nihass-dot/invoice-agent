@@ -111,14 +111,17 @@ Every acceptance criterion in `spec.md` maps to at least one policy, unit, or e2
 | External `next` redirect is ignored | unit | T3 |
 
 Structure checks (RLS enabled, no `anon` access, least-privilege grants, exact policy list) live in
-`01-schema-and-privileges.test.sql`. Test helpers are in `00000-test-helpers.sql`.
+`01-schema-and-privileges.test.sql`; `11-tenant-table-rules.test.sql` applies the same rules to every table in
+`public`, including ones added later. `src/test/guardrails.test.ts` enforces the code rules (no service-role key,
+`process.env` only in `src/lib/env.ts`, no logging, services free of `next/*`, pages free of the database client).
+The full criterion-to-test map, with test names, is in `tasks.md` under T8. Test helpers are in `00000-test-helpers.sql`.
 
 ## Risks and rollback
 - **Magic-link email limits:** Supabase's default hosted mailer is rate limited and meant for testing.
   Local dev uses the built-in test inbox. Verify the current limits before inviting real users, and plan custom SMTP later.
 - **Recursive RLS policies:** avoided by routing membership checks through `security definer` helpers.
 - **Open redirect in callback:** `next` validated as a relative path in a unit-tested helper.
-- **Token exposure:** only hashes stored; the raw link is shown once; never log it.
+- **Token exposure:** only hashes stored; the raw link is shown once; never log it. Web-server access logs still record the `/invite/<token>` path, so keep their retention short in operations; the token alone is useless without the invited email's sign-in.
 - **Account deletion is blocked for a sole owner:** deleting an `auth.users` row cascades to `memberships`, and the last-owner trigger rejects it (`last_owner`). This is pinned by a test. Account deletion is out of scope for spec 001; when added, transfer ownership or delete the organization first.
 - **Expired invitations still count as pending:** the partial unique index cannot use `now()`, so an expired but never revoked invitation would block a new one. `create_invitation` revokes every unaccepted invitation for that org and email in the same transaction (tested in pgTAP 08); an admin cannot replace a pending owner invitation (the function applies the revoke rule itself because it bypasses RLS).
 - **Rollback:** migration is additive and isolated; revert by a down migration that drops the three tables, functions, and enum.
