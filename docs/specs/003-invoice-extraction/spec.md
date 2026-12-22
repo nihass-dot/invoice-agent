@@ -33,8 +33,8 @@ this spec moves money or changes an invoice's status.
    storage link.
 4. **The file is re-checked.** The database trusts the declared hash and type (spec 002), so before reading,
    the agent recomputes the SHA-256 and detects the type from the first bytes. It refuses a file that does not
-   match what the app says it is, a file over 4 MiB, a PDF with more than 10 pages, or an image over 25
-   megapixels. A refusal is a failed extraction with a clear reason, not a crash.
+   match what the app says it is, a file over 4 MiB, a PDF with more than 10 pages, an encrypted PDF (even one that opens without a password), or an image over 25
+   megapixels. A JPEG with a multi-picture header (many phone photos) is a JPEG. A refusal is a failed extraction with a clear reason, not a crash.
 5. **Invoice text is untrusted.** The model is told that everything inside the document is data. It is given no
    tools. Its answer must be JSON that passes a strict schema; anything else is a failed extraction. Text from
    the invoice (vendor name, notes) is only ever shown as plain text, never as markup, and is never used as an

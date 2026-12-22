@@ -68,7 +68,7 @@ run, 50th and 51st, 2 running), stale release, `anon` nothing. The generic `11-t
 new table automatically.
 
 ## Contracts
-Agent request (multipart): `file` (bytes), `expected_sha256`, `expected_content_type`, `request_id`. Header
+Agent request (multipart): `file` (bytes), `expected_sha256`, `expected_content_type`, `request_id` (8 to 64 of `A-Za-z0-9-`, echoed as `X-Request-Id`). Header
 `Authorization: Bearer <AGENT_SERVICE_TOKEN>`, compared in constant time.
 
 Agent response (also a Pydantic model in Python and a Zod schema in `features/extractions/schema.ts`, kept in sync by
@@ -76,7 +76,9 @@ a shared fixture file that both test suites read):
 `{ fields: { vendor_name, invoice_number, invoice_date, due_date, currency, total_minor, tax_minor } (nullable),
 confidence: { <field>: 0..1 }, overall_confidence, problems: string[], provenance: { model, prompt_version,
 provider, input_tokens, output_tokens, duration_ms, used_vision } }` or `{ error: { code, detail } }`.
-Unknown properties are rejected, not ignored.
+Unknown properties are rejected, not ignored. Every refusal is `{error: {code, detail}}` with HTTP 401 (`unauthorized`), 400/422 (`bad_request`), 413/422 (`file_refused`), 422 (`file_mismatch`), 502 (`invalid_answer`), 503/429 (`provider_unavailable`/`provider_quota`) or 500 (`internal_error`); `detail` is a fixed word. The full table is in `services/agents/README.md`.
+
+Python dependencies (added in T2, pinned in `services/agents/requirements*.txt`): `fastapi`, `uvicorn`, `python-multipart` (service and multipart parsing), `pydantic` (strict answer shape), `pillow` (read an image's size from its header only), `pypdf` (page count and encryption check, pure Python); development: `pytest`, `httpx`, `ruff`, `mypy`. The provider SDK is added in T6.
 
 Env: `AGENT_SERVICE_URL` and `AGENT_SERVICE_TOKEN` (server-only, optional until configured) added to
 `src/lib/env.ts` under a separate server schema so they never reach the browser bundle. In the agent:

@@ -1,0 +1,26 @@
+[project]
+name = "approval-desk-agents"
+version = "0.1.0"
+description = "Stateless agent service for Approval Desk: file bytes in, extracted invoice JSON out (ADR 0005)."
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F/I: pycodestyle, pyflakes, imports. B: bugbear. UP: modern syntax. S: security. T20: no print. SIM: simplifications.
+select = ["E", "F", "I", "B", "UP", "S", "T20", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["agent_service", "tests"]

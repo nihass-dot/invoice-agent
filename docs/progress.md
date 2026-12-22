@@ -95,9 +95,14 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       assertions), mutation-checked. Known and accepted: member-recorded results are not trustworthy for automatic
       decisions (spec 004 must use a trusted recorder or a person).
 
+- [x] 003 T2: agent service skeleton (`services/agents`, Python 3, FastAPI). Shared-secret auth and a body-size limit run in
+      middleware before the body is parsed; the file is re-checked (hash, type from the first bytes, 4 MiB, 10 PDF pages,
+      25 megapixels, unreadable and encrypted files); the answer shape is strict and mirrors the database checks; a fake
+      provider is the default; no endpoint docs; 112 pytest tests, mutation-checked, reviewed; new CI job "Agent service (Python)".
+
 ## In progress
 - [ ] Spec 003 (invoice extraction) on branch `feat/003-invoice-extraction`: spec reviewed (all five questions decided
-      with the defaults), ADR 0005 accepted, T1 done; T2 (agent service skeleton) next.
+      with the defaults), ADR 0005 accepted, T1 and T2 done; T3 (extraction logic and prompt) next.
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
