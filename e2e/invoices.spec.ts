@@ -153,12 +153,84 @@ test.describe("invoices", () => {
     await expect(owner.page.getByTestId("invoice-row")).toHaveCount(25);
   });
 
+  test("an owner downloads the original file, byte for byte, and nobody else can", async ({ browser }) => {
+    const owner = await ownerWithOrg(browser);
+    const file = pdf("Q1 supplier.pdf", 3000);
+    await upload(owner.page, file);
+    await owner.page.getByTestId("invoice-row").getByRole("link").click();
+    await expect(owner.page.getByTestId("invoice-name")).toHaveText("Q1 supplier.pdf");
+    const detailPath = new URL(owner.page.url()).pathname;
+
+    const [download] = await Promise.all([
+      owner.page.waitForEvent("download"),
+      owner.page.getByTestId("download-link").click(),
+    ]);
+    expect(download.suggestedFilename()).toBe("Q1 supplier.pdf");
+    const saved = await download.createReadStream();
+    const chunks: Buffer[] = [];
+    for await (const chunk of saved) chunks.push(Buffer.from(chunk));
+    expect(Buffer.concat(chunks).equals(file.buffer)).toBe(true);
+    // The route redirects to a signed Storage link, never caching it or sending a referrer.
+    const redirect = await owner.page.request.get(`${detailPath}/download`, { maxRedirects: 0 });
+    expect(redirect.status()).toBe(307);
+    expect(redirect.headers()["location"]).toMatch(/\/storage\/v1\/object\/sign\/invoices\/.+token=/);
+    expect(redirect.headers()["cache-control"]).toContain("no-store");
+    expect(redirect.headers()["referrer-policy"]).toBe("no-referrer");
+    // The page itself never contains the signed address.
+    expect(await owner.page.content()).not.toContain("/storage/v1/object/sign/");
+    expect(new URL(owner.page.url()).pathname).toBe(detailPath);
+
+    // Signed out: sent to sign in, with the way back kept.
+    const anonymous = await browser.newContext({ baseURL: "http://localhost:3000" });
+    const anonPage = await anonymous.newPage();
+    await anonPage.goto(`${detailPath}/download`);
+    await expect(anonPage).toHaveURL(/\/sign-in\?next=/);
+
+    // Signed in but outside the organization: a plain 404, the same as for an id that does not exist.
+    const outsider = await ownerWithOrg(browser);
+    const denied = await outsider.page.request.get(`${detailPath}/download`, { maxRedirects: 0 });
+    expect(denied.status()).toBe(404);
+    const unknown = await owner.page.request.get(
+      `${detailPath.replace(/[^/]+$/, "")}00000000-0000-4000-8000-000000000000/download`,
+      { maxRedirects: 0 },
+    );
+    expect(unknown.status()).toBe(404);
+    expect(denied.headers()["cache-control"]).toContain("no-store");
+  });
+
+  test("a downloaded file is saved under a safe name that ends in its real type, even with unicode", async ({
+    browser,
+  }) => {
+    const owner = await ownerWithOrg(browser);
+    const listPath = new URL(owner.page.url()).pathname;
+    const saveAs = async (uploaded: string) => {
+      await owner.page.goto(listPath);
+      const row = owner.page.getByTestId("invoice-row").filter({ hasText: uploaded });
+      await row.getByRole("link").click();
+      const [download] = await Promise.all([
+        owner.page.waitForEvent("download"),
+        owner.page.getByTestId("download-link").click(),
+      ]);
+      return download.suggestedFilename();
+    };
+
+    await upload(owner.page, pdf("Rechnung 🧾 é ü 請求書.pdf"));
+    await expect(owner.page.getByTestId("upload-done")).toBeVisible();
+    // Starts like a PDF but is called a web page: saved as a PDF, never as .html.
+    await upload(owner.page, pdf("fake-invoice.html"));
+    await expect(owner.page.getByRole("heading", { name: /All invoices \(2\)/ })).toBeVisible();
+
+    expect(await saveAs("Rechnung")).toBe("Rechnung 🧾 é ü 請求書.pdf");
+    expect(await saveAs("fake-invoice.html")).toBe("fake-invoice.pdf");
+  });
+
   test("another organization's invoice id shows the same not-found page, and its members see only their own", async ({
     browser,
   }) => {
     const owner = await ownerWithOrg(browser);
     await upload(owner.page, pdf("private.pdf"));
     await owner.page.getByTestId("invoice-row").getByRole("link").click();
+    await expect(owner.page.getByTestId("invoice-name")).toHaveText("private.pdf");
     const invoicePath = new URL(owner.page.url()).pathname;
     const invoiceId = invoicePath.split("/").pop()!;
 
@@ -169,5 +241,9 @@ test.describe("invoices", () => {
     await expect(other.page.getByRole("heading", { name: "Page not found" })).toBeVisible();
     await other.page.goto(invoicePath);
     await expect(other.page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    // And through the download route, under their own slug or the real one: the same plain 404.
+    for (const path of [`${otherSlugPath}/invoices/${invoiceId}/download`, `${invoicePath}/download`]) {
+      expect((await other.page.request.get(path, { maxRedirects: 0 })).status()).toBe(404);
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { inspectInvoiceFile } from "./file";
+import { downloadName, inspectInvoiceFile } from "./file";
 import { PAGE_SIZE } from "./limits";
 import { invoiceIdSchema, orgIdSchema, pageSchema, uploadInputSchema } from "./schema";
 
@@ -168,6 +168,11 @@ export interface InvoiceQueryRepo {
   list(orgId: string, page: number): Promise<{ rows: InvoiceSummary[]; total: number }>;
   /** A finished invoice the caller may see, or null. Throws on database errors. */
   find(invoiceId: string): Promise<InvoiceDetail | null>;
+  /**
+   * A short-lived link to the stored file that forces a download under `fileName`, or null if storage refuses.
+   * Storage lets only members of the organization in the path sign one.
+   */
+  signDownload(path: string, fileName: string, seconds: number): Promise<{ url: string } | null>;
 }
 
 export type InvoicePage = {
@@ -213,4 +218,38 @@ export async function getInvoice(
   const id = invoiceIdSchema.safeParse(input.invoiceId);
   if (!id.success) return null;
   return deps.repo.find(id.data);
+}
+
+/** How long a download link works (spec 002 rule 7). */
+export const DOWNLOAD_LINK_SECONDS = 60;
+
+export type DownloadResult = { ok: true; url: string } | { ok: false; reason: "not_found" | "unavailable" };
+
+/**
+ * A 60-second link to an invoice's original file. Only for an invoice the caller can see (row security) that
+ * belongs to `orgId`, the organization the caller reached the page through: anything else is `not_found`, the
+ * same answer as for an id that does not exist. The link is never stored or rendered; the caller redirects to it.
+ * Never throws.
+ */
+export async function getDownloadLink(
+  input: { orgId: unknown; invoiceId: unknown },
+  deps: { repo: InvoiceQueryRepo; seconds?: number },
+): Promise<DownloadResult> {
+  const orgId = orgIdSchema.safeParse(input.orgId);
+  const invoiceId = invoiceIdSchema.safeParse(input.invoiceId);
+  if (!orgId.success || !invoiceId.success) return { ok: false, reason: "not_found" };
+
+  try {
+    const invoice = await deps.repo.find(invoiceId.data);
+    if (!invoice || invoice.orgId !== orgId.data) return { ok: false, reason: "not_found" };
+
+    const signed = await deps.repo.signDownload(
+      `${invoice.orgId}/${invoice.id}`,
+      downloadName(invoice.fileName, invoice.contentType),
+      deps.seconds ?? DOWNLOAD_LINK_SECONDS,
+    );
+    return signed ? { ok: true, url: signed.url } : { ok: false, reason: "unavailable" };
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
 }

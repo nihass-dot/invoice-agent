@@ -73,8 +73,12 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       when, a detail page without Download, header link. 284 database assertions, 213 unit, 67 integration and 35
       browser tests in total. Reviewed; medium findings fixed.
 
+- [x] 002 T5: download. Route handler `GET /[orgSlug]/invoices/[invoiceId]/download` redirects a member to a signed
+      link that lives 60 seconds and forces a download; everyone else gets the same 404 (signed out goes to sign-in).
+      The signed address is never rendered. The saved name takes its extension from the detected type. Reviewed; high and medium findings fixed. 230 unit, 77 integration and 37 browser tests in total.
+
 ## In progress
-- [ ] Spec 002 on branch `feat/002-invoice-upload` (T1 to T4 done; T5 download next)
+- [ ] Spec 002 on branch `feat/002-invoice-upload` (T1 to T5 done; T6 delete next)
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)

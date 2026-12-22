@@ -43,6 +43,17 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
       <h1 className="text-3xl font-semibold tracking-tight break-all" data-testid="invoice-name">
         {invoice.fileName}
       </h1>
+      {/* A plain link to the route handler: it checks access and redirects to a 60-second signed link, so the
+          signed address never appears on this page. A normal anchor, not <Link>, so nothing prefetches it. */}
+      <div>
+        <a
+          href={`/${orgSlug}/invoices/${invoice.id}/download`}
+          data-testid="download-link"
+          className="inline-block rounded-md bg-black px-4 py-2 text-sm font-medium text-white dark:bg-white dark:text-black"
+        >
+          Download original
+        </a>
+      </div>
       <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm" data-testid="invoice-details">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">

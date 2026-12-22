@@ -83,5 +83,17 @@ export function createInvoiceQueryRepo(supabase: SupabaseClient<Database>): Invo
       };
       return invoice;
     },
+
+    async signDownload(path, fileName, seconds) {
+      const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, seconds);
+      if (error || !data) return null;
+      // A `download` parameter makes Storage answer with Content-Disposition: attachment (the browser saves the
+      // file instead of displaying it inside our site) under this name. Set it here rather than through the
+      // client's `download` option: that option encodes the name twice, so a name with accents or non-Latin
+      // letters would be saved as literal "%C3%A9" sequences.
+      const url = new URL(data.signedUrl);
+      url.searchParams.set("download", fileName);
+      return { url: url.toString() };
+    },
   };
 }

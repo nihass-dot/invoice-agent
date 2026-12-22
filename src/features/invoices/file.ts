@@ -65,6 +65,29 @@ export function cleanDisplayName(name: unknown): string {
   return limited === "" ? FALLBACK_DISPLAY_NAME : limited;
 }
 
+const EXTENSIONS: Record<string, string> = { "application/pdf": ".pdf", "image/png": ".png", "image/jpeg": ".jpg" };
+// Characters that mean something to a file system, a shell or a header value.
+const UNSAFE_FILE_NAME_CHARACTERS = /[\\/:*?"<>|;]/g;
+const MAX_DOWNLOAD_STEM_LENGTH = 120;
+
+/**
+ * The name a downloaded file is saved under. The uploader chooses the display name and the type is decided from the
+ * content, so the extension here comes from the DETECTED type, never from the uploader: a file that starts like a
+ * PDF but is called `evil.html` is saved as `evil.pdf`, and an operating system that opens files by extension
+ * will not treat it as a web page or program. Characters with special meaning are removed; readable unicode stays.
+ */
+export function downloadName(displayName: string, contentType: string): string {
+  const extension = EXTENSIONS[contentType] ?? "";
+  let stem = displayName
+    .replace(UNSAFE_FILE_NAME_CHARACTERS, "")
+    // Drop a trailing extension (letters, optionally digits), but keep a dot that is just part of the name, as in 12.5.
+    .replace(/\.(?=[a-z0-9]*[a-z])[a-z0-9]{1,5}$/i, "")
+    .replace(/^[.\s]+/, "")
+    .trim();
+  stem = Array.from(stem).slice(0, MAX_DOWNLOAD_STEM_LENGTH).join("").trim();
+  return `${stem === "" ? "invoice" : stem}${extension}`;
+}
+
 /**
  * Decides whether a file may become an invoice. Cheap checks first (empty, size), then the content
  * type, and only an accepted file is hashed.

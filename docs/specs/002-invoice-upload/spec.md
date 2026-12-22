@@ -43,7 +43,11 @@ build on.
    storage path. Files are stored under a generated id.
 7. **Files are private.** The storage bucket is not public. A download uses a signed link that works for
    **60 seconds** and is created on demand for a member who passes the check in rule 1. The link
-   forces a download (it is not displayed inside our site).
+   forces a download (it is not displayed inside our site). The file is saved under the uploader's name
+   with an extension that matches its detected type (`evil.html` that really is a PDF is saved as `evil.pdf`)
+   and characters that mean something to a file system or a header removed. A signed link is a bearer
+   token: one already issued keeps working until it expires (at most 60 seconds), even if the person was
+   removed from the organization or the invoice was deleted in that time. No new link is issued after that.
 8. **One upload, one outcome.** An upload either creates a complete invoice (a row and its file) or
    nothing. A failure part-way (network drop, storage error) leaves no invoice in the list. Left-over
    pieces are cleaned up and are never visible to anyone.
