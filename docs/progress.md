@@ -58,8 +58,13 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       4 MB limit, SHA-256, display-name cleaning (control and direction-override characters, lone surrogates).
       28 unit tests, mutation-checked.
 
+- [x] 002 T1: database. `invoices` table (RLS, uploaded-only select, unique hash per organization), functions
+      `create_invoice`, `finish_invoice_upload`, `abort_invoice_upload`, `delete_invoice`, private bucket `invoices`
+      (4 MiB and PDF/PNG/JPEG enforced by the bucket too) with select/insert/delete policies on `storage.objects`.
+      Limits: 200 invoices and 200 MiB per organization, 5 pending uploads per member. Review fixes: abort refuses while the file is stored, stale pending rows are released only without a stored file, owners and admins cannot remove a finished invoice's file while its row exists. pgTAP 12 and 13 (257 database assertions in total) and 12 integration tests against the real Storage API (46 integration tests in total).
+
 ## In progress
-- [ ] Spec 002 on branch `feat/002-invoice-upload` (T2 done; T1 database, T3 upload action next)
+- [ ] Spec 002 on branch `feat/002-invoice-upload` (T1 and T2 done; T3 upload action next)
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)

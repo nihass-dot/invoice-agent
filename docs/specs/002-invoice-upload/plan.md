@@ -15,7 +15,9 @@ the storage API directly, so the row is created **first** and the file second:
    policy only accepts an upload to a path that has a matching `uploading` row created by the same user.
 4. The action calls `finish_invoice_upload`, which confirms the file exists with the expected size and sets the
    status to `uploaded`. Only then does the invoice appear in the list.
-5. If step 3 or 4 fails, the action calls `abort_invoice_upload` and removes the file if it got there.
+5. If step 3 or 4 fails, the action first removes the file (if it got there) and only then calls
+   `abort_invoice_upload`. The order matters: the uploader may delete a file only while their pending row exists, so
+   after an abort a stray file can only be removed by an owner or admin (pinned by `storage.int.test.ts`).
 
 Key trade-off: this is more moving parts than "upload, then insert", but it closes the hole where any member
 could upload unlimited files straight to storage, and it makes "no half invoices" a database rule instead of
@@ -33,13 +35,13 @@ Migration `YYYYMMDDHHMMSS_invoices.sql` (timestamp chosen when written).
 |---|---|---|
 | `id` | `uuid pk default gen_random_uuid()` | also the storage object name |
 | `org_id` | `uuid not null references organizations on delete cascade` | indexed |
-| `uploaded_by` | `uuid not null default auth.uid() references auth.users` | |
+| `uploaded_by` | `uuid default auth.uid() references auth.users on delete set null` | nullable: the invoice belongs to the organization if the account is later deleted |
 | `file_name` | `text not null` | display only, 1 to 200 chars, cleaned in the app |
 | `content_type` | `text not null` | check: `application/pdf`, `image/png`, `image/jpeg` |
-| `size_bytes` | `integer not null` | check: greater than 0 |
+| `size_bytes` | `integer not null` | check: between 1 and 4194304 (the 4 MiB limit, repeated in the table as a backstop) |
 | `content_sha256` | `text not null` | check: 64 lowercase hex |
 | `status` | `invoice_status not null default 'uploading'` | |
-| `created_at`, `uploaded_at` | `timestamptz` | `uploaded_at` set by `finish_invoice_upload` |
+| `created_at`, `uploaded_at` | `timestamptz` | `uploaded_at` set by `finish_invoice_upload`; a check keeps it null exactly while the status is `uploading` |
 
 Indexes: `(org_id, created_at desc, id)` for the list; unique `(org_id, content_sha256)` for duplicates.
 
@@ -47,29 +49,51 @@ RLS (ADR 0001): select if `is_org_member(org_id)` and `status = 'uploaded'`. **N
 delete policy: rows change only through the four functions below, all `security definer` with
 `set search_path = ''`, execute granted to `authenticated` only (revoked from `public` and `anon`).
 
-Functions (stable error codes, like spec 001):
-- `create_invoice(org, file_name, content_type, size_bytes, content_sha256)` returns `invoice_id`.
-  Locks the organization row (serializes uploads per organization, fine at this scale), removes an
-  abandoned `uploading` row (older than 10 minutes) with the same hash, then checks in this order:
-  `not_authenticated`, `forbidden` (not a member, also for an unknown org), `invalid_file`,
-  `duplicate_invoice` (DETAIL: the existing invoice id; only same-organization rows are consulted),
-  `invoice_limit` (200), `storage_limit` (200 MB), then inserts.
-- `finish_invoice_upload(invoice)`: caller must be the uploader of an `uploading` row; the object must exist in
-  `storage.objects` with `metadata->>'size'` equal to `size_bytes`. Codes: `not_found`, `upload_missing`,
-  `size_mismatch`.
-- `abort_invoice_upload(invoice)`: the uploader deletes their own `uploading` row.
-- `delete_invoice(invoice)`: `owner` or `admin`, status `uploaded` only. Codes: `not_found` (also for another
-  organization's invoice), `forbidden`, `not_deletable`.
+Functions (stable error codes, like spec 001; all `security definer`, `set search_path = ''`, execute for `authenticated` only):
+- `create_invoice(org, invoice_file_name, invoice_content_type, invoice_size_bytes, invoice_sha256)` returns
+  `(invoice_id, storage_path)`. Locks the organization row (serializes uploads per organization, fine at this scale),
+  (`for no key update`) and releases every `uploading` row of the organization that is older than 10 minutes **and has
+  no stored file**. A stale row whose file is stored is kept, because deleting it would leave a file that nothing
+  accounts for (it counts towards the limits until the file is removed). Then checks in this order:
+  `not_authenticated`, `forbidden` (not a member, also for an unknown org), `invalid_file`, `duplicate_invoice`
+  (DETAIL: the existing invoice id when it is finished, empty while it is still uploading: the app then says "in
+  progress" without a link), `too_many_pending` (the caller already has 5 uploads in progress, so one member cannot
+  fill the quota with unfinished rows), `invoice_limit` (200), `storage_limit` (200 MiB, pending uploads count),
+  then inserts.
+- `finish_invoice_upload(invoice)`: caller must be the uploader of an `uploading` row and still a member
+  (`forbidden` if they were removed); the object must exist in `storage.objects` with `metadata->>'size'` equal to
+  `size_bytes` and `metadata->>'mimetype'` equal to `content_type`. Codes: `not_found`, `forbidden`, `upload_missing`,
+  `size_mismatch`, `type_mismatch`.
+- `abort_invoice_upload(invoice)`: the uploader deletes their own `uploading` row; for anyone else, or any other
+  status, it quietly does nothing (safe to call after any failure). It raises `delete_file_first` while a file is
+  stored for that row, because the row is what accounts for the file's space; the caller removes the file, then aborts.
+- `delete_invoice(invoice)`: `owner` or `admin`, status `uploaded` only. Codes: `not_found` (a non-member, an unknown
+  id and a pending upload all look the same), `forbidden`, `not_deletable` (for later statuses).
 
 Storage: bucket `invoices`, `public = false`, created in the migration (not only in local config, so hosted
-projects get it by migration). Policies on `storage.objects` for that bucket, using the path
-`{org_id}/{invoice_id}`:
-- select: `is_org_member(org_id from the path)`
-- insert: allowed only if a `security definer` helper confirms an `uploading` invoice with that exact id and
-  org exists and `uploaded_by = auth.uid()`
-- delete: the uploader of a still-`uploading` invoice (cleanup after a failure), or an `owner` or `admin` of
-  the organization in the path
-- no update policy (files are never overwritten)
+projects get it by migration). The bucket itself also refuses files over 4 MiB and any type other than PDF, PNG and
+JPEG, so those limits hold even for a direct call to the storage API. Object names are exactly
+`<org id>/<invoice id>` (lowercase uuids). Four small helper functions parse and check the name (a malformed name
+maps to "no access" instead of raising a cast error inside a policy). Policies on `storage.objects`, all
+`to authenticated`:
+- select: `is_org_member(org id from the path)`
+- insert: allowed only if `can_upload_invoice_object(name)` (security definer) confirms an `uploading` invoice with that
+  exact id and org exists, `uploaded_by = auth.uid()`, and the caller is still a member
+- delete (`can_delete_invoice_object`): the uploader of their own still-`uploading` invoice (cleanup after a
+  failure); or an `owner` or `admin` of the organization in the path, but only when no invoice row exists for the
+  path (it was deleted with `delete_invoice`, or a stray file) or the row is an `uploading` one older than 10
+  minutes. Nobody can remove the file of a finished invoice while its row exists, so the `not_deletable` rule
+  cannot be bypassed through the storage API.
+- no update policy (files are never overwritten or renamed)
+
+Supabase blocks plain SQL deletes on its storage tables (a guard trigger that the Storage API bypasses with a session
+setting). The pgTAP file sets `storage.allow_delete_query` for its own transaction so the delete policies can be
+tested; the app always deletes through the Storage API.
+
+Trust limit: the database checks the stored size and type against what the uploader declared, but it never reads
+the bytes, and the hash is the client's claim. A member calling the APIs directly can therefore store a file that
+is not what the declared type or hash says. The app inspects bytes before upload (`file.ts`), but a stored file is
+untrusted: spec 003 must re-inspect and may re-hash it before reading it.
 
 Objects left behind by a crash have an `uploading` row older than 1 hour. A cleanup function and its schedule
 belong to the operations spec (it needs a trusted backend job, which the constitution allows); until then they

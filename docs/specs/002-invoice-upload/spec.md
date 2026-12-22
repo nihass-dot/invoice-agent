@@ -34,6 +34,9 @@ build on.
    is not a duplicate and learns nothing about it.
 5. **Organization limits** (to stay inside free tiers): at most **200 invoices** and **200 MB** of stored
    files per organization. At the limit the upload is refused with a clear message and nothing is stored.
+   An upload in progress counts towards both limits, so one member may have at most **5 uploads in progress**
+   at a time (a sixth is refused with "finish or cancel your current uploads"), and cannot use up the
+   organization's quota with unfinished uploads.
 6. **File names are untrusted text.** The original name is kept for display (trimmed, at most 200
    characters, with control characters, text-direction overrides and unpaired surrogates removed; a name
    with nothing left becomes "Untitled invoice") and is always shown as plain text. It never becomes part of a
@@ -54,6 +57,10 @@ build on.
     not-found page.
 12. **Untrusted content.** The file is stored and served back unchanged. This spec never opens, renders or
     parses its content (no preview, no text extraction). Spec 003 will treat extracted text as untrusted.
+    The database only knows the type, size and hash that the uploading app declared and checks the stored size
+    and type against them; it never reads the bytes. A stored file is therefore **untrusted**: a member who
+    calls the API directly can store a file whose content differs from what was declared. Anything that later
+    reads a file (spec 003) must inspect and re-verify its content again.
 13. **Every table and bucket policy is tested.** The `invoices` table follows ADR 0001: it has `org_id`,
     row level security and a policy test. The storage bucket has its own policies and tests.
 
@@ -68,7 +75,11 @@ build on.
 - A member is removed from the organization while their upload is running: the upload fails and nothing
   is stored.
 - The connection drops after the file is stored but before the invoice is recorded: the stray file is
-  never visible and is removed by cleanup.
+  never visible. Its pending row keeps counting towards the limits until the file is removed (the uploader
+  can remove it, or an owner or admin once the upload is more than 10 minutes old; operations cleanup later).
+  A pending upload with no stored file is released automatically after 10 minutes.
+- An owner or admin cannot remove the file of a finished invoice while the invoice exists: delete the invoice
+  first, then the file.
 - A signed download link is copied and used after 60 seconds: it no longer works.
 - A deleted invoice's file can no longer be downloaded, and its hash can be uploaded again.
 - A user in two organizations opens an invoice id from the other organization under the wrong slug:

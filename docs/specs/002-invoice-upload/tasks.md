@@ -3,9 +3,10 @@
 One task per working session. Tick a task only when its tests pass. See `plan.md` for design.
 Resolve the spec's open questions (status `reviewed`) before starting T1.
 
-- [ ] **T1: Table, functions, bucket and policies (database only)**
-  - Migration: `invoice_status`, `invoices` with indexes and RLS, `create_invoice`, `finish_invoice_upload`, `abort_invoice_upload`, `delete_invoice`, the `invoices` bucket, storage policies and their helper. Regenerate types (`npm run db:types`).
-  - Done when: `npm run db:test` passes new files `12-invoices.test.sql` and `13-invoice-storage.test.sql` covering isolation, every role, every error code, duplicates, limits, concurrent duplicates, and storage select/insert/delete; `11-tenant-table-rules.test.sql` still passes with the new table.
+- [x] **T1: Table, functions, bucket and policies (database only)**
+  - Migration: `invoice_status`, `invoices` with indexes and RLS, `create_invoice`, `finish_invoice_upload`, `abort_invoice_upload`, `delete_invoice`, the `invoices` bucket, storage policies and their helpers. Regenerate types (`npm run db:types`).
+  - Delivered as: `supabase/migrations/20261222080000_invoices.sql`, pgTAP `12-invoices.test.sql` (72 assertions) and `13-invoice-storage.test.sql` (32), `src/features/invoices/storage.int.test.ts` (12 tests against the real Storage API: the recorded size and mimetype, bucket-level limits, no overwrite, cleanup order). Review fixes applied: abort refuses while the file is stored (`delete_file_first`), stale pending rows are released only without a stored file, at most 5 pending uploads per member (`too_many_pending`), owners and admins cannot remove a finished invoice's file while its row exists, regenerated `database.types.ts`.
+  - Done when: `npm run db:test` passes new files `12-invoices.test.sql` and `13-invoice-storage.test.sql` covering isolation, every role, every error code, duplicates, limits, concurrent duplicates, and storage select/insert/delete; `11-tenant-table-rules.test.sql` still passes with the new table. Met (257 assertions in total). Mutation-checked: a storage insert policy that ignores the pending row, an invoices select policy without the membership check, a storage select policy for every signed-in user, the abort guard, the pending cap, the admin delete rule and the stale-row file check each make tests fail. Concurrent duplicates are not exercised in a single-transaction test; the organization row lock serializes them and the unique index on `(org_id, content_sha256)` is the backstop (tested directly).
 
 - [x] **T2: File inspection (pure code)**
   - `features/invoices/file.ts`: content type from magic bytes, size limits, SHA-256, display-name cleaning. No new dependency.
@@ -13,7 +14,7 @@ Resolve the spec's open questions (status `reviewed`) before starting T1.
   - Done when: unit tests cover valid PDF, PNG and JPEG, a renamed text file, empty, exactly the limit and one byte over, a published SHA-256 vector, and hostile names (traversal, control characters, very long, emoji, HTML). Met, and mutation-checked: an off-by-one on the size limit, no direction-override stripping, and a PDF signature accepted away from byte 0 each make tests fail.
 
 - [ ] **T3: Upload service, repo and action**
-  - Service, repo (the only code touching storage), Zod schema, `uploadInvoiceAction`, the body-limit setting in `next.config`, error messages for every code.
+  - Service, repo (the only code touching storage), Zod schema, `uploadInvoiceAction`, the body-limit setting in `next.config`, error messages for every code (`duplicate_invoice` without detail means "in progress"; `too_many_pending`, `delete_file_first`, `not_found` on finish after a stale release = "try again"). Failure cleanup order: remove the file first, then `abort_invoice_upload`.
   - Done when: integration tests (real local Supabase, users per role) show the byte-for-byte round trip, rejection of wrong type, empty and oversize files, same-organization duplicate versus another organization, limits, a simulated storage failure leaving nothing listed, and a removed member being unable to upload.
 
 - [ ] **T4: Invoices list and upload page**

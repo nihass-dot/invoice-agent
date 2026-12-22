@@ -33,3 +33,8 @@ download. Option 5 stays available if the size limit proves too small.
 - The 4 MB limit follows from request size caps. Raising it means option 5 or a bigger host plan.
 - Storage policies live on a Supabase-owned table and need policy tests (`13-invoice-storage.test.sql`).
 - The service-role key is not needed anywhere in the upload or download path.
+- The database trusts the declared hash and type (it checks stored size and type only). A stored file is untrusted;
+  whatever reads it later (spec 003) must re-verify it.
+- Quota accounting stays honest because a pending row cannot be aborted while its file is stored, stale rows are
+  released only when no file exists, a member can hold at most 5 pending rows, and owners and admins cannot remove
+  the file of a finished invoice while its row exists.

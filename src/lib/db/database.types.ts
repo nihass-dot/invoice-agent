@@ -43,6 +43,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"invoices": {
+                  Row: {
+                    "content_sha256": string,"content_type": string,"created_at": string,"file_name": string,"id": string,"org_id": string,"size_bytes": number,"status": Database["public"]['Enums']["invoice_status"],"uploaded_at": string | null,"uploaded_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "content_sha256": string,"content_type": string,"created_at"?: string,"file_name": string,"id"?: string,"org_id": string,"size_bytes": number,"status"?: Database["public"]['Enums']["invoice_status"],"uploaded_at"?: string | null,"uploaded_by"?: string | null
+                  }
+                  Update: {
+                    "content_sha256"?: string,"content_type"?: string,"created_at"?: string,"file_name"?: string,"id"?: string,"org_id"?: string,"size_bytes"?: number,"status"?: Database["public"]['Enums']["invoice_status"],"uploaded_at"?: string | null,"uploaded_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "invoices_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"memberships": {
                   Row: {
                     "created_at": string,"org_id": string,"role": Database["public"]['Enums']["org_role"],"user_id": string
@@ -83,7 +103,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "accept_invitation":
+            "abort_invoice_upload":
+{ Args: { "invoice": string }; Returns: undefined
+                           },
+"accept_invitation":
 { Args: { "invitation_token": string }; Returns: {
               "created_at": string,
 "org_id": string,
@@ -96,9 +119,20 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"can_delete_invoice_object":
+{ Args: { "object_name": string }; Returns: boolean
+                           },
+"can_upload_invoice_object":
+{ Args: { "object_name": string }; Returns: boolean
+                           },
 "create_invitation":
 { Args: { "hash": string,"invite_email": string,"invite_role": Database["public"]['Enums']["org_role"],"org": string }; Returns: {
               "inv_email": string,"inv_expires_at": string,"inv_id": string,"inv_role": Database["public"]['Enums']["org_role"]
+            }[]
+                           },
+"create_invoice":
+{ Args: { "invoice_content_type": string,"invoice_file_name": string,"invoice_sha256": string,"invoice_size_bytes": number,"org": string }; Returns: {
+              "invoice_id": string,"storage_path": string
             }[]
                            },
 "create_organization":
@@ -115,8 +149,20 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"delete_invoice":
+{ Args: { "invoice": string }; Returns: undefined
+                           },
+"finish_invoice_upload":
+{ Args: { "invoice": string }; Returns: undefined
+                           },
 "has_org_role":
 { Args: { "org": string,"roles": (Database["public"]['Enums']["org_role"])[] }; Returns: boolean
+                           },
+"invoice_path_invoice":
+{ Args: { "object_name": string }; Returns: string
+                           },
+"invoice_path_org":
+{ Args: { "object_name": string }; Returns: string
                            },
 "is_org_member":
 { Args: { "org": string }; Returns: boolean
@@ -134,7 +180,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "org_role": "owner"|"admin"|"approver"|"member"
+            "invoice_status": "uploading"|"uploaded","org_role": "owner"|"admin"|"approver"|"member"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -254,7 +300,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "org_role": ["owner", "admin", "approver", "member"]
+            "invoice_status": ["uploading", "uploaded"],"org_role": ["owner", "admin", "approver", "member"]
           }
         }
 } as const
