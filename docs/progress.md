@@ -3,7 +3,7 @@
 Update at the end of every working session. A new session reads this first.
 
 ## Current phase
-Spec 001 (organizations and auth) is implemented (T1 to T8). Next: spec 002, invoices.
+Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice upload) is reviewed and under way.
 
 ## Done
 - [x] Repo docs skeleton: constitution, brief, architecture, ADRs, spec template
@@ -52,12 +52,22 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Next: spec 002, inv
       members, member emails are visible to every member (decision recorded in the plan), the roster email type is
       not nullable, a failed leave reports "no permission".
 
+- [x] Spec 002 (invoice upload) reviewed: spec, plan, tasks, ADR 0004 accepted. Decisions: JPEG allowed, 4 MB via
+      server action, all members see all invoices, owner/admin can delete before processing.
+- [x] 002 T2: file inspection (`src/features/invoices/file.ts`): content type from magic bytes (PDF, PNG, JPEG),
+      4 MB limit, SHA-256, display-name cleaning (control and direction-override characters, lone surrogates).
+      28 unit tests, mutation-checked.
+
+- [x] 002 T1: database. `invoices` table (RLS, uploaded-only select, unique hash per organization), functions
+      `create_invoice`, `finish_invoice_upload`, `abort_invoice_upload`, `delete_invoice`, private bucket `invoices`
+      (4 MiB and PDF/PNG/JPEG enforced by the bucket too) with select/insert/delete policies on `storage.objects`.
+      Limits: 200 invoices and 200 MiB per organization, 5 pending uploads per member. Review fixes: abort refuses while the file is stored, stale pending rows are released only without a stored file, owners and admins cannot remove a finished invoice's file while its row exists. pgTAP 12 and 13 (257 database assertions in total) and 12 integration tests against the real Storage API (46 integration tests in total).
+
 ## In progress
-- [ ] None
+- [ ] Spec 002 on branch `feat/002-invoice-upload` (T1 and T2 done; T3 upload action next)
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
-- [ ] Spec 002: invoices (upload, storage, list). Write spec, plan and tasks first
 - [ ] Decide when to create/link the hosted Supabase project (see docs/dev-setup.md checklist)
 
 ## Notes
