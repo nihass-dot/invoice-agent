@@ -35,7 +35,8 @@ build on.
 5. **Organization limits** (to stay inside free tiers): at most **200 invoices** and **200 MB** of stored
    files per organization. At the limit the upload is refused with a clear message and nothing is stored.
 6. **File names are untrusted text.** The original name is kept for display (trimmed, at most 200
-   characters, control characters removed) and is always shown as plain text. It never becomes part of a
+   characters, with control characters, text-direction overrides and unpaired surrogates removed; a name
+   with nothing left becomes "Untitled invoice") and is always shown as plain text. It never becomes part of a
    storage path. Files are stored under a generated id.
 7. **Files are private.** The storage bucket is not public. A download uses a signed link that works for
    **60 seconds** and is created on demand for a member who passes the check in rule 1. The link

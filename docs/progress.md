@@ -3,7 +3,7 @@
 Update at the end of every working session. A new session reads this first.
 
 ## Current phase
-Spec 001 (organizations and auth) is implemented (T1 to T8). Next: spec 002, invoices.
+Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice upload) is reviewed and under way.
 
 ## Done
 - [x] Repo docs skeleton: constitution, brief, architecture, ADRs, spec template
@@ -52,12 +52,17 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Next: spec 002, inv
       members, member emails are visible to every member (decision recorded in the plan), the roster email type is
       not nullable, a failed leave reports "no permission".
 
+- [x] Spec 002 (invoice upload) reviewed: spec, plan, tasks, ADR 0004 accepted. Decisions: JPEG allowed, 4 MB via
+      server action, all members see all invoices, owner/admin can delete before processing.
+- [x] 002 T2: file inspection (`src/features/invoices/file.ts`): content type from magic bytes (PDF, PNG, JPEG),
+      4 MB limit, SHA-256, display-name cleaning (control and direction-override characters, lone surrogates).
+      28 unit tests, mutation-checked.
+
 ## In progress
-- [ ] None
+- [ ] Spec 002 on branch `feat/002-invoice-upload` (T2 done; T1 database, T3 upload action next)
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
-- [ ] Spec 002: invoices (upload, storage, list). Write spec, plan and tasks first
 - [ ] Decide when to create/link the hosted Supabase project (see docs/dev-setup.md checklist)
 
 ## Notes

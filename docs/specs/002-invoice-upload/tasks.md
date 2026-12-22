@@ -7,9 +7,10 @@ Resolve the spec's open questions (status `reviewed`) before starting T1.
   - Migration: `invoice_status`, `invoices` with indexes and RLS, `create_invoice`, `finish_invoice_upload`, `abort_invoice_upload`, `delete_invoice`, the `invoices` bucket, storage policies and their helper. Regenerate types (`npm run db:types`).
   - Done when: `npm run db:test` passes new files `12-invoices.test.sql` and `13-invoice-storage.test.sql` covering isolation, every role, every error code, duplicates, limits, concurrent duplicates, and storage select/insert/delete; `11-tenant-table-rules.test.sql` still passes with the new table.
 
-- [ ] **T2: File inspection (pure code)**
+- [x] **T2: File inspection (pure code)**
   - `features/invoices/file.ts`: content type from magic bytes, size limits, SHA-256, display-name cleaning. No new dependency.
-  - Done when: unit tests cover valid PDF, PNG and JPEG, a renamed text file, empty, exactly the limit and one byte over, a published SHA-256 vector, and hostile names (traversal, control characters, very long, emoji, HTML).
+  - Delivered as: `src/features/invoices/file.ts` and `file.test.ts` (28 tests).
+  - Done when: unit tests cover valid PDF, PNG and JPEG, a renamed text file, empty, exactly the limit and one byte over, a published SHA-256 vector, and hostile names (traversal, control characters, very long, emoji, HTML). Met, and mutation-checked: an off-by-one on the size limit, no direction-override stripping, and a PDF signature accepted away from byte 0 each make tests fail.
 
 - [ ] **T3: Upload service, repo and action**
   - Service, repo (the only code touching storage), Zod schema, `uploadInvoiceAction`, the body-limit setting in `next.config`, error messages for every code.

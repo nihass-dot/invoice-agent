@@ -76,10 +76,12 @@ belong to the operations spec (it needs a trusted backend job, which the constit
 are invisible and bounded, because the insert policy needs a row and rows are capped.
 
 ## Contracts
-- `features/invoices/file.ts` (pure): `inspectInvoiceFile({ bytes, name })` returns `{ ok: true, contentType,
-  sizeBytes, sha256, displayName }` or `{ ok: false, reason: "empty" | "too_large" | "unsupported_type" }`.
-  Signatures: PDF `%PDF-` at byte 0; PNG `89 50 4E 47 0D 0A 1A 0A`; JPEG `FF D8 FF`. No dependency is added
-  (Node's `crypto` and a few bytes of comparison are enough).
+- `features/invoices/file.ts` (pure, built in T2): `inspectInvoiceFile({ bytes, name })` returns `{ ok: true, contentType,
+  sizeBytes, sha256, displayName }` or `{ ok: false, reason: "empty" | "too_large" | "unsupported_type" }`. Checks run
+  cheapest first (empty, size, type) and only an accepted file is hashed. Signatures: PDF `%PDF-` at byte 0; PNG
+  `89 50 4E 47 0D 0A 1A 0A`; JPEG `FF D8 FF`. Also exports `detectContentType`, `sha256Hex`, `cleanDisplayName` and the
+  constants `MAX_INVOICE_BYTES` (4 MiB) and `MAX_DISPLAY_NAME_LENGTH` (200). `cleanDisplayName` takes `unknown` because
+  it reads form data. No dependency is added (Node's `crypto` and a few byte comparisons are enough).
 - `schema.ts` (Zod): `orgSlug`, `invoiceId` (uuid), `page` (integer from 1).
 - Server actions (never throw to the client): `uploadInvoiceAction` (state: `error { message }`, `duplicate
   { invoiceId, message }`, or redirect to the new invoice), `deleteInvoiceAction`.
