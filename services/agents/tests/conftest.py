@@ -1,4 +1,3 @@
-from collections.abc import Mapping
 from typing import Any
 
 import pytest
@@ -7,7 +6,7 @@ from fastapi.testclient import TestClient
 from agent_service.config import Settings
 from agent_service.inspect import InspectedFile
 from agent_service.main import create_app
-from agent_service.providers.base import ExtractionProvider
+from agent_service.providers.base import ExtractionProvider, ExtractionRequest, ProviderReply
 from agent_service.providers.fake import FakeProvider
 
 TOKEN = "t" * 40
@@ -20,12 +19,16 @@ class CountingProvider:
         self.inner: ExtractionProvider = inner or FakeProvider()
         self.name = self.inner.name
         self.calls = 0
-        self.last_file: InspectedFile | None = None
+        self.last_request: ExtractionRequest | None = None
 
-    def extract(self, file: InspectedFile) -> Mapping[str, Any]:
+    @property
+    def last_file(self) -> InspectedFile | None:
+        return self.last_request.file if self.last_request else None
+
+    def extract(self, request: ExtractionRequest) -> ProviderReply:
         self.calls += 1
-        self.last_file = file
-        return self.inner.extract(file)
+        self.last_request = request
+        return self.inner.extract(request)
 
 
 @pytest.fixture

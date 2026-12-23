@@ -4,14 +4,14 @@ A small FastAPI service that reads an invoice file and returns extracted fields 
 It is stateless and has **no** database client, no Supabase key and no tools. The web app sends it the file bytes
 and records the answer itself.
 
-## Contract (T2)
+## Contract (T2, T3)
 - `GET /healthz`: `{"status": "ok"}`, no secret needed.
 - `POST /v1/extract-invoice`, header `Authorization: Bearer <AGENT_SERVICE_TOKEN>`, multipart form:
   `file` (the bytes), `expected_sha256` (64 lowercase hex), `expected_content_type`
   (`application/pdf`, `image/png` or `image/jpeg`), `request_id` (8 to 64 of `A-Za-z0-9-`, echoed as `X-Request-Id`).
 - Success: `200` with `{fields, confidence, overall_confidence, problems, provenance}` (see `agent_service/models.py`), headers `X-Request-Id` (echoed) and `Cache-Control: no-store`.
 - Every failure, including the framework's own (unknown path, wrong method, broken multipart body), is `{"error": {"code", "detail"}}`. `detail` is a short fixed word, never text from the file or the model.
-- An answer is accepted only if the database could store it: text without control or direction-changing characters, amounts within 10^15, counts within 32-bit range, problems at most 1000 characters together.
+- An answer is accepted only if the database could store it. What the model says is cleaned or flagged to get there (see "How the answer is made"), and what cannot be stored is refused.
 
 | Status | code | Meaning |
 |---|---|---|
@@ -20,11 +20,48 @@ and records the answer itself.
 | 404, 405 | `bad_request` | unknown path (`not_found`) or wrong method (`method_not_allowed`), after authentication |
 | 413, 422 | `file_refused` | empty, too large (over 4 MiB), too many pages (over 10), too many pixels (over 25 MP), unreadable, or an encrypted PDF (even one that opens without a password: decrypting would need an extra dependency) |
 | 422 | `file_mismatch` | the bytes are not the declared type (`detail: type`) or hash (`detail: hash`) |
-| 502 | `invalid_answer` | the provider's answer did not match the strict shape |
+| 502 | `invalid_answer` | the model's reply was not exactly the expected JSON object (`detail: not_json` or `shape`) |
 | 503, 429 | `provider_unavailable`, `provider_quota` | the model provider could not answer |
 | 500 | `internal_error` | anything unexpected (no internals are returned) |
 
 The codes after `bad_request` are the ones the database stores for a failed run.
+
+## How the answer is made (T3)
+1. The service re-checks the file, then calls the provider **once** (no retries, no tools). The provider gets the
+   file as a file part plus the versioned prompt (`agent_service/prompts/extract_invoice.v1.md` and `.user.md`); the
+   document is never pasted into the prompt text. The provider returns the model's raw text and facts about the call.
+2. **Parse**: the text must be exactly one JSON object (one markdown fence around it is tolerated, in any letter case; prose, a second
+   object, duplicate keys, `NaN` or more than 20,000 characters are not). Its shape is `fields` (seven keys, each a
+   value or `null`), `confidence` (a number from 0 to 1 per found field) and `overall_confidence`. Any other key,
+   including `problems` and `provenance`, or a wrong type, is `invalid_answer`: nothing is extracted from a reply
+   that is not that object.
+3. **Normalize** (the database cannot hold some values, so they are cleaned or dropped, and `problems` says so):
+   control characters become a space, and characters that print as nothing (zero-width, direction-changing, "tag",
+   private-use, unassigned) are removed, both reported as `<field>_cleaned`; runs of ordinary whitespace collapse
+   silently; text over 200 (vendor) or 100 (invoice number) characters is cut; a date that is not a real `YYYY-MM-DD` date, a currency that is not three
+   ASCII letters, or an amount beyond 10^15 becomes `null`. A currency is upper-cased without comment.
+4. **Plausibility** (values that can be stored but look wrong are kept and flagged, for a person to decide):
+   negative total or tax, tax above total, a date before 1990-01-01 or more than two years ahead, a due date before
+   the invoice date, a three-letter code that is not an active ISO 4217 currency, nothing found at all.
+5. The service adds the provenance (model, provider, tokens, prompt version, the duration it measured itself) and
+   validates the final result again.
+
+`problems` holds only these fixed words, never text from the document or the model:
+`vendor_name_cleaned`, `vendor_name_truncated`, `vendor_name_unreadable`, `invoice_number_cleaned`,
+`invoice_number_truncated`, `invoice_number_unreadable`,
+`invoice_date_unreadable`, `due_date_unreadable`, `currency_unreadable`, `total_out_of_range`, `tax_out_of_range`,
+`confidence_missing` (a found value without a confidence gets 0), `negative_total`, `negative_tax`,
+`tax_exceeds_total`, `invoice_date_out_of_range`, `due_date_out_of_range`, `due_before_invoice`,
+`unknown_currency`, `no_fields_found`. The web app stores a result with problems as `needs_review`.
+
+To change the prompt, add a new version (`extract_invoice.v2.md` and `.user.md`) and switch `PROMPT_VERSION`; a test
+pins the hashes of released versions.
+
+## Writing a provider (T6)
+Implement `ExtractionProvider` (`agent_service/providers/base.py`): `extract(request) -> ProviderReply`. Send
+`request.system_prompt` and `request.user_prompt` and attach `request.file` as a file or image part; offer the model no
+tools; do not retry; raise `ProviderError("provider_unavailable" | "provider_quota")` (a code, never the provider's
+message) when the call fails. Return the model's text untouched: the service parses and checks it.
 
 ## Run it locally
 Needs Python 3.12 or newer.

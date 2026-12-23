@@ -100,9 +100,15 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       25 megapixels, unreadable and encrypted files); the answer shape is strict and mirrors the database checks; a fake
       provider is the default; no endpoint docs; 112 pytest tests, mutation-checked, reviewed; new CI job "Agent service (Python)".
 
+- [x] 003 T3: extraction logic (`services/agents`): provider contract returns raw model text; the reply must be exactly one
+      JSON object; values cleaned or nulled and flagged; plausibility rules of spec rule 6 (negative amounts, tax above
+      total, date range, due before invoice, unknown currency); fixed-word `problems`; prompt `extract_invoice.v1` pinned
+      by hash; injection samples never change fields or add calls. 296 pytest tests, mutation-checked, reviewed. CI now
+      retries `supabase start` (a slow runner once failed it before any test ran).
+
 ## In progress
 - [ ] Spec 003 (invoice extraction) on branch `feat/003-invoice-extraction`: spec reviewed (all five questions decided
-      with the defaults), ADR 0005 accepted, T1 and T2 done; T3 (extraction logic and prompt) next.
+      with the defaults), ADR 0005 accepted, T1 to T3 done; T4 (web side: service, repo, agent client, action) next.
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)

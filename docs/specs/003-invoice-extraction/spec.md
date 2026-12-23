@@ -43,7 +43,10 @@ this spec moves money or changes an invoice's status.
 6. **Plausibility checks run after the model.** Total and tax are not negative; tax is not above total; the
    currency is a known code; dates are real dates between 1990 and two years from now; the due date is not
    before the invoice date. A result that breaks a rule is stored as `needs_review` with the reasons, not
-   silently fixed and not thrown away.
+   silently fixed and not thrown away. A value the database cannot hold at all (a date that does not exist, a currency
+   that is not three letters, an amount beyond 10^15) becomes `null` with a reason; control characters become a space,
+   invisible and direction-changing characters are removed, and over-long text is cut, each with a reason. A result in which nothing was found is `needs_review` too
+   (`no_fields_found`). Reasons are fixed words, never text from the document.
 7. **Every run is recorded.** One row per run: who asked, when, status (`running`, `succeeded`, `needs_review`,
    `failed`), the fields, confidences, plausibility problems, model name, prompt version, token counts,
    duration, and an error code when it failed. A run never changes the invoice row. Older runs stay visible; the
@@ -90,10 +93,14 @@ this spec moves money or changes an invoice's status.
 - **Deleting an invoice forgets its runs.** The runs go with the invoice (cascade), so re-uploading the same bytes after
   an owner or admin deleted it starts again at 0 of 3, and the deleted runs no longer count towards that day's 50.
   Only owners and admins can do this. A usage ledger would fix it; it is not needed yet.
-- **Extreme values are refused, not flagged.** Amounts above 10^15 minor units, an empty vendor name or invoice number,
-  and over-long text fail the table checks (`invalid_result`). The agent's plausibility step (T3) must cap or flag such
-  values first, and the app (T4) must call `fail_extraction('invalid_answer')` after an `invalid_result`, so the run does
-  not sit in progress until it goes stale.
+- **Extreme values are refused by the database, flagged by the agent.** Amounts above 10^15 minor units, an empty vendor
+  name or invoice number, and over-long text fail the table checks (`invalid_result`). The agent (T3) now nulls or cuts
+  such values and flags them first, but the app (T4) must still call `fail_extraction('invalid_answer')` after an
+  `invalid_result`, so a run never sits in progress until it goes stale.
+- **A date or amount the database cannot hold is dropped, not kept as text.** The original text is not stored anywhere
+  (the problems are fixed words), so a person reviewing sees an empty field plus the reason and reads the original file.
+- **The currency list is closed.** A valid ISO 4217 code missing from the embedded list is kept and flagged
+  `unknown_currency`; a person confirms it.
 
 ## Acceptance criteria
 1. Given a member and an uploaded sample PDF, when they run extraction, then a run is recorded as `succeeded`
