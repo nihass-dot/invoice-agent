@@ -14,8 +14,8 @@ from agent_service.extract import extract_fields
 from agent_service.guard import GuardMiddleware
 from agent_service.inspect import inspect_file
 from agent_service.limits import MAX_BODY_BYTES, MAX_FILE_BYTES
+from agent_service.providers import build_provider
 from agent_service.providers.base import ExtractionProvider, ProviderError
-from agent_service.providers.fake import FakeProvider
 
 _PROVIDER_STATUS = {"provider_unavailable": 503, "provider_quota": 429}
 # At most this many files are parsed at once: a hostile PDF costs CPU and memory, and the event loop must stay free.
@@ -25,7 +25,7 @@ _HTTP_DETAIL = {400: "body", 404: "not_found", 405: "method_not_allowed"}
 
 def create_app(settings: Settings | None = None, provider: ExtractionProvider | None = None) -> FastAPI:
     settings = settings or load_settings(os.environ)
-    provider = provider or FakeProvider(markers=settings.fake_markers)  # T6 picks a real one from settings.provider
+    provider = provider or build_provider(settings)
 
     # No interactive docs or schema route: the contract is in the plan, and fewer routes mean less to probe.
     app = FastAPI(title="Approval Desk agent service", docs_url=None, redoc_url=None, openapi_url=None)

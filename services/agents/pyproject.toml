@@ -19,8 +19,10 @@ select = ["E", "F", "I", "B", "UP", "S", "T20", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101", "S105", "S106", "E501"]
+# The evaluation tooling is not served: asserts there are plain internal checks.
+"agent_eval/*" = ["S101"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["agent_service", "tests"]
+files = ["agent_service", "agent_eval", "tests"]

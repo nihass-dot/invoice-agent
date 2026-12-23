@@ -37,7 +37,8 @@ write that table), so the local stack must be the one from `npm run db:start` in
 
 To run the app against a local agent (the "Read this invoice" button on the invoice page), start the agent as described in `services/agents/README.md`
 and put `AGENT_SERVICE_URL` (for example `http://127.0.0.1:8001`) and the same `AGENT_SERVICE_TOKEN` (at least 32
-characters) in `.env.local`. Both are server-only; leave them blank and extraction reports the agent as unavailable.
+characters) in `.env.local`. The agent itself needs `EXTRACTION_PROVIDER` (`fake` for local work; there is no default) in
+its own environment. Both app variables are server-only; leave them blank and extraction reports the agent as unavailable.
 
 End-to-end tests need browsers once: `npx playwright install chromium`, then `npm run test:e2e`. Playwright starts the
 agent (fake provider, port 8787, a throwaway token written in `playwright.config.ts`) and the app by itself, and gives

@@ -236,7 +236,7 @@ def test_a_success_is_not_cacheable_and_carries_the_request_id(client: TestClien
 )
 def test_a_secret_that_http_could_never_carry_is_refused(token: str) -> None:
     with pytest.raises(ConfigError):
-        load_settings({"AGENT_SERVICE_TOKEN": token})
+        load_settings({"AGENT_SERVICE_TOKEN": token, "EXTRACTION_PROVIDER": "fake"})
 
 
 def test_a_pdf_is_parsed_under_tight_page_tree_limits(monkeypatch: pytest.MonkeyPatch) -> None:

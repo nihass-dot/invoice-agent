@@ -71,9 +71,14 @@ cd services/agents
 python3 -m venv .venv && . .venv/bin/activate        # or: uv venv && . .venv/bin/activate
 pip install -r requirements-dev.txt                   # or: uv pip install -r requirements-dev.txt
 export AGENT_SERVICE_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"   # at least 32 characters
+export EXTRACTION_PROVIDER=fake                                                                 # required, no default
 uvicorn --factory agent_service.main:create_app --port 8001
 ```
-`EXTRACTION_PROVIDER` defaults to `fake` (a deterministic answer, no model, no network). A real provider arrives in T6.
+`EXTRACTION_PROVIDER` has no default: the service refuses to start without it, so a deployment that forgets it cannot
+quietly serve invented answers. `fake` is a deterministic answer (no model, no network). `gemini` calls Google Gemini
+over HTTPS (ADR 0006) and also needs `PROVIDER_API_KEY` (a key from AI Studio; it stays in the agent's environment and
+is never printed or logged) and optionally `PROVIDER_MODEL` (default `gemini-3.5-flash-lite`). The free tier lets Google
+use what you send to improve its products: use it for synthetic invoices only.
 For browser tests only, `EXTRACTION_FAKE_MARKERS=1` lets a PDF comment line (`% fake:hostile`, `% fake:negative`,
 `% fake:unavailable`, `% fake:quota`) steer the fake provider. It is off unless set to exactly `1`: an uploaded file is
 attacker-controlled, so a marker must never choose a code path in a real deployment.
@@ -87,6 +92,24 @@ ruff check . && ruff format --check . && mypy && pytest
 ## Dependencies (why each one)
 `fastapi`, `uvicorn`, `python-multipart` (the web framework and multipart parsing), `pydantic` (the strict answer
 shape), `pillow` (read an image's size from its header, without decoding it), `pypdf` (count a PDF's pages, detect
-encryption; pure Python). Development: `pytest`, `httpx` (test client), `ruff` (lint and format), `mypy` (types).
+encryption; pure Python). `httpx` (the Gemini adapter's HTTPS client, ADR 0006; also FastAPI's test client). Development: `pytest`, `ruff` (lint and format), `mypy` (types).
 `requirements*.txt` are pinned with `uv pip compile` from the `*.in` files; to update: edit the `.in` file and run
 `uv pip compile requirements.in --python-version 3.12 --universal -o requirements.txt` (same for the dev file).
+
+## Evaluation (spec 003 T6)
+`agent_eval/` holds 20 synthetic, labelled invoices (text PDFs in several languages, a credit note, two totals, an
+ambiguous date, a letter that is not an invoice, an injection attempt, a clean scan, a noisy scan, two photo-like
+JPEGs), the scoring, and recordings of a provider's raw answers. Every company and amount is invented.
+```bash
+python -m agent_eval.run --check                       # CI: replay the recorded answers, fail below agent_eval/floor.json
+python -m agent_eval.run --recording NAME --report ../../docs/specs/003-invoice-extraction/eval.md
+# Manual, against a real model (needs its key; spends its free quota; synthetic invoices only):
+export EXTRACTION_PROVIDER=gemini PROVIDER_API_KEY=...        # never commit the key
+python -m agent_eval.run --live --record gemini                # about 20 calls, 5 s apart; nothing is saved if one fails
+python -m agent_eval.run --recording gemini --set-floor --report ../../docs/specs/003-invoice-extraction/eval.md
+```
+Replaying runs the recorded text through the real parsing, cleaning and plausibility code, so CI catches a regression
+there, not a change in a model. A recording made with another prompt version is refused. The floor is a set of counts
+(correct per field, and the most refused, confidently wrong and invented answers allowed): raise it on purpose after a
+better run, never lower it to get CI green. The report `docs/specs/003-invoice-extraction/eval.md` is generated, and a
+test fails when the committed file differs from what the code produces.

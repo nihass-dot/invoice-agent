@@ -152,6 +152,9 @@ jobs:
         run: mypy
       - name: Test
         run: pytest
+      # The recorded answers go through the real parsing and plausibility code; a score below the committed floor fails.
+      - name: Evaluation floor (recorded answers)
+        run: python -m agent_eval.run --check
 
   app:
     name: Lint, typecheck, test

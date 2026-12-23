@@ -116,9 +116,13 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       (fake provider, markers opt-in). 419 unit, 107 integration, 43 browser and 309 agent tests, mutation-checked,
       reviewed.
 
+- [x] 003 T6: evaluation set (20 invented labelled invoices), scoring, recorded-answer replay with a floor enforced in CI,
+      generated report, `EXTRACTION_PROVIDER` required, Gemini adapter over plain HTTPS (ADR 0006). The adapter and the
+      floor are untested against a real model: the first live run (T6b) needs a key and is still open.
+
 ## In progress
 - [ ] Spec 003 (invoice extraction) on branch `feat/003-invoice-extraction`: spec reviewed (all five questions decided
-      with the defaults), ADR 0005 accepted, T1 to T5 done; T6 (evaluation set and real provider) next.
+      with the defaults), ADR 0005 accepted, T1 to T6 done; T6b (the first real evaluation run, needs the owner's provider key) and T7 (hardening and sign-off) next.
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
