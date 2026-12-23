@@ -5,16 +5,15 @@ from typing import Annotated, Literal
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from agent_service.config import Settings, load_settings
 from agent_service.errors import AgentError, error_body
+from agent_service.extract import extract_fields
 from agent_service.guard import GuardMiddleware
 from agent_service.inspect import inspect_file
 from agent_service.limits import MAX_BODY_BYTES, MAX_FILE_BYTES
-from agent_service.models import ExtractionResult
 from agent_service.providers.base import ExtractionProvider, ProviderError
 from agent_service.providers.fake import FakeProvider
 
@@ -77,15 +76,9 @@ def create_app(settings: Settings | None = None, provider: ExtractionProvider | 
                 inspected = await run_in_threadpool(inspect_file, data, expected_sha256, expected_content_type)
 
             try:
-                answer = await run_in_threadpool(provider.extract, inspected)
+                result = await run_in_threadpool(extract_fields, provider, inspected)
             except ProviderError as error:
                 raise AgentError(error.code, "provider", _PROVIDER_STATUS[error.code]) from None
-
-            try:
-                result = ExtractionResult.model_validate(answer)
-            except ValidationError:
-                # Not even the field names are returned: the answer is the model's, shaped by the invoice's text.
-                raise AgentError("invalid_answer", "shape", 502) from None
         except AgentError:
             raise
         except Exception:

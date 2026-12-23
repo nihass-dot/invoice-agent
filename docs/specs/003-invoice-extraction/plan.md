@@ -78,19 +78,22 @@ confidence: { <field>: 0..1 }, overall_confidence, problems: string[], provenanc
 provider, input_tokens, output_tokens, duration_ms, used_vision } }` or `{ error: { code, detail } }`.
 Unknown properties are rejected, not ignored. Every refusal is `{error: {code, detail}}` with HTTP 401 (`unauthorized`), 400/422 (`bad_request`), 413/422 (`file_refused`), 422 (`file_mismatch`), 502 (`invalid_answer`), 503/429 (`provider_unavailable`/`provider_quota`) or 500 (`internal_error`); `detail` is a fixed word. The full table is in `services/agents/README.md`.
 
+Provider interface (T3): `extract(ExtractionRequest) -> ProviderReply`. The request carries the verified file, the two prompts and the prompt version; the reply carries the model's raw text plus model, provider, token counts and `used_vision`. The service measures the duration itself and never takes provenance or problems from the model.
+
+Packaging note: the prompt files are package data under `agent_service/prompts/`. The service runs from source today; the Dockerfile (T7 or deploy) must copy them, and a test fails if they cannot be loaded.
+
 Python dependencies (added in T2, pinned in `services/agents/requirements*.txt`): `fastapi`, `uvicorn`, `python-multipart` (service and multipart parsing), `pydantic` (strict answer shape), `pillow` (read an image's size from its header only), `pypdf` (page count and encryption check, pure Python); development: `pytest`, `httpx`, `ruff`, `mypy`. The provider SDK is added in T6.
 
 Env: `AGENT_SERVICE_URL` and `AGENT_SERVICE_TOKEN` (server-only, optional until configured) added to
 `src/lib/env.ts` under a separate server schema so they never reach the browser bundle. In the agent:
 `AGENT_SERVICE_TOKEN`, `EXTRACTION_PROVIDER` (`fake` or the chosen one), `PROVIDER_API_KEY`. No secret in the repo.
 
-Prompt: lives in `services/agents/prompts/extract_invoice.v1.md`, versioned; `prompt_version` is recorded.
-The document is passed as data in a clearly delimited user turn; the system instruction says it is untrusted.
+Prompt: lives in `services/agents/agent_service/prompts/extract_invoice.v1.md` (system) and `extract_invoice.v1.user.md` (user turn), versioned by file name; `prompt_version` is recorded and a test pins the hashes. The document is passed as an attached file part, never pasted into prompt text; the system instruction says it is untrusted.
 The model is called with structured-output or JSON mode where the provider supports it and **no tools**.
 
 ## Components touched
 - `services/agents/`: FastAPI app, `inspect` (type, size, page count, hash), `providers/` (`base`, `fake`, one real),
-  `extract` (prompt, call, validate, plausibility), `main`, tests (pytest), `Dockerfile` (for k3d later), `README`.
+  `extract` (prompt, one call, parse, normalize, plausibility), `prompts`, `currencies`, `main`, tests (pytest), `Dockerfile` (for k3d later), `README`.
 - `src/features/extractions/`: `schema.ts`, `service.ts` (pure; calls a repo and an agent client through
   interfaces), `repo.ts` (the only DB access: the three functions and reads), `agent-client.ts` (HTTP, timeout 45 s,
   no redirects, never logs bodies), `actions.ts`, `messages.ts`, `queries.ts`.

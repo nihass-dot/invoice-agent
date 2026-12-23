@@ -48,7 +48,16 @@ jobs:
         run: npm ci
       - name: Start local Supabase
         if: steps.detect.outputs.present == 'true'
-        run: npx supabase start
+        # Starting the stack pulls many images and waits for health checks; a slow runner sometimes fails it before
+        # any test runs (seen once on spec 002, fixed by a re-run). Retry a few times instead of asking for a re-run.
+        run: |
+          for attempt in 1 2 3; do
+            npx supabase start && exit 0
+            echo "supabase start failed (attempt $attempt of 3)"
+            npx supabase stop --no-backup || true
+            sleep 10
+          done
+          exit 1
       - name: Run pgTAP tests
         if: steps.detect.outputs.present == 'true'
         run: npm run db:test
@@ -77,7 +86,16 @@ jobs:
         run: npm ci
       - name: Start local Supabase
         if: steps.detect.outputs.present == 'true'
-        run: npx supabase start
+        # Starting the stack pulls many images and waits for health checks; a slow runner sometimes fails it before
+        # any test runs (seen once on spec 002, fixed by a re-run). Retry a few times instead of asking for a re-run.
+        run: |
+          for attempt in 1 2 3; do
+            npx supabase start && exit 0
+            echo "supabase start failed (attempt $attempt of 3)"
+            npx supabase stop --no-backup || true
+            sleep 10
+          done
+          exit 1
       - name: Write .env.local from the local stack
         if: steps.detect.outputs.present == 'true'
         run: |

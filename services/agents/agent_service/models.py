@@ -8,6 +8,7 @@ failing later inside the database and stranding the run until it goes stale.
 
 import datetime
 import re
+import unicodedata
 from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -18,13 +19,15 @@ _MAX_MINOR = 10**15
 _MAX_INT4 = 2**31 - 1
 _MAX_PROBLEMS_CHARACTERS = 1000  # the database caps the problems joined with commas
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
-# Control characters (including NUL, which Postgres text cannot hold, tabs and line breaks) and the characters that
-# flip or hide text direction. The web app strips the same set from file names.
-_UNSAFE_TEXT = re.compile("[\x00-\x1f\x7f-\x9f\u061c\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
+# Text the database could hold but nobody should: control characters (including NUL, which Postgres text cannot hold,
+# and tabs and line breaks), format characters (zero-width, direction-changing, "tag" characters), private use,
+# unassigned code points, lone surrogates (which cannot be encoded as UTF-8) and line or paragraph separators. Stricter
+# than the web app's file-name rule on purpose: these values are shown to people and handed to later steps.
+_UNSAFE_CATEGORIES = frozenset({"Cc", "Cf", "Co", "Cn", "Cs", "Zl", "Zp"})
 
 
 def _safe_text(value: str) -> str:
-    if _UNSAFE_TEXT.search(value) or value.strip() == "":
+    if any(unicodedata.category(char) in _UNSAFE_CATEGORIES for char in value) or value.strip() == "":
         raise ValueError("empty, or contains control or direction-changing characters")
     return value
 

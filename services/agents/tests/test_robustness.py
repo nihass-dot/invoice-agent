@@ -3,6 +3,7 @@ reach the logs, and the framework's own error bodies."""
 
 import asyncio
 import io
+import json
 import logging
 import threading
 import time
@@ -21,7 +22,7 @@ from agent_service.inspect import InspectedFile, detect_content_type
 from agent_service.main import create_app
 from tests.conftest import TOKEN, CountingProvider
 from tests.samples import JPEG_TYPE, PDF_TYPE, PNG_TYPE, make_pdf, sha256_hex
-from tests.test_answer import Failing, Scripted, good_answer
+from tests.scripted import Failing, Scripted, good_answer
 
 URL = "/v1/extract-invoice"
 
@@ -127,7 +128,7 @@ async def test_only_a_few_files_are_parsed_at_once(monkeypatch: pytest.MonkeyPat
 
 
 # --- the answer must be storable ------------------------------------------------------------------------------------
-def call(make_client: Any, auth: dict[str, str], answer: Mapping[str, Any]) -> Response:
+def call(make_client: Any, auth: dict[str, str], answer: Mapping[str, Any] | str) -> Response:
     data = make_pdf()
     response: Response = make_client(Scripted(answer)).post(
         URL,
@@ -144,63 +145,35 @@ def tamper(change: Any) -> dict[str, Any]:
     return answer
 
 
-UNSAFE = [
-    lambda a: a["fields"].update({"vendor_name": "Acme\x00Ltd"}),  # Postgres text cannot hold NUL
-    lambda a: a["fields"].update({"vendor_name": "Acme\nLtd"}),
-    lambda a: a["fields"].update({"vendor_name": "Acme\u202eLtd"}),  # right-to-left override
-    lambda a: a["fields"].update({"vendor_name": "Acme\u200bLtd"}),  # zero-width space
-    lambda a: a["fields"].update({"vendor_name": "   "}),
-    lambda a: a["fields"].update({"invoice_number": "INV\x07-1"}),
-    lambda a: a.update({"problems": ["bad\x00reason"]}),
-    lambda a: a["provenance"].update({"model": "m\x1bodel"}),
-    lambda a: a["provenance"].update({"prompt_version": " "}),
-]
-OUT_OF_RANGE = [
-    lambda a: a["fields"].update({"total_minor": 10**15 + 1}),
-    lambda a: a["fields"].update({"total_minor": -(10**15) - 1}),
-    lambda a: a["fields"].update({"tax_minor": -(10**15) - 1}),
-    lambda a: a["provenance"].update({"input_tokens": 2**31}),
-    lambda a: a["provenance"].update({"output_tokens": -1}),
-    lambda a: a["provenance"].update({"duration_ms": -1}),
-    lambda a: a["provenance"].update({"duration_ms": 2**40}),
-    lambda a: a["fields"].update({"invoice_number": "n" * 101}),
-    lambda a: a["fields"].update({"currency": "US"}),
-    lambda a: a["fields"].update({"currency": "USDX"}),
-    lambda a: a["fields"].update({"invoice_date": "20261201"}),
-    lambda a: a["fields"].update({"invoice_date": "2026-W01-1"}),
-    lambda a: a["fields"].update({"invoice_date": "2026-1-01"}),
-    lambda a: a["fields"].update({"due_date": "\uff12\uff10\uff12\uff16-12-01"}),  # full-width digits
-    lambda a: a.update({"problems": [""]}),
-    lambda a: a.update({"problems": ["p" * 101]}),
-    lambda a: a.update({"problems": ["p" * 100] * 11}),  # 11 x 100 plus commas is past the database's 1000
-    lambda a: a["fields"].update({"total_minor": 0}) or a["confidence"].pop("total_minor"),  # zero is a value too
-]
-
-
-@pytest.mark.parametrize("change", UNSAFE + OUT_OF_RANGE)
-def test_an_answer_the_database_could_not_store_is_an_invalid_answer(
-    make_client: Any, auth: dict[str, str], change: Any
-) -> None:
-    response = call(make_client, auth, tamper(change))
-    assert response.status_code == 502
-    assert response.json()["error"]["code"] == "invalid_answer"
-
-
 def test_limits_themselves_are_fine(make_client: Any, auth: dict[str, str]) -> None:
     def edge(a: dict[str, Any]) -> None:
         a["fields"].update(
             {"total_minor": 10**15, "tax_minor": -(10**15), "invoice_number": "n" * 100, "vendor_name": "v" * 200}
         )
-        a["provenance"].update({"input_tokens": 2**31 - 1, "duration_ms": 0})
-        a.update({"problems": ["p" * 90] * 10})  # 10 x 90 plus 9 commas = 909 characters
 
     response = call(make_client, auth, tamper(edge))
     assert response.status_code == 200
+    body = response.json()
+    assert body["fields"]["total_minor"] == 10**15
+    assert body["fields"]["tax_minor"] == -(10**15)
+    assert body["problems"] == ["negative_tax"]
 
 
 def test_accents_and_non_latin_names_are_fine(make_client: Any, auth: dict[str, str]) -> None:
     answer = tamper(lambda a: a["fields"].update({"vendor_name": "Müller & Söhne GmbH", "invoice_number": "発票-001"}))
-    assert call(make_client, auth, answer).status_code == 200
+    response = call(make_client, auth, answer)
+    assert response.status_code == 200
+    assert response.json()["fields"]["vendor_name"] == "Müller & Söhne GmbH"
+    assert response.json()["fields"]["invoice_number"] == "発票-001"
+
+
+def test_a_lone_surrogate_in_the_reply_cannot_crash_the_response(make_client: Any, auth: dict[str, str]) -> None:
+    # JSON allows "\ud800" (a lone surrogate); encoding it as UTF-8 would fail, so it must be removed, not returned.
+    text = json.dumps(good_answer()).replace("Fake Vendor Ltd", "Fake \\ud800 Vendor")
+    assert "\\ud800" in text
+    response = call(make_client, auth, text)
+    assert response.status_code == 200
+    assert response.json()["fields"]["vendor_name"] == "Fake Vendor"
 
 
 # --- errors never reach the logs or the caller ----------------------------------------------------------------------

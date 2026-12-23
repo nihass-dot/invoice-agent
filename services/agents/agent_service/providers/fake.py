@@ -1,16 +1,18 @@
-from collections.abc import Mapping
-from typing import Any
+import json
 
-from agent_service.inspect import PDF, InspectedFile
+from agent_service.inspect import PDF
+from agent_service.providers.base import ExtractionRequest, ProviderReply
 
 
 class FakeProvider:
-    """A deterministic stand-in for the model: used by tests and CI, and the default until a real provider is chosen."""
+    """A deterministic stand-in for the model: used by tests and CI, and the default until a real provider is chosen.
+    It answers with text, like a model, so the whole parsing path is exercised."""
 
     name = "fake"
 
-    def extract(self, file: InspectedFile) -> Mapping[str, Any]:
-        return {
+    def extract(self, request: ExtractionRequest) -> ProviderReply:
+        file = request.file
+        answer = {
             "fields": {
                 "vendor_name": "Fake Vendor Ltd",
                 "invoice_number": f"FAKE-{file.sha256[:8].upper()}",
@@ -30,14 +32,12 @@ class FakeProvider:
                 "tax_minor": 0.9,
             },
             "overall_confidence": 0.9,
-            "problems": [],
-            "provenance": {
-                "model": "fake-model",
-                "prompt_version": "fake-v1",
-                "provider": "fake",
-                "input_tokens": 0,
-                "output_tokens": 0,
-                "duration_ms": 0,
-                "used_vision": file.content_type != PDF,
-            },
         }
+        return ProviderReply(
+            text=json.dumps(answer),
+            model="fake-model",
+            provider="fake",
+            input_tokens=0,
+            output_tokens=0,
+            used_vision=file.content_type != PDF,
+        )
