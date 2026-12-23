@@ -45,3 +45,53 @@ export function getEnv(): Env {
   });
   return cached;
 }
+
+/**
+ * Server-only settings (never `NEXT_PUBLIC_`, so Next.js never inlines them in the browser bundle). Optional: the app
+ * runs without them and extraction then reports the agent as unavailable (spec 003). Read them only through
+ * `getServerEnv()`, and only from server code (`features/extractions/agent-client.ts` is the one user of the token).
+ */
+const serverEnvSchema = z.object({
+  AGENT_SERVICE_URL: z
+    .url({ protocol: /^https?$/ })
+    .refine((value) => {
+      try {
+        const url = new URL(value);
+        return url.username === "" && url.password === "";
+      } catch {
+        return true; // not a URL at all: the check above already reports that
+      }
+    }, "must not contain a user name or password")
+    .optional(),
+  // The agent refuses a secret shorter than 32 characters at startup, so a shorter one here can never work.
+  AGENT_SERVICE_TOKEN: z
+    .string()
+    .min(32)
+    .regex(/^[\x21-\x7e]+$/, "must be printable ASCII without spaces")
+    .optional(),
+});
+
+export type ServerEnv = z.infer<typeof serverEnvSchema>;
+
+/** Pure and testable. An empty string counts as "not set" (a blank line in `.env.local`). */
+export function parseServerEnv(source: Record<string, string | undefined>): ServerEnv {
+  const cleaned = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== undefined && value !== ""));
+  const result = serverEnvSchema.safeParse(cleaned);
+  if (!result.success) {
+    const problems = result.error.issues
+      .map((issue) => `  - ${issue.path.join(".")}: ${issue.message}`)
+      .join("\n");
+    throw new Error(`Invalid server environment variables:\n${problems}\nSee .env.example for the expected values.`);
+  }
+  return result.data;
+}
+
+let cachedServer: ServerEnv | undefined;
+
+export function getServerEnv(): ServerEnv {
+  cachedServer ??= parseServerEnv({
+    AGENT_SERVICE_URL: process.env.AGENT_SERVICE_URL,
+    AGENT_SERVICE_TOKEN: process.env.AGENT_SERVICE_TOKEN,
+  });
+  return cachedServer;
+}
