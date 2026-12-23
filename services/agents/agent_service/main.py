@@ -25,7 +25,7 @@ _HTTP_DETAIL = {400: "body", 404: "not_found", 405: "method_not_allowed"}
 
 def create_app(settings: Settings | None = None, provider: ExtractionProvider | None = None) -> FastAPI:
     settings = settings or load_settings(os.environ)
-    provider = provider or FakeProvider()  # T6 picks a real one from settings.provider
+    provider = provider or FakeProvider(markers=settings.fake_markers)  # T6 picks a real one from settings.provider
 
     # No interactive docs or schema route: the contract is in the plan, and fewer routes mean less to probe.
     app = FastAPI(title="Approval Desk agent service", docs_url=None, redoc_url=None, openapi_url=None)

@@ -111,9 +111,14 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       record it; every failure ends the run. Server-only `AGENT_SERVICE_URL` / `AGENT_SERVICE_TOKEN`. Integration tests run
       the real agent with the fake provider. 407 unit and 107 integration tests, mutation-checked, reviewed.
 
+- [x] 003 T5: invoice page panel: "Read this invoice" button, latest reading with confidence and provenance, problems in
+      plain words, history newest first; text from the file is only ever shown as text. Playwright starts the real agent
+      (fake provider, markers opt-in). 419 unit, 107 integration, 43 browser and 309 agent tests, mutation-checked,
+      reviewed.
+
 ## In progress
 - [ ] Spec 003 (invoice extraction) on branch `feat/003-invoice-extraction`: spec reviewed (all five questions decided
-      with the defaults), ADR 0005 accepted, T1 to T4 done; T5 (invoice page panel) next.
+      with the defaults), ADR 0005 accepted, T1 to T5 done; T6 (evaluation set and real provider) next.
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)

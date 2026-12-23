@@ -14,6 +14,8 @@ class ConfigError(Exception):
 class Settings:
     token: str
     provider: str
+    # Test-only: lets a PDF comment line steer the fake provider. Never on unless exactly "1".
+    fake_markers: bool = False
 
 
 def load_settings(env: Mapping[str, str]) -> Settings:
@@ -31,4 +33,4 @@ def load_settings(env: Mapping[str, str]) -> Settings:
     if provider not in KNOWN_PROVIDERS:
         raise ConfigError(f"EXTRACTION_PROVIDER must be one of: {', '.join(sorted(KNOWN_PROVIDERS))}")
 
-    return Settings(token=token, provider=provider)
+    return Settings(token=token, provider=provider, fake_markers=env.get("EXTRACTION_FAKE_MARKERS") == "1")

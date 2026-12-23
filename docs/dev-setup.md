@@ -35,11 +35,16 @@ The tests use `services/agents/.venv/bin/python` when it exists, else `python3`;
 interpreter. One test makes a run look six minutes old with `docker exec supabase_db_invoice psql ...` (no app role can
 write that table), so the local stack must be the one from `npm run db:start` in this project.
 
-To run the app against a local agent (T5 adds the button), start the agent as described in `services/agents/README.md`
+To run the app against a local agent (the "Read this invoice" button on the invoice page), start the agent as described in `services/agents/README.md`
 and put `AGENT_SERVICE_URL` (for example `http://127.0.0.1:8001`) and the same `AGENT_SERVICE_TOKEN` (at least 32
 characters) in `.env.local`. Both are server-only; leave them blank and extraction reports the agent as unavailable.
 
-End-to-end tests need browsers once: `npx playwright install chromium`, then `npm run test:e2e`.
+End-to-end tests need browsers once: `npx playwright install chromium`, then `npm run test:e2e`. Playwright starts the
+agent (fake provider, port 8787, a throwaway token written in `playwright.config.ts`) and the app by itself, and gives
+the app the matching `AGENT_SERVICE_URL` and `AGENT_SERVICE_TOKEN`. If you already have `npm run dev` on port 3000 it is
+reused, and then it needs those same two values in `.env.local` for the extraction tests. The fake provider is steered
+(only when the agent is started with `EXTRACTION_FAKE_MARKERS=1`, which Playwright does) by a PDF comment line (`% fake:hostile`, `% fake:negative`, `% fake:unavailable`, `% fake:quota`) so tests can
+reach every outcome without a model.
 
 Sign-in emails in local development appear in Mailpit (http://127.0.0.1:54324). The e2e tests read
 them from its API, so `npm run db:start` must be running first.

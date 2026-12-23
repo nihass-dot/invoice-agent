@@ -33,3 +33,10 @@ def test_the_error_never_contains_the_secret() -> None:
     with pytest.raises(ConfigError) as info:
         load_settings({"AGENT_SERVICE_TOKEN": "short-secret-value"})
     assert "short-secret-value" not in str(info.value)
+
+
+def test_fake_markers_are_off_unless_exactly_one() -> None:
+    assert load_settings({"AGENT_SERVICE_TOKEN": GOOD}).fake_markers is False
+    for value in ["", "0", "true", "yes", "1 ", "on"]:
+        assert load_settings({"AGENT_SERVICE_TOKEN": GOOD, "EXTRACTION_FAKE_MARKERS": value}).fake_markers is False
+    assert load_settings({"AGENT_SERVICE_TOKEN": GOOD, "EXTRACTION_FAKE_MARKERS": "1"}).fake_markers is True

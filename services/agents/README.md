@@ -74,6 +74,9 @@ export AGENT_SERVICE_TOKEN="$(python3 -c 'import secrets; print(secrets.token_ur
 uvicorn --factory agent_service.main:create_app --port 8001
 ```
 `EXTRACTION_PROVIDER` defaults to `fake` (a deterministic answer, no model, no network). A real provider arrives in T6.
+For browser tests only, `EXTRACTION_FAKE_MARKERS=1` lets a PDF comment line (`% fake:hostile`, `% fake:negative`,
+`% fake:unavailable`, `% fake:quota`) steer the fake provider. It is off unless set to exactly `1`: an uploaded file is
+attacker-controlled, so a marker must never choose a code path in a real deployment.
 Never commit the secret.
 
 ## Checks (the same as CI)
