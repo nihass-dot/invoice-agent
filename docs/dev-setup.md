@@ -25,6 +25,20 @@ Integration tests (real Supabase, real signed-in users) need `npm run db:start` 
 `npm run test:integration`. The local auth rate limits (`sign_in_sign_ups`, `token_verifications`) are raised in
 `supabase/config.jsonc` because the test suites create many users within minutes.
 
+### The agent service (spec 003)
+The extraction integration tests start the real agent service by themselves (with the fake provider, on a free port,
+with a random secret), so they need its Python packages once:
+```bash
+cd services/agents && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt
+```
+The tests use `services/agents/.venv/bin/python` when it exists, else `python3`; set `AGENT_PYTHON` to use another
+interpreter. One test makes a run look six minutes old with `docker exec supabase_db_invoice psql ...` (no app role can
+write that table), so the local stack must be the one from `npm run db:start` in this project.
+
+To run the app against a local agent (T5 adds the button), start the agent as described in `services/agents/README.md`
+and put `AGENT_SERVICE_URL` (for example `http://127.0.0.1:8001`) and the same `AGENT_SERVICE_TOKEN` (at least 32
+characters) in `.env.local`. Both are server-only; leave them blank and extraction reports the agent as unavailable.
+
 End-to-end tests need browsers once: `npx playwright install chromium`, then `npm run test:e2e`.
 
 Sign-in emails in local development appear in Mailpit (http://127.0.0.1:54324). The e2e tests read

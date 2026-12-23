@@ -106,9 +106,14 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       by hash; injection samples never change fields or add calls. 296 pytest tests, mutation-checked, reviewed. CI now
       retries `supabase start` (a slow runner once failed it before any test ran).
 
+- [x] 003 T4: web side of extraction (`src/features/extractions`): start the run row first, download the file as the
+      caller, call the agent (one client, the only code that knows its URL and secret), validate the answer with Zod,
+      record it; every failure ends the run. Server-only `AGENT_SERVICE_URL` / `AGENT_SERVICE_TOKEN`. Integration tests run
+      the real agent with the fake provider. 407 unit and 107 integration tests, mutation-checked, reviewed.
+
 ## In progress
 - [ ] Spec 003 (invoice extraction) on branch `feat/003-invoice-extraction`: spec reviewed (all five questions decided
-      with the defaults), ADR 0005 accepted, T1 to T3 done; T4 (web side: service, repo, agent client, action) next.
+      with the defaults), ADR 0005 accepted, T1 to T4 done; T5 (invoice page panel) next.
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)

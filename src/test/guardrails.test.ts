@@ -113,4 +113,50 @@ describe("project guardrails", () => {
     // ...and that the response carrying the signed address is the one that uses them.
     expect(route).toMatch(/NextResponse\.redirect\(link\.url,\s*\{\s*headers:\s*NO_STORE/);
   });
+  // Spec 003 T4: the agent service boundary (ADR 0005).
+  it("reads the agent URL and secret only in src/lib/env.ts and features/extractions/agent-client.ts", () => {
+    const allowed = new Set(["src/lib/env.ts", "src/features/extractions/agent-client.ts"]);
+    const others = appCode.filter((file) => !allowed.has(rel(file)));
+    expect(offenders(others, /AGENT_SERVICE_(URL|TOKEN)/)).toEqual([]);
+    expect(offenders(others, /getServerEnv/)).toEqual([]);
+  });
+
+  it("calls the agent only from agent-client.ts", () => {
+    const others = appCode.filter((file) => rel(file) !== "src/features/extractions/agent-client.ts");
+    expect(offenders(others, /v1\/extract-invoice/)).toEqual([]);
+    // ...and sends the secret nowhere else, in any header.
+    expect(offenders(others, /["']authorization["']\s*:\s*`?Bearer/i)).toEqual([]);
+  });
+
+  it("keeps browser code away from the agent client, the repo and the server environment", () => {
+    const clientFiles = appCode.filter((file) => /^\s*["']use client["']/m.test(readFileSync(file, "utf8")));
+    expect(clientFiles.length).toBeGreaterThan(0); // the rule must have something to check
+    for (const file of clientFiles) {
+      const imports = stripComments(readFileSync(file, "utf8")).split("\n").filter((line) => /^\s*import\b|\bfrom\s+["']/.test(line));
+      for (const line of imports) {
+        // A "use server" module (actions) is safe to import from the browser: only its call crosses over. Types are too.
+        expect(line, rel(file)).not.toMatch(/extractions\/(agent-client|repo)|lib\/env/);
+        if (/extractions\/service/.test(line)) expect(line, rel(file)).toMatch(/^\s*import\s+type\b/);
+      }
+    }
+  });
+
+  it("has no model provider SDK or key in the web app (they live only in the agent's environment)", () => {
+    expect(offenders(appCode, /@anthropic-ai|openai|@google\/generative-ai|PROVIDER_API_KEY|ANTHROPIC_API_KEY|OPENAI_API_KEY/i)).toEqual([]);
+    const manifest = readFileSync(join(process.cwd(), "package.json"), "utf8");
+    expect(manifest).not.toMatch(/@anthropic-ai|"openai"|generative-ai/);
+  });
+
+  it("refuses redirects, caches nothing and bounds the call in time in the agent client", () => {
+    const client = readFileSync(join(SRC, "features", "extractions", "agent-client.ts"), "utf8");
+    expect(client).toMatch(/redirect:\s*"error"/);
+    expect(client).toMatch(/cache:\s*"no-store"/);
+    expect(client).toMatch(/AbortSignal\.timeout/);
+  });
+
+  it("has the service end runs only through the repo's fail and never touch the database client itself", () => {
+    const service = readFileSync(join(SRC, "features", "extractions", "service.ts"), "utf8");
+    expect(service).toMatch(/repo\.fail\(/);
+    expect(service).not.toMatch(/\.rpc\(/); // the service never talks to the database client itself
+  });
 });
