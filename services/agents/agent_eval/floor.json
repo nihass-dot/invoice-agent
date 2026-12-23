@@ -1,0 +1,15 @@
+{
+  "recording": "fake",
+  "min_correct": {
+    "vendor_name": 0,
+    "invoice_number": 0,
+    "invoice_date": 0,
+    "due_date": 0,
+    "currency": 8,
+    "total_minor": 1,
+    "tax_minor": 0
+  },
+  "max_refused": 0,
+  "max_confidently_wrong": 131,
+  "max_invented": 12
+}

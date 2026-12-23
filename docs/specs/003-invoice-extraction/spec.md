@@ -2,7 +2,7 @@
 
 - Status: reviewed
 - Owner: nihass-dot
-- Related ADRs: 0001 (RLS), 0002 (supabase-js, no ORM), 0004 (invoice file storage), 0005 (agent service boundary, accepted)
+- Related ADRs: 0001 (RLS), 0002 (supabase-js, no ORM), 0004 (invoice file storage), 0005 (agent service boundary, accepted), 0006 (first real provider)
 - Depends on: spec 002 (invoices and their private files)
 
 ## Goal

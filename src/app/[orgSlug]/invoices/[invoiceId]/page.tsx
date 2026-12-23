@@ -2,10 +2,12 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { contentTypeLabel, formatBytes, formatUploadedAt } from "@/features/invoices/format";
+import { getInvoiceExtractions } from "@/features/extractions/queries";
 import { canDeleteInvoice } from "@/features/invoices/permissions";
 import { getInvoiceById } from "@/features/invoices/queries";
 import { getMembershipForSlug } from "@/features/organizations/queries";
 import { DeleteForm } from "./delete-form";
+import { ExtractionPanel } from "./extraction-panel";
 
 export default function InvoiceDetailPage({ params }: PageProps<"/[orgSlug]/invoices/[invoiceId]">) {
   return (
@@ -26,6 +28,8 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
   // show the same not-found page.
   const invoice = await getInvoiceById(invoiceId);
   if (!invoice || invoice.orgId !== membership.org.id) notFound();
+
+  const runs = await getInvoiceExtractions(invoice.id);
 
   const rows: [string, string][] = [
     ["File type", contentTypeLabel(invoice.contentType)],
@@ -64,6 +68,7 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
           </div>
         ))}
       </dl>
+      <ExtractionPanel orgSlug={membership.org.slug} invoiceId={invoice.id} runs={runs} />
       {/* Only owners and admins are offered delete; the action and the database check the role again. */}
       {canDeleteInvoice(membership.role) && <DeleteForm orgSlug={membership.org.slug} invoiceId={invoice.id} />}
     </>

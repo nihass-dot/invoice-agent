@@ -80,7 +80,7 @@ Unknown properties are rejected, not ignored. Every refusal is `{error: {code, d
 
 Provider interface (T3): `extract(ExtractionRequest) -> ProviderReply`. The request carries the verified file, the two prompts and the prompt version; the reply carries the model's raw text plus model, provider, token counts and `used_vision`. The service measures the duration itself and never takes provenance or problems from the model.
 
-Packaging note: the prompt files are package data under `agent_service/prompts/`. The service runs from source today; the Dockerfile (T7 or deploy) must copy them, and a test fails if they cannot be loaded.
+Packaging note: the prompt files are package data under `agent_service/prompts/`. The service runs from source today; the Dockerfile (the deployment spec, #26) must copy them, and a test fails if they cannot be loaded.
 
 Python dependencies (added in T2, pinned in `services/agents/requirements*.txt`): `fastapi`, `uvicorn`, `python-multipart` (service and multipart parsing), `pydantic` (strict answer shape), `pillow` (read an image's size from its header only), `pypdf` (page count and encryption check, pure Python); development: `pytest`, `httpx`, `ruff`, `mypy`. The provider SDK is added in T6.
 

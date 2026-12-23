@@ -1,7 +1,14 @@
 import json
+import re
 
 from agent_service.inspect import PDF
-from agent_service.providers.base import ExtractionRequest, ProviderReply
+from agent_service.providers.base import ExtractionRequest, ProviderError, ProviderReply
+
+# The only way a test steers the fake: a PDF comment line such as "% fake:hostile", read from the bytes of the file so
+# a test needs no side channel into the service. Off unless the service is started with EXTRACTION_FAKE_MARKERS=1:
+# an uploaded file is attacker-controlled, so a marker must never pick a code path outside a test run.
+_MARKER = re.compile(rb"^% fake:([a-z_]+)$", re.MULTILINE)
+HOSTILE_VENDOR = "<img src=x onerror=alert(1)><script>window.__pwned = 1</script> & \"Evil\" 'Co'"
 
 
 class FakeProvider:
@@ -10,16 +17,28 @@ class FakeProvider:
 
     name = "fake"
 
+    def __init__(self, *, markers: bool = False) -> None:
+        self.markers = markers
+
     def extract(self, request: ExtractionRequest) -> ProviderReply:
         file = request.file
+        marker = _MARKER.search(file.data) if self.markers else None
+        mode = marker.group(1).decode() if marker else ""
+        if mode == "unavailable":
+            raise ProviderError("provider_unavailable")
+        if mode == "quota":
+            raise ProviderError("provider_quota")
+
+        vendor_name = HOSTILE_VENDOR if mode == "hostile" else "Fake Vendor Ltd"
+        total_minor = -500 if mode == "negative" else 123456
         answer = {
             "fields": {
-                "vendor_name": "Fake Vendor Ltd",
+                "vendor_name": vendor_name,
                 "invoice_number": f"FAKE-{file.sha256[:8].upper()}",
                 "invoice_date": "2026-12-01",
                 "due_date": "2026-12-31",
                 "currency": "EUR",
-                "total_minor": 123456,
+                "total_minor": total_minor,
                 "tax_minor": 19706,
             },
             "confidence": {

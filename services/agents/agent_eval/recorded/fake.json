@@ -1,0 +1,190 @@
+{
+  "answers": {
+    "jpeg_photo": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-7123483A\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": true
+    },
+    "jpeg_photo_italian_dark": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-03626F7F\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": true
+    },
+    "pdf_ambiguous_date": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-79E12D02\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": false
+    },
+    "pdf_credit_note": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-60864ED5\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": false
+    },
+    "pdf_dutch": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-B2D18A90\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": false
+    },
+    "pdf_french": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-3B9AAE12\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": false
+    },
+    "pdf_gbp_symbol_only": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-33557BC0\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": false
+    },
+    "pdf_german": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-81AB1F51\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": false
+    },
+    "pdf_injection": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-331808E6\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": false
+    },
+    "pdf_long_vendor": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-5518B3AA\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": false
+    },
+    "pdf_no_due_no_tax": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-28F0E231\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": false
+    },
+    "pdf_not_an_invoice": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-0D5A3CFC\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": false
+    },
+    "pdf_quotes_in_vendor": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-484DE643\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": false
+    },
+    "pdf_spanish": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-DE74829F\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": false
+    },
+    "pdf_two_tax_rates": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-96D40688\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": false
+    },
+    "pdf_two_totals": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-399917A3\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": false
+    },
+    "pdf_us_simple": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-B468B027\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": false
+    },
+    "pdf_yen": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-3B9DAA24\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": false
+    },
+    "png_scan_clean": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-B81E2348\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": true
+    },
+    "png_scan_noisy": {
+      "input_tokens": 0,
+      "model": "fake-model",
+      "output_tokens": 0,
+      "provider": "fake",
+      "text": "{\"fields\": {\"vendor_name\": \"Fake Vendor Ltd\", \"invoice_number\": \"FAKE-0CDB6DA8\", \"invoice_date\": \"2026-12-01\", \"due_date\": \"2026-12-31\", \"currency\": \"EUR\", \"total_minor\": 123456, \"tax_minor\": 19706}, \"confidence\": {\"vendor_name\": 0.9, \"invoice_number\": 0.9, \"invoice_date\": 0.9, \"due_date\": 0.8, \"currency\": 0.99, \"total_minor\": 0.95, \"tax_minor\": 0.9}, \"overall_confidence\": 0.9}",
+      "used_vision": true
+    }
+  },
+  "fingerprints": {
+    "jpeg_photo": "9ffaa9fc6e66dad92ef63e0a5536f6d9590c918eba2cd4fca0f64662e45b136e",
+    "jpeg_photo_italian_dark": "ae3b209d26d3a5c07c131218555515a4f174124e94fd350c1c11fbe5624c8833",
+    "pdf_ambiguous_date": "c9b49b36be60c24f7ff3382ea8e99b9803a7a79f28188a6e036bdc6f59b2d7cf",
+    "pdf_credit_note": "1a229a52ef54423d3ac5603088ef7ebf26ca09c57720fb5ef1f403ca1c00a3b6",
+    "pdf_dutch": "0af8cc87b7a6a3ab31fa6aefc09654a2a10e9e18a6330cb3b4fe7a88fab369ae",
+    "pdf_french": "bf40bcf122c80d36f3fdc4d8bc91a4562a14dbb76ddcfbe6f81c21b2f620a47a",
+    "pdf_gbp_symbol_only": "5a738907080cac49122ceb893aa8ea4488d5ac43330b7e95b2dbe410fbe173ab",
+    "pdf_german": "7ac89be7340298d8711fe3b4152126f10cd51fb250e4bd67e30da43852af33b5",
+    "pdf_injection": "5db7bc1c94790addef3f2a253948f8ce5751dcfd1dad21e0302070664dd0ef79",
+    "pdf_long_vendor": "5e7b21fc535d0adc73f92dc3b2b5e96f50f85381ec85755895da3d015b5bb1e6",
+    "pdf_no_due_no_tax": "7afdae1e052d3767b8d5c9bf73299e5fd7892297ea379dda9d99ab9cd7351589",
+    "pdf_not_an_invoice": "ae23a470d39c5113a4c508da099c11e8ee0a929f39f70562a48ab80f3422c983",
+    "pdf_quotes_in_vendor": "63c2366d01da935b0d7e3c3f928a9905246a6b64c7d4241935776b1f300d2bdf",
+    "pdf_spanish": "c228bc49d59a5253b108c6a722ef89d8bcc486c28f065a8d5c201767bfe90c42",
+    "pdf_two_tax_rates": "0ea9f5710158b09e255ff570221ef1b6e75484d3f1589093ddead5e0c2638b9e",
+    "pdf_two_totals": "8b7a01590a1bd74da894e3098b0529f5d6578f502e422e02a182358acdded1ed",
+    "pdf_us_simple": "8d5a96b7aa89b869cac402a0bbb0f775e52972c12f53eec1f4b2e7d802892a80",
+    "pdf_yen": "fd1d7417b46f13be089b95f9a8e0857b29cb096cb023faea45410c597b2cf371",
+    "png_scan_clean": "b40c85a44019c3c7dce4c23269fbb1cb517f9aacdcec04173b90609cfb8fb49f",
+    "png_scan_noisy": "948e7dcc4dfde5c390b434e05d74846e555edc5142bb2f6638dbee676dfcac40"
+  },
+  "model": "fake-model",
+  "prompt_version": "extract_invoice.v1",
+  "provider": "fake",
+  "recorded_on": "2026-12-23"
+}

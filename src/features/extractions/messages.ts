@@ -20,3 +20,48 @@ export const EXTRACTION_MESSAGES: Record<ExtractionFailure, string> = {
 
 /** The message for a run that finished but looked wrong somewhere. */
 export const NEEDS_REVIEW_MESSAGE = "The invoice was read, but some details look wrong. Check the highlighted problems below.";
+
+/** What each run status is called on the page. */
+export const STATUS_LABELS = {
+  running: "Reading...",
+  succeeded: "Read",
+  needs_review: "Needs review",
+  failed: "Failed",
+} as const;
+
+/**
+ * Plain-words versions of the fixed problem words the agent reports (spec 003 rule 6). Anything else, which only a
+ * tampered answer could contain, gets the generic line: the stored word itself is never shown.
+ */
+export const PROBLEM_MESSAGES: Record<string, string> = {
+  negative_total: "The total is negative. This may be a credit note.",
+  negative_tax: "The tax is negative.",
+  tax_exceeds_total: "The tax is larger than the total.",
+  invoice_date_out_of_range: "The invoice date is before 1990 or more than two years ahead.",
+  due_date_out_of_range: "The due date is before 1990 or more than two years ahead.",
+  due_before_invoice: "The due date is before the invoice date.",
+  unknown_currency: "The currency code is not one we recognise.",
+  invoice_date_unreadable: "The invoice date could not be read as a real date.",
+  due_date_unreadable: "The due date could not be read as a real date.",
+  currency_unreadable: "The currency could not be read.",
+  vendor_name_unreadable: "The vendor name could not be read.",
+  invoice_number_unreadable: "The invoice number could not be read.",
+  vendor_name_truncated: "The vendor name was too long and was cut short.",
+  invoice_number_truncated: "The invoice number was too long and was cut short.",
+  vendor_name_cleaned: "Hidden or unusual characters were removed from the vendor name.",
+  invoice_number_cleaned: "Hidden or unusual characters were removed from the invoice number.",
+  total_out_of_range: "The total was too large to be real and was left out.",
+  tax_out_of_range: "The tax was too large to be real and was left out.",
+  confidence_missing: "For some details the reader gave no confidence, so it is shown as 0%.",
+  no_fields_found: "Nothing could be read from this file.",
+};
+export const UNKNOWN_PROBLEM_MESSAGE = "Something else about this reading looked wrong.";
+
+export function problemMessage(problem: string): string {
+  return Object.hasOwn(PROBLEM_MESSAGES, problem) ? PROBLEM_MESSAGES[problem] : UNKNOWN_PROBLEM_MESSAGE;
+}
+
+/** The message for a run that ended as failed, from the code stored with it. */
+export function failedRunMessage(errorCode: string | null): string {
+  return Object.hasOwn(EXTRACTION_MESSAGES, errorCode ?? "") ? EXTRACTION_MESSAGES[errorCode as keyof typeof EXTRACTION_MESSAGES] : EXTRACTION_MESSAGES.internal_error;
+}

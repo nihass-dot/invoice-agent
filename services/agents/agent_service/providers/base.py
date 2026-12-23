@@ -7,9 +7,11 @@ from agent_service.inspect import InspectedFile
 class ProviderError(Exception):
     """The model provider could not answer. Carries only a code, never the provider's own message."""
 
-    def __init__(self, code: Literal["provider_unavailable", "provider_quota"]) -> None:
+    def __init__(self, code: Literal["provider_unavailable", "provider_quota"], diagnostic: str = "") -> None:
         super().__init__(code)
         self.code: Literal["provider_unavailable", "provider_quota"] = code
+        # A fixed word such as "http_404" or "ConnectError", for the evaluation command only. Never provider text.
+        self.diagnostic = diagnostic
 
 
 @dataclass(frozen=True)
@@ -34,6 +36,8 @@ class ProviderReply:
     input_tokens: int
     output_tokens: int
     used_vision: bool
+    # A fixed word such as a finish reason ("MAX_TOKENS"), for the evaluation command only. Never stored or returned.
+    note: str = ""
 
 
 class ExtractionProvider(Protocol):
