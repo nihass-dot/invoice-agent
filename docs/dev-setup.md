@@ -26,6 +26,10 @@ Integration tests (real Supabase, real signed-in users) need `npm run db:start` 
 `supabase/config.jsonc` because the test suites create many users within minutes.
 
 ### The agent service (spec 003)
+**Never send real customers' invoices through the Gemini free tier.** Google may use what a free key receives to improve its
+products and people may read it (ADR 0006). Use invented invoices only; a deployment that handles real invoices needs a
+paid tier with no-training terms (or another provider). Nothing in the code can check this for you.
+
 The extraction integration tests start the real agent service by themselves (with the fake provider, on a free port,
 with a random secret), so they need its Python packages once:
 ```bash

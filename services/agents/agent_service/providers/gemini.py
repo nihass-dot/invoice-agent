@@ -40,7 +40,8 @@ class GeminiProvider:
         file = request.file
         return {
             "systemInstruction": {"parts": [{"text": request.system_prompt}]},
-            # The document is a file part, never text pasted into a prompt (spec 003 rule 5). No "tools" key: none.
+            # The document is a file part, never text pasted into a prompt (spec 003 rule 5).
+            # The agent offers the model no tool definitions at all.
             "contents": [
                 {
                     "role": "user",

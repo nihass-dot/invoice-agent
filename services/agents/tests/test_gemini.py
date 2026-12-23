@@ -16,7 +16,7 @@ from agent_service.providers.base import ProviderError
 from agent_service.providers.gemini import BASE_URL, GeminiProvider
 from tests.scripted import good_answer, pdf_file, request_for
 
-KEY = "AIza-test-key-0123456789-abcdefghijklmnop"
+KEY = "test-key-0123456789-abcdefghijklmnop-xyz"
 MODEL = "gemini-test-model"
 
 Handler = Callable[[httpx.Request], httpx.Response]

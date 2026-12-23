@@ -120,9 +120,16 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       generated report, `EXTRACTION_PROVIDER` required, Gemini adapter over plain HTTPS (ADR 0006). The adapter and the
       floor are untested against a real model: the first live run (T6b) needs a key and is still open.
 
+- [x] 003 T7: hardening and sign-off prepared. The review checklist is enforced by guardrails (provider key and address
+      only inside the agent, no database or Supabase in the agent, no logging or printing, no tools in the adapter,
+      the evaluation floor in CI, and the spec cannot be `implemented` while the floor comes from the fake provider);
+      all 12 acceptance criteria are mapped to named passing tests in `tasks.md`. Criteria 2 and 3 are only half shown until
+      T6b (the real-model run): the rest of them is proven with the fake provider.
+
 ## In progress
 - [ ] Spec 003 (invoice extraction) on branch `feat/003-invoice-extraction`: spec reviewed (all five questions decided
-      with the defaults), ADR 0005 accepted, T1 to T6 done; T6b (the first real evaluation run, needs the owner's provider key) and T7 (hardening and sign-off) next.
+      with the defaults), ADR 0005 accepted, T1 to T7 done; the spec stays open for T6b (the first real evaluation run, needs the owner's provider key), after
+      which it is set to `implemented`.
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)

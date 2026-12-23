@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -158,5 +159,105 @@ describe("project guardrails", () => {
     const service = readFileSync(join(SRC, "features", "extractions", "service.ts"), "utf8");
     expect(service).toMatch(/repo\.fail\(/);
     expect(service).not.toMatch(/\.rpc\(/); // the service never talks to the database client itself
+  });
+
+  // Spec 003 T7: the review checklist, as checks that fail instead of waiting for a reviewer.
+  describe("the provider key and the agent boundary (spec 003 T7)", () => {
+    const ROOT = process.cwd();
+    const SKIP = new Set(["node_modules", ".git", ".next", ".venv", "__pycache__", "test-results", "playwright-report", ".mypy_cache", ".ruff_cache", ".pytest_cache", "coverage", "dist", "build", "out", ".vercel", ".temp"]);
+    function walkRepo(dir: string): string[] {
+      return readdirSync(dir).flatMap((name) => {
+        if (SKIP.has(name)) return [];
+        const path = join(dir, name);
+        return statSync(path).isDirectory() ? walkRepo(path) : [path];
+      });
+    }
+    // The files CI checks out: what git tracks. Local-only files (caches, `.env.local`, a stopped run's partial
+    // recording) are not the repository and must not decide a check. Without git the walk above is the fallback.
+    function trackedFiles(): string[] {
+      try {
+        const listed = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+        return listed.split("\0").filter(Boolean).map((name) => join(ROOT, name)).filter((file) => existsSync(file));
+      } catch {
+        return walkRepo(ROOT);
+      }
+    }
+    const isText = (file: string) => {
+      const size = statSync(file).size;
+      if (size > 2 * 1024 * 1024) return false;
+      return !readFileSync(file).subarray(0, 8000).includes(0);
+    };
+    const tracked = trackedFiles().filter(isText);
+    const insideAgent = (file: string) => rel(file).startsWith("services/agents/");
+    const read = (file: string) => readFileSync(file, "utf8");
+    /** Python, YAML, shell and TOML comment out with `#`. (`stripComments` above is for JavaScript and TypeScript.) */
+    const stripHash = (source: string) => source.split("\n").map((line) => line.replace(/(^|\s)#.*$/, "$1")).join("\n");
+    const hashOffenders = (files: string[], pattern: RegExp) => files.filter((file) => pattern.test(stripHash(read(file)))).map(rel);
+    const agentPython = tracked.filter((file) => insideAgent(file) && file.endsWith(".py") && !rel(file).includes("/tests/"));
+
+    it("sees the files it is meant to scan", () => {
+      expect(tracked.length).toBeGreaterThan(100);
+      for (const name of ["CLAUDE.md", "docs/dev-setup.md", "services/agents/requirements.txt", ".github/workflows/ci.yml", "services/agents/agent_service/config.py"]) {
+        expect(tracked.map(rel), name).toContain(name);
+      }
+    });
+
+    it("keeps the provider key's name and the provider's address out of every code and config file outside the agent service", () => {
+      // Documentation may explain them (ADR 0006, the plan, the README). A deployment spec that must put the key in a
+      // secret manifest outside services/agents/ will have to add that one file here, on purpose.
+      const others = tracked.filter((file) => !insideAgent(file) && !file.endsWith(".md") && rel(file) !== "src/test/guardrails.test.ts");
+      expect(offenders(others, /PROVIDER_API_KEY|generativelanguage\.googleapis\.com|x-goog-api-key/i)).toEqual([]);
+    });
+
+    it("has nothing shaped like a Google API key in any tracked text file, documents included", () => {
+      // The place a real key is most likely to be pasted is a command line in the docs.
+      const shape = /(?<![A-Za-z0-9+/_-])AIza[0-9A-Za-z_-]{30,}/;
+      const withKeys = tracked.filter((file) => !file.endsWith("package-lock.json") && shape.test(read(file)));
+      expect(withKeys.map(rel)).toEqual([]);
+    });
+
+    it("reads the provider key only in the agent's config module", () => {
+      expect(agentPython.length).toBeGreaterThan(5);
+      expect(hashOffenders(agentPython, /PROVIDER_API_KEY/).sort()).toEqual(["services/agents/agent_service/config.py"]);
+    });
+
+    it("gives the agent no database client, no Supabase key and no storage access", () => {
+      const agentFiles = tracked.filter((file) => insideAgent(file) && !rel(file).includes("/tests/") && !/README\.md$/.test(file));
+      // Imports and environment names, not prose: the code's comments may say what the database constraints are.
+      const dbUse = /^\s*(import|from)\s+(supabase|psycopg2?|asyncpg|sqlalchemy|postgrest|storage3|databases)\b|SUPABASE_[A-Z_]+|SERVICE_ROLE|DATABASE_URL/im;
+      expect(offenders(agentFiles, dbUse)).toEqual([]);
+      for (const name of ["requirements.in", "requirements.txt", "requirements-dev.in", "requirements-dev.txt", "pyproject.toml"]) {
+        expect(read(join(ROOT, "services", "agents", name))).not.toMatch(/supabase|psycopg|asyncpg|sqlalchemy|storage3|postgrest/i);
+      }
+    });
+
+    it("never logs or prints from the agent service or the evaluation tool (bodies, files and keys must not reach logs)", () => {
+      // The evaluation command writes its table with sys.stdout.write on purpose; the service has no such output.
+      const logging = /^\s*(import logging|from logging|import structlog|import loguru|from loguru)|\bprint\s*\(|traceback\.print|warnings\.warn|\blogger\b|\blogging\.|sys\.stderr/m;
+      expect(hashOffenders(agentPython, logging)).toEqual([]);
+      const service = agentPython.filter((file) => rel(file).startsWith("services/agents/agent_service/"));
+      expect(hashOffenders(service, /sys\.stdout/)).toEqual([]);
+    });
+
+    it("has the provider adapter send no tools, keep the key out of the address and refuse redirects", () => {
+      const adapter = stripHash(read(join(ROOT, "services", "agents", "agent_service", "providers", "gemini.py")));
+      expect(adapter).not.toMatch(/"tools"|\btools\s*=|toolConfig|tool_config|function_declarations|functionDeclarations|googleSearch|google_search|codeExecution|code_execution|urlContext|url_context/);
+      expect(adapter).toMatch(/x-goog-api-key/);
+      expect(adapter).not.toMatch(/[?&]key=|params\s*=|"key"\s*:/);
+      expect(adapter).toMatch(/follow_redirects=False/);
+    });
+
+    it("runs the evaluation floor in CI, so a regression in the answer checks fails the build", () => {
+      const ci = stripHash(read(join(ROOT, ".github", "workflows", "ci.yml")));
+      expect(ci).toMatch(/run:\s*python -m agent_eval\.run --check/);
+    });
+
+    it("does not call the spec implemented while the floor still comes from the fake provider", () => {
+      const spec = read(join(ROOT, "docs", "specs", "003-invoice-extraction", "spec.md"));
+      const floor = JSON.parse(read(join(ROOT, "services", "agents", "agent_eval", "floor.json"))) as { recording: string };
+      const recorded = JSON.parse(read(join(ROOT, "services", "agents", "agent_eval", "recorded", `${floor.recording}.json`))) as { provider: string };
+      expect(recorded.provider.length).toBeGreaterThan(0); // the file really names its provider
+      if (/^\s*-?\s*Status:\s*(implemented|done|complete)/im.test(spec)) expect(recorded.provider).not.toBe("fake");
+    });
   });
 });
