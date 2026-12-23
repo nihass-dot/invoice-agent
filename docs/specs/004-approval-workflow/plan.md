@@ -1,0 +1,191 @@
+# 004 Plan
+
+Written for the draft spec. Items marked "(open question N)" follow the spec's open questions and may change. Anything
+about Zigflow is a hypothesis until the T1 spike confirms it; the plan is built so that only one layer changes if it
+does not.
+
+## Approach
+Keep the **decision and its record in Postgres**, and use the workflow engine only to **wait, time and sequence**.
+
+```
+ Browser ──► Next.js (as the user) ──► Postgres (RLS, functions)           ◄── Supabase Storage
+                                          │  ▲                                   ▲
+                       outbox rows        │  │ wf_* functions (allowlist)        │ one file download
+                                          ▼  │                                   │
+                                      Bridge (trusted, TypeScript) ──────────────┘
+                                          │  ▲
+                          start / signal  │  │ HTTP activities
+                                          ▼  │
+                                  Temporal ◄─ worker running workflows/*.yaml (Zigflow) or SDK fallback
+                                                         │ HTTP
+                                                         ▼
+                                              Agent service (spec 003, unchanged)
+```
+
+1. **Outbox, not dual writes.** `finish_invoice_upload` (and the approver's decision, and "read again") write their
+   own row **and** an outbox row in the same transaction. The bridge claims outbox rows (`for update skip locked`),
+   starts or signals the workflow with a deterministic id, then marks the row delivered. A crash between the two
+   repeats the delivery, and starting or signalling is idempotent. The app never needs to reach Temporal.
+2. **The decision is the user's database call; the workflow reacts.** `decide_approval` runs as the signed-in user and
+   enforces role, segregation of duties, "first decision wins" and "decide on what you saw". Only then is a
+   `signal_decision` outbox row written. A workflow signal alone creates nothing.
+3. **Rules live in SQL.** `wf_evaluate_rules(run)` reads the stored extraction and the run's settings copy itself and
+   returns `auto_approve` or `needs_human` with fixed-word reasons. The workflow cannot pass it inputs, so a
+   compromised worker cannot talk it into an approval, and pgTAP tests the boundaries (one minor unit over the limit,
+   0.899 against 0.90).
+4. **Side effects are idempotent steps** with keys (`invoice:<id>:run:<n>:<kind>`), each followed by an audit entry,
+   and each with a defined undo (compensation).
+5. **Zigflow is a replaceable layer.** Every workflow step is "call this bridge endpoint" (plus the agent for reading).
+   The orchestration (wait for a signal, timers, branches, compensation) is the only thing Zigflow or the SDK
+   expresses. If the spike finds a gap, that one workflow is written with the Temporal TypeScript SDK; endpoints,
+   tables and tests stay the same.
+
+Key trade-offs: an extra service (the bridge) in exchange for a web app that never holds privileged keys and never needs
+network access to Temporal; SQL rules in exchange for testing in pgTAP rather than Vitest; a local single-process
+Temporal for development and CI (`temporal server start-dev`) rather than the final self-hosted Postgres-backed one
+(deployment is issue #26).
+
+## The workflow (`approve-invoice`, one run per invoice run)
+Input: `{ run_id, org_id, invoice_id, sla_seconds }` (ids and numbers only, never text from an invoice).
+
+1. `wf_start_run(run)`: mark running, `invoice.status = processing`, audit `run_started`.
+2. `extract`: `wf_start_extraction` (workflow-actor variant of spec 003's `start_extraction`: same per-invoice and
+   daily limits, no per-member limit) → bridge downloads the file and calls the agent (`POST /v1/extract-invoice`) →
+   validates the answer with the same Zod schema → `wf_record_extraction` (`recorded_by = workflow`) or
+   `wf_fail_extraction`. Retries on provider unavailable or quota: backoff, at most 3 attempts, then fall through to a
+   person with `extraction_failed`.
+3. `wf_evaluate_rules(run)` → `auto_approve | needs_human` + reasons; audit `rules_decided`.
+4. `hold`: ledger `hold` if total and currency exist (idempotent).
+5. **Auto path:** go to step 8 as approved by `rules.v1`.
+6. **Human path:** `wf_create_task(run)` (invoice `awaiting_approval`, `due_at`), then race:
+   - signal `decision` (carries the decision id; the bridge re-reads the decision from the database, never trusts the
+     signal's payload);
+   - timers: `due_soon` at `sla/2`, `overdue` + escalate at `sla` (`wf_escalate`), expire at `sla × 3`
+     (`wf_expire`: `due_at + 2 × sla`);
+   - signal `re_extract`: run step 2 again without touching timers.
+7. Rejected / expired: `release` the hold, then finalize (`rejected`, or `needs_attention` with `expired`).
+8. Approved: `post` ledger entry → `wf_finalize(approved)`. If `wf_finalize` fails permanently: `release`
+   (compensation), `wf_finalize(needs_attention, finalize_failed)`, audit both. Compensation retries until it succeeds.
+9. Any unexpected failure anywhere: `release` if a hold exists and `needs_attention` with `internal_error`; the run is
+   never left `running` without a workflow behind it (a reconciler in the bridge lists `running` runs whose workflow
+   no longer exists and ends them the same way; T7).
+
+Determinism: workflow code reads no clock or randomness of its own; durations come from the input. For tests the bridge
+multiplies `sla_hours × 3600` by `WORKFLOW_TIME_SCALE`, which is accepted only when `NODE_ENV` is not production (a
+guardrail), and the scaled `due_at` is what is stored, so the screen and the engine agree.
+
+## Data
+Migrations are forward-only (never edit an applied one). `alter type ... add value` cannot be used in the transaction
+that adds it, so the statuses get their own migration (T2).
+
+- `invoice_status` gains `processing`, `awaiting_approval`, `approved`, `rejected`, `needs_attention`. `delete_invoice`
+  already refuses anything but `uploaded` (spec 002); a test pins that.
+- `invoice_extractions.recorded_by text not null default 'member' check in ('member','workflow')`.
+- `approval_settings` (`org_id` pk): `auto_approve_enabled`, `auto_approve_max_minor bigint`, `min_confidence
+  numeric(3,2)` 0.50 to 1.00, `currency`, `sla_hours` 1 to 168. Absent row = defaults. RLS: select for members; write
+  only through `update_approval_settings` (owner or admin).
+- `approval_runs`: `id`, `org_id`, `invoice_id`, `n`, `status` (`pending_start`, `running`, `awaiting_human`,
+  `completed`, `needs_attention`), copied settings, `workflow_id`, `started_at`, `finished_at`, `outcome`
+  (`approved_auto`, `approved`, `rejected`, `expired`, `failed`), `reason`. Unique partial index on `(invoice_id)` where
+  the run is not finished (rule 1).
+- `approval_tasks`: `id`, `org_id`, `run_id`, `invoice_id`, `extraction_id` (what the approver is shown, updated by
+  `re_extract`), `status` (`pending`, `approved`, `rejected`, `expired`), `created_at`, `due_at`, `escalated_at`,
+  `expires_at`. "Due soon" and "overdue" are derived from the clock and these columns; the workflow stamps
+  `escalated_at`.
+- `approval_decisions`: `task_id` **unique** (rule 11), `decision`, `reason` (max 500, control characters stripped),
+  `decided_by`, `self_approved`, `extraction_id`, `created_at`. The unique key makes "first decision wins" a database
+  fact.
+- `workflow_outbox`: `id`, `org_id`, `kind` (`start_run`, `signal_decision`, `re_extract`), `payload` (ids only),
+  `dedupe_key` unique, `created_at`, `delivered_at`, `attempts`, `last_error_code`. RLS: select for owners and admins
+  (a "is the engine keeping up" view); no client writes.
+- `ledger_entries`: `id`, `org_id`, `invoice_id`, `run_id`, `kind` (`hold`, `post`, `release`), `amount_minor`
+  (positive), `currency`, `idempotency_key` unique, `created_at`. Append-only. The balance for an invoice is
+  `hold − release` before posting and `post` after; a "sum is zero" view for tests nets `hold`, `release` and `post`.
+- `audit_log`: `id bigint identity`, `org_id`, `invoice_id`, `run_id`, `event` (check against a fixed list), `actor_type`
+  (`user`, `workflow`, `rules`, `system`), `actor_id uuid null`, `detail jsonb` (fixed keys only, size-capped by a
+  check), `created_at`. Select for members; **no** update or delete grant for any role, plus a trigger that refuses
+  them even for the table owner's `authenticated` path. Timeline reads it.
+- All tables have `org_id` and RLS with a policy test (rule of the repo); `11-tenant-table-rules.test.sql` must keep
+  passing.
+
+Functions (all `security definer`, `set search_path = ''`, error codes as message text, as in specs 002 and 003):
+- User-facing, `authenticated` only: `update_approval_settings`, `get_approval_settings`, `decide_approval(task,
+  decision, reason, extraction_id)`, `request_reextraction(invoice)`, `reopen_invoice(invoice)`,
+  `list_approval_tasks(page)`, `list_timeline(invoice)`. The internal `enqueue_approval_run(invoice)` inserts the run,
+  the outbox row and the audit entry in one transaction. It is **not** called by the upload until the last behaviour
+  task (T10): that task replaces `finish_invoice_upload` (new migration) so it calls it, which is the switch that turns
+  the automatic flow on.
+- Bridge-only `wf_*` (`revoke ... from public, authenticated, anon`; the service role keeps access): `wf_claim_outbox`,
+  `wf_mark_delivered`, `wf_start_run`, `wf_start_extraction`, `wf_record_extraction`, `wf_fail_extraction`,
+  `wf_evaluate_rules`, `wf_create_task`, `wf_escalate`, `wf_expire`, `wf_ledger`, `wf_finalize`, `wf_note` (audit, fixed
+  events only). The database cannot narrow the service role, so the allowlist is enforced in the bridge's code and by
+  guardrail tests (ADR 0007).
+
+Error codes (user-facing): `not_authenticated`, `not_found`, `forbidden`, `already_decided`, `stale_extraction`,
+`own_invoice`, `reason_required`, `missing_total`, `invalid_settings`, `not_reopenable`.
+
+## Contracts
+- Zod in `src/features/approvals/schema.ts`: decision input (`decision`, `reason`, `extraction_id`), settings input
+  (ranges of rule 4), timeline and task rows (read from generated types, narrowed by Zod).
+- Bridge HTTP (internal, shared-secret bearer like the agent, body-size capped, never logs bodies):
+  `POST /activities/{start-run, extract, evaluate, hold, create-task, escalate, expire, post, release, finalize, note}`
+  each taking ids only and returning a small fixed-shape answer with an error code on failure. Idempotent by the
+  step's key.
+- Workflow input and signals: see above; signal payloads hold ids only.
+- Environment (server-only, validated in `src/lib/env.ts` for the app, in its own `config` for the bridge): the app gains
+  nothing (no Temporal address, no bridge address). The bridge gets the Supabase URL and service-role key, the
+  Temporal address and namespace, the agent URL and token (shared with spec 003's agent), and its own activity secret.
+
+## Components touched
+- `supabase/migrations/` (statuses; tables; functions; `finish_invoice_upload`), pgTAP files 16 to 18, regenerated types.
+- `src/features/approvals/`: `schema`, `types`, `service` (pure), `repo`, `queries`, `actions`, `messages`, `format`.
+- `src/app/[orgSlug]/approvals/` (queue, task page) and `settings/approvals/`; the invoice page gains status, timeline
+  and the repeat-reading request; the spec 003 extraction panel keeps its look but calls `request_reextraction`.
+- `src/features/extractions/`: `runExtractionAction` is removed in T10 (the service function stays for the bridge's
+  logic only if it is shared; otherwise deleted); the agent client moves into the bridge, since only the bridge may
+  know the agent's URL and secret now. The app's guardrail ("agent URL only in `agent-client.ts`") is updated in the
+  same change, and `AGENT_SERVICE_*` leave the app's environment.
+- `services/bridge/` (new, TypeScript): `config`, `db` (allowlist wrapper), `relay` (outbox → Temporal), `activities`
+  (HTTP), `reconcile`, tests, README, a CI job.
+- `workflows/approve-invoice.yaml` (Zigflow) or `services/bridge/src/workflows/` (SDK fallback); a README of what is
+  proved.
+- CI: a job that installs the Temporal CLI, starts `temporal server start-dev`, and runs the engine tests; the
+  workflow schema check runs in the docs/lint job.
+- Docs: ADR 0003 (spike result), ADR 0007, `architecture.md`, `dev-setup.md`, `progress.md`.
+
+## Testing
+- **pgTAP** (new files): isolation between organizations for every table; no direct writes; every function and error
+  code; `decide_approval` (role, own invoice, owner exception, second decision, stale extraction, removed member);
+  `rules.v1` boundaries and every reason; ledger idempotency and sum-to-zero; audit log refuses update and delete for
+  every role; outbox dedupe; delete refused in every non-`uploaded` status. Mutation checks as in earlier specs.
+- **Unit (Vitest):** settings and decision schemas, messages, formatters, the approvals service with fakes (call order,
+  every failure mapped).
+- **Bridge tests (Vitest in `services/bridge`):** the allowlist wrapper rejects any other function name; relay
+  claims and marks correctly; activities are idempotent; the service key appears in one file.
+- **Engine tests (CI Temporal):** short timers via `WORKFLOW_TIME_SCALE`: auto approval, human approval, rejection,
+  overdue and escalation, expiry, repeat reading mid-wait, worker restart mid-timer (kill and restart the worker),
+  engine down during upload, forced finalize failure and compensation, duplicate signal and duplicate start.
+- **Integration (real Supabase + bridge + Temporal + agent with the fake provider):** upload → run → decision → ledger.
+- **Browser (Playwright):** queue, task page, approve, reject with reason, the `member` view, HTML-as-text, keyboard.
+- Acceptance criteria map: 1 T1; 2, 3 T10; 4, 5 pgTAP (T3) and engine tests (T5); 6, 7, 8, 13 pgTAP (T2) and
+  integration (T8); 9 engine tests (T6); 10 engine tests (T7); 11 pgTAP (T3) and engine tests (T7); 12 pgTAP (T2) and
+  browser (T9); 14 browser (T8); 15 pgTAP and service tests (T3); 16 T5 (job) and T11.
+
+## Risks and rollback
+- **Zigflow cannot express a needed construct.** Mitigation: the T1 spike runs before any other task; per-workflow SDK
+  fallback; steps are plain HTTP either way.
+- **Temporal in CI is slow or flaky.** Mitigation: `start-dev` (single process), short scaled timers, no sleeps in tests
+  (wait on state), the job is separate so a failure points at the engine.
+- **The bridge holds a powerful key.** Mitigation: one process, allowlist wrapper, guardrails (key name only in
+  `services/bridge/`, no free-form SQL), no inbound traffic from the internet (internal network only), secrets via
+  environment, documented in ADR 0007.
+- **`finish_invoice_upload` changes behaviour of accepted specs.** Mitigation: it changes only in T10, after the whole
+  flow works end to end, in a new migration; spec 002's and 003's tests that expect `uploaded` or the direct button
+  are updated in the same task and listed in `tasks.md`; invoices then show `processing` after upload.
+- **The outbox grows if the bridge is off.** Mitigation: it is visible to owners and admins; it holds ids only; a daily
+  cleanup of delivered rows is in the operations spec.
+- **Rollback:** migrations are forward-only. Turning the relay off stops all new runs and leaves invoices in
+  `processing` with the outbox intact; restarting resumes. T10 (the switch: upload starts the run, spec 003's direct
+  button path is removed) is the only behaviour change to existing screens, so every earlier task leaves `main` usable
+  with the spec 003 button still working. If T10 must be backed out, a forward migration restores the old
+  `finish_invoice_upload`.

@@ -131,6 +131,11 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       with the defaults), ADR 0005 accepted, T1 to T7 done; the spec stays open for T6b (the first real evaluation run, needs the owner's provider key), after
       which it is set to `implemented`.
 
+- [ ] Spec 004 (approval workflow) draft on branch `feat/004-approval-workflow`: `docs/specs/004-approval-workflow/{spec,plan,tasks}.md`
+      and ADR 0007 (proposed: outbox plus a small trusted bridge). Status `reviewed`: all eight open questions decided with the
+      defaults (2026-12-23). T1 is the Zigflow spike (HTTP call, branch, wait for a signal, timer, compensation,
+      Temporal SDK fallback), no product code before it.
+
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
 - [ ] Decide when to create/link the hosted Supabase project (see docs/dev-setup.md checklist)
