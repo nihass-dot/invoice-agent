@@ -84,7 +84,8 @@ build on.
   is stored.
 - The connection drops after the file is stored but before the invoice is recorded: the stray file is
   never visible. Its pending row keeps counting towards the limits until the file is removed (the uploader
-  can remove it, or an owner or admin once the upload is more than 10 minutes old; operations cleanup later).
+  can remove it, or an owner or admin once the upload is more than 10 minutes old; the daily cleanup job of spec 007
+  removes the file and then the row after 24 hours).
   A pending upload with no stored file is released automatically after 10 minutes.
 - An owner or admin cannot remove the file of a finished invoice while the invoice exists: delete the invoice
   first, then the file.
@@ -95,7 +96,7 @@ build on.
 - The organization is at its invoice or size limit and an owner deletes one: the next upload works.
 - Deleting removes the invoice first, then its file. If the file cannot be removed (storage failure) the invoice is
   still deleted and no longer counts or shows; the person who deleted it is told on the list page, with the
-  reference (`organization id/invoice id`) needed to remove the file, until the operations cleanup exists.
+  reference (`organization id/invoice id`); the daily cleanup job of spec 007 removes the file within a day.
 - Deleting an invoice that is already gone (a second tab) simply returns to the list.
 
 ## Acceptance criteria

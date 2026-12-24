@@ -303,6 +303,8 @@ test.describe("invoices", () => {
     const ref = "33333333-3333-4333-8333-333333333333";
     await owner.page.goto(`${orgPath}/invoices?notice=file_left&ref=${ref}`);
     await expect(owner.page.getByTestId("file-left-notice")).toContainText(ref);
+    // Spec 007: the daily cleanup job removes it, so nobody has to be asked.
+    await expect(owner.page.getByTestId("file-left-notice")).toContainText("removed automatically within a day");
     await member.page.goto(`${orgPath}/invoices?notice=file_left&ref=${ref}`);
     await expect(member.page.getByTestId("file-left-notice")).toHaveCount(0);
     await owner.page.goto(`${orgPath}/invoices?notice=file_left&ref=%3Cb%3Ex`);

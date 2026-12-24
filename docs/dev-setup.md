@@ -69,6 +69,24 @@ One-off failure on record: `Database tests` once failed at `Start local Supabase
 pulling images before any test ran (spec 002). A re-run passed; the job now retries the start a few times. If it
 fails there again, re-run the job before debugging the code.
 
+## Cleanup job (spec 007)
+A daily job removes stale uploads and orphaned files (`jobs/cleanup/`). It is the only code that uses the Supabase
+service-role key, read from its own environment, never from `.env.local`. Against the local stack:
+```bash
+export SUPABASE_URL=http://127.0.0.1:54321
+export SUPABASE_SERVICE_ROLE_KEY="$(npx supabase status -o json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).SERVICE_ROLE_KEY))')"
+node jobs/cleanup/run.ts                    # dry run: lists what it would remove
+node jobs/cleanup/run.ts --apply            # removes debris older than 24 hours
+node jobs/cleanup/run.ts --grace-hours 0    # local stack only: no grace period
+```
+`npm run test:integration` needs the same `SUPABASE_SERVICE_ROLE_KEY` exported for the cleanup tests. Do not put it in
+`.env.local`.
+
+In GitHub the workflow `Cleanup` runs daily at 03:17 UTC and by hand (Actions > Cleanup > Run workflow). It needs the
+repository secrets `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` of the hosted project (Settings > Secrets and
+variables > Actions); without them it skips with a notice. It only lists what it would remove until the repository
+variable `CLEANUP_APPLY` is set to `true`. To stop it removing anything, change that variable or disable the workflow.
+
 ## Hosted Supabase project (when you deploy)
 Local development never touches a hosted project. Before pointing a deployed app at one:
 1. Use a project dedicated to this app (not one that holds other data).

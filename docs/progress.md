@@ -140,6 +140,12 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       fixed, nothing critical, high or medium). 466 unit, 437 pgTAP, 111 integration and 45 browser tests; lint,
       typecheck, generated types unchanged, build with and without `.env.local`, agent service checks unchanged.
 
+- [x] Spec 007 (operations cleanup, issue #18): a daily trusted job (`jobs/cleanup/`, GitHub Actions `Cleanup`
+      workflow) removes stale uploads and orphaned files older than 24 hours: the file first through the Storage API,
+      then the row. Dry run unless `CLEANUP_APPLY` is `true`. Service-role key only in the job and its workflow
+      (guardrail). Migration `20261225110000_cleanup_functions.sql` (service-role-only functions), pgTAP 18. The
+      leftover-file notice now says the file is removed automatically. Skips until the hosted project's secrets exist.
+
 ## In progress
 - [ ] Spec 003 (invoice extraction) on branch `feat/003-invoice-extraction`: spec reviewed (all five questions decided
       with the defaults), ADR 0005 accepted, T1 to T7 done; the spec stays open for T6b (the first real evaluation run, needs the owner's provider key), after

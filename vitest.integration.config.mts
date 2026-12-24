@@ -7,7 +7,7 @@ export default defineConfig(({ mode }) => ({
   resolve: { tsconfigPaths: true },
   test: {
     environment: "node",
-    include: ["src/**/*.int.test.ts"],
+    include: ["src/**/*.int.test.ts", "jobs/**/*.int.test.ts"],
     env: loadEnv(mode, process.cwd(), ""),
     testTimeout: 60_000,
     hookTimeout: 120_000,
