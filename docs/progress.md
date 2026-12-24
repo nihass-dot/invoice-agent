@@ -47,7 +47,7 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       key, `process.env` only in `env.ts`, no logging, layering) turn the review checklist into tests; `/sign-in` no
       longer touches the database client directly. Every acceptance criterion maps to a named test in `tasks.md`.
       135 unit, 153 pgTAP, 34 integration, 27 e2e tests.
-      Left open on purpose (LOW, from the T7 review): action errors on a database outage are not caught, a role menu
+      Fixed later (issue #28, see below). Left open on purpose at the time (LOW, from the T7 review): action errors on a database outage are not caught, a role menu
       can show a rejected choice until reload, posting a member's current role is a silent no-op even for plain
       members, member emails are visible to every member (decision recorded in the plan), the roster email type is
       not nullable, a failed leave reports "no permission".
@@ -125,6 +125,20 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       the evaluation floor in CI, and the spec cannot be `implemented` while the floor comes from the fake provider);
       all 12 acceptance criteria are mapped to named passing tests in `tasks.md`. Criteria 2 and 3 are only half shown until
       T6b (the real-model run): the rest of them is proven with the fake provider.
+
+- [x] Low-severity review notes (issues #20, #28, #29), one branch `fix/low-severity-review-notes` with one commit per
+      issue; no limit, status or role rule changed. #29 (spec 003 T1): migration `20261225100000_extraction_review_notes.sql`
+      (`run_in_progress` names the running run, a delete racing a start is `not_found`, no null or blank problem
+      reasons, bidi and zero-width characters stripped from failure details, a stale run ends at `started_at + 5
+      minutes`) and pgTAP 16. #28 (spec 001): friendly outage messages in member and organization actions, the role
+      menu never keeps a refused choice, posting the current role checks permission first, nullable roster email, leave
+      failures say why, email visibility confirmed; pgTAP 17. #20 (spec 002): download redirect on the request origin
+      with one auth check, download failures logged through `src/lib/log.ts` (ids and code words only), upload form
+      state and accessibility, `formatBytes` boundary, pgTAP 12 and 14 tightened, more never-throws and real-database
+      tests. Also fixed a race in the invoice delete browser test (it did not wait for the invitation to be accepted).
+      Each issue was code-reviewed before its commit (diff-scoped review, every finding verified; two low findings
+      fixed, nothing critical, high or medium). 466 unit, 437 pgTAP, 111 integration and 45 browser tests; lint,
+      typecheck, generated types unchanged, build with and without `.env.local`, agent service checks unchanged.
 
 ## In progress
 - [ ] Spec 003 (invoice extraction) on branch `feat/003-invoice-extraction`: spec reviewed (all five questions decided
