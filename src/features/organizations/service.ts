@@ -28,7 +28,13 @@ export async function createOrganization(
   const parsed = createOrgSchema.safeParse({ name: input.name });
   if (!parsed.success) return { ok: false, reason: "invalid_name" };
 
-  const { org, error } = await deps.repo.createOrganization(parsed.data.name);
+  let created: Awaited<ReturnType<OrgRepo["createOrganization"]>>;
+  try {
+    created = await deps.repo.createOrganization(parsed.data.name);
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+  const { org, error } = created;
   if (error) {
     // The database raises stable message codes (see the migration).
     if (error.message === "invalid_organization_name") return { ok: false, reason: "invalid_name" };

@@ -21,11 +21,14 @@ export async function createOrganizationAction(
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in?next=%2Fonboarding");
 
-  const supabase = await createSupabaseServerClient();
-  const result = await createOrganization(
-    { name: formData.get("name") },
-    { repo: createOrgRepo(supabase) },
-  );
+  let result;
+  try {
+    const supabase = await createSupabaseServerClient();
+    result = await createOrganization({ name: formData.get("name") }, { repo: createOrgRepo(supabase) });
+  } catch {
+    // The database could not be reached: say so instead of showing an error page.
+    return { status: "error", message: MESSAGES.unavailable };
+  }
 
   if (!result.ok) {
     if (result.reason === "not_authenticated") redirect("/sign-in?next=%2Fonboarding");

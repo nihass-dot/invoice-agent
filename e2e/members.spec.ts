@@ -207,4 +207,19 @@ test.describe("organization switcher", () => {
     await alice.context.close();
     await bob.context.close();
   });
+  // Issue #28: the menu never keeps showing a role the server refused.
+  test("a refused role choice does not stay selected", async ({ browser }) => {
+    const owner = await newSignedInUser(browser, "lone");
+    await createOrganization(owner.page, uniqueOrgName("Lone"));
+    await owner.page.getByRole("link", { name: "Members" }).click();
+
+    const menu = owner.page.getByLabel(`Role for ${owner.email}`, { exact: true });
+    await expect(menu).toHaveValue("owner");
+    await menu.selectOption("admin");
+    await owner.page.getByRole("button", { name: `Save role for ${owner.email}` }).click();
+
+    await expect(owner.page.getByRole("alert").filter({ hasText: "at least one owner" })).toBeVisible();
+    await expect(menu).toHaveValue("owner");
+    await owner.context.close();
+  });
 });

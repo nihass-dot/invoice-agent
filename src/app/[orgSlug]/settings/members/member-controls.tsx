@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import {
   changeMemberRoleAction,
   leaveOrganizationAction,
@@ -32,12 +32,23 @@ export function RoleForm({
   options: OrgRole[];
 }) {
   const [state, formAction, pending] = useActionState(changeMemberRoleAction, initialMemberActionState);
+  // The menu must never keep showing a choice the server refused. It starts from `current` (the server's role, which
+  // the action reloads, also after a refusal) and is rebuilt from it after every refusal. React also resets the form
+  // after each submission, which goes back to the same `defaultValue`. Not a controlled select: a form reset would
+  // move a controlled select to its first option.
+  const [refusals, setRefusals] = useState(0);
+  const [seen, setSeen] = useState(state);
+  if (seen !== state) {
+    setSeen(state);
+    if (state.status === "error") setRefusals((count) => count + 1);
+  }
 
   return (
     <form action={formAction} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="orgSlug" value={orgSlug} />
       <input type="hidden" name="userId" value={userId} />
       <select
+        key={`${current}-${refusals}`}
         name="role"
         defaultValue={current}
         aria-label={`Role for ${email}`}

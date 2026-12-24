@@ -10,7 +10,8 @@ export function createMemberRepo(supabase: SupabaseClient<Database>): MemberRepo
       if (error) throw new Error(`Could not load members: ${error.message}`);
       return data.map((row) => ({
         userId: row.member_id,
-        email: row.member_email,
+        // The generated type says string, but an account without an email address gives null here.
+        email: (row.member_email as string | null) || null,
         role: row.member_role,
         joinedAt: row.joined_at,
       }));
