@@ -59,6 +59,15 @@ describe("createOrganization", () => {
       reason: "unavailable",
     });
   });
+
+  it("answers unavailable instead of throwing when the database cannot be reached (issue #28)", async () => {
+    const repo = fakeRepo({
+      createOrganization: vi.fn(async () => {
+        throw new Error("fetch failed");
+      }),
+    });
+    expect(await createOrganization({ name: "Acme" }, { repo })).toEqual({ ok: false, reason: "unavailable" });
+  });
 });
 
 describe("findMembership", () => {

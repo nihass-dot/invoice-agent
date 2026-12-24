@@ -7,7 +7,10 @@ describe("formatBytes", () => {
     [1023, "1023 B"],
     [1024, "1.0 KB"],
     [1536, "1.5 KB"],
-    [1024 * 1024 - 1, "1024.0 KB"],
+    [1024 * 1023, "1023.0 KB"],
+    [1024 * 1024 - 52, "1023.9 KB"], // 1023.949... KB still rounds down
+    [1024 * 1024 - 51, "1.0 MB"], // 1023.950... KB would round to 1024.0 KB: shown in MB instead
+    [1024 * 1024 - 1, "1.0 MB"], // issue #20: never "1024.0 KB"
     [1024 * 1024, "1.0 MB"],
     [4 * 1024 * 1024, "4.0 MB"],
   ])("%i bytes is %s", (bytes, text) => expect(formatBytes(bytes)).toBe(text));

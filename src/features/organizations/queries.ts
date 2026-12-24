@@ -16,6 +16,16 @@ export const getMembershipForSlug = cache(async (slug: string) => {
   return findMembership({ slug, userId: user.id }, { repo: createOrgRepo(supabase) });
 });
 
+/**
+ * The membership of a user the caller has ALREADY verified (for example a route handler that called
+ * `getCurrentUser`), so the auth server is asked once per request. React's `cache` does not deduplicate in route
+ * handlers, so `getMembershipForSlug` there would ask again.
+ */
+export async function getMembershipForUser(slug: string, userId: string) {
+  const supabase = await createSupabaseServerClient();
+  return findMembership({ slug, userId }, { repo: createOrgRepo(supabase) });
+}
+
 /** Every organization the signed-in user belongs to, sorted by name. Empty when signed out. */
 export const getMyOrganizations = cache(async () => {
   const user = await getCurrentUser();

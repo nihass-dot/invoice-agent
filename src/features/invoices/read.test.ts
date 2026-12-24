@@ -191,6 +191,7 @@ describe("getDownloadLink", () => {
     expect(await getDownloadLink({ orgId: ORG, invoiceId: ID }, { repo: linkRepo(detail, null).fake })).toEqual({
       ok: false,
       reason: "unavailable",
+      stage: "sign",
     });
     const broken: InvoiceQueryRepo = {
       list: async () => ({ rows: [], total: 0 }),
@@ -202,6 +203,19 @@ describe("getDownloadLink", () => {
     expect(await getDownloadLink({ orgId: ORG, invoiceId: ID }, { repo: broken })).toEqual({
       ok: false,
       reason: "unavailable",
+      stage: "find",
+    });
+    const signThrows: InvoiceQueryRepo = {
+      ...broken,
+      find: async () => detail,
+      signDownload: async () => {
+        throw new Error("storage down");
+      },
+    };
+    expect(await getDownloadLink({ orgId: ORG, invoiceId: ID }, { repo: signThrows })).toEqual({
+      ok: false,
+      reason: "unavailable",
+      stage: "sign",
     });
   });
 

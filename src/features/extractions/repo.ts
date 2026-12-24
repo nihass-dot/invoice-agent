@@ -13,8 +13,9 @@ export function createExtractionRepo(supabase: SupabaseClient<Database>): Extrac
   return {
     async start(invoiceId) {
       const { data, error } = await supabase.rpc("start_extraction", { invoice: invoiceId });
-      // The database reports its rule as the error message (a stable code).
-      if (error) return { ok: false, code: error.message };
+      // The database reports its rule as the error message (a stable code). On `run_in_progress` its detail is the
+      // id of the run that is still going; the service checks that it is an id before using it.
+      if (error) return error.details ? { ok: false, code: error.message, runningId: error.details } : { ok: false, code: error.message };
       const row = data?.[0];
       if (!row) return { ok: false, code: "no_result" };
       return {

@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createMemberRepo } from "@/features/members/repo";
 import { createOrgFixture, type OrgFixture } from "@/test/fixtures";
@@ -151,6 +151,26 @@ describe("a failure part-way shows nothing and can be retried", () => {
     expect(storedPath).not.toBe("");
     expect((await f.owner.client.storage.from("invoices").download(storedPath)).error).not.toBeNull();
     await expectOk(await upload(f.admin, f.orgId, bytes)); // a leaked pending row would answer "in progress"
+  });
+
+  // Issue #20: the real database's answer when finishing finds no pending row for this person.
+  it("when finishing finds no pending row: try again, and the stored file and the row are cleaned up", async () => {
+    const bytes = pdf();
+    let storedPath = "";
+    const real = repoFor(f.member);
+    const gone = failing(f.member, {
+      async storeFile(path, data, type) {
+        storedPath = path;
+        return real.storeFile(path, data, type);
+      },
+      // The real finish_invoice_upload, for a pending row that does not exist: it answers not_found.
+      finish: () => real.finish(randomUUID()),
+    });
+    expect(await upload(f.member, f.orgId, bytes, "x.pdf", gone)).toEqual({ ok: false, reason: "try_again" });
+
+    expect(storedPath).not.toBe("");
+    expect((await f.owner.client.storage.from("invoices").download(storedPath)).error).not.toBeNull();
+    await expectOk(await upload(f.admin, f.orgId, bytes)); // the real pending row was dropped too
   });
 
   it("when the stored file is not the size that was announced", async () => {

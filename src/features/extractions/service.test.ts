@@ -124,6 +124,24 @@ describe("input", () => {
 });
 
 describe("a refused start", () => {
+  const RUNNING = "8f3b8f0e-2b1a-4c51-9a1e-1f2d3c4b5a69";
+
+  it("names the run that is still going on run_in_progress", async () => {
+    const h = harness({ start: async () => ({ ok: false, code: "run_in_progress", runningId: RUNNING }) });
+    expect(await run(h)).toEqual({ ok: false, reason: "run_in_progress", runId: RUNNING });
+    expect(h.log).toEqual(["start"]);
+  });
+
+  it.each([["not-an-id"], [""], [undefined]])("leaves the run out when the database's detail is %j", async (runningId) => {
+    const h = harness({ start: async () => ({ ok: false, code: "run_in_progress", runningId }) });
+    expect(await run(h)).toEqual({ ok: false, reason: "run_in_progress" });
+  });
+
+  it("never passes a detail on for any other refusal", async () => {
+    const h = harness({ start: async () => ({ ok: false, code: "daily_limit", runningId: RUNNING }) });
+    expect(await run(h)).toEqual({ ok: false, reason: "daily_limit" });
+  });
+
   it.each([
     ["not_authenticated", "forbidden"],
     ["not_found", "not_found"],

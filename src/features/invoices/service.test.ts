@@ -251,4 +251,55 @@ describe("uploadInvoice: a failure part-way removes the file first, then aborts,
     expect(await upload(repo)).toEqual({ ok: false, reason: "unavailable" });
     expect(calls).toEqual(["createPending", "removeFile", "abort"]);
   });
+  // Issue #20: every call into the data layer can throw, and none of them escapes.
+  const boom = () => {
+    throw new Error("socket closed");
+  };
+
+  it("never throws when creating the pending row throws, and stores nothing", async () => {
+    const { repo, calls } = fakeRepo({ createPending: boom });
+    expect(await upload(repo)).toEqual({ ok: false, reason: "unavailable" });
+    expect(calls).toEqual([]);
+  });
+
+  it("never throws when finishing throws, and removes the file and the row", async () => {
+    const { repo, calls } = fakeRepo({
+      async finish() {
+        calls.push("finish");
+        return boom();
+      },
+    });
+    expect(await upload(repo)).toEqual({ ok: false, reason: "unavailable" });
+    expect(calls).toEqual(["createPending", "storeFile", "finish", "removeFile", "abort"]);
+  });
+
+  it("never throws when the cleanup itself throws: the row is left (it keeps counting) rather than the file orphaned", async () => {
+    const { repo, calls } = fakeRepo({
+      async storeFile() {
+        calls.push("storeFile");
+        return { error: { message: "refused" } };
+      },
+      async removeFile() {
+        calls.push("removeFile");
+        return boom();
+      },
+    });
+    expect(await upload(repo)).toEqual({ ok: false, reason: "unavailable" });
+    expect(calls).toEqual(["createPending", "storeFile", "removeFile"]);
+  });
+
+  it("never throws when dropping the row throws after the file is removed", async () => {
+    const { repo, calls } = fakeRepo({
+      async storeFile() {
+        calls.push("storeFile");
+        return boom();
+      },
+      async abort() {
+        calls.push("abort");
+        return boom();
+      },
+    });
+    expect(await upload(repo)).toEqual({ ok: false, reason: "unavailable" });
+    expect(calls).toEqual(["createPending", "storeFile", "removeFile", "abort"]);
+  });
 });

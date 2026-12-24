@@ -61,6 +61,31 @@ test.describe("invoices", () => {
     await expect(owner.page.getByTestId("no-invoices")).toBeVisible();
   });
 
+  // Issue #20: the form's messages follow the file that is chosen now, and errors are tied to the file input.
+  test("choosing a new file clears the last answer, and an error names the file input", async ({ browser }) => {
+    const owner = await ownerWithOrg(browser);
+    const input = owner.page.getByLabel(/Invoice file/);
+
+    await upload(owner.page, pdf("first.pdf"));
+    await expect(owner.page.getByTestId("upload-done")).toBeVisible();
+    await input.setInputFiles(pdf("second.pdf"));
+    await expect(owner.page.getByTestId("upload-done")).toHaveCount(0);
+
+    await upload(owner.page, { name: "fake.pdf", mimeType: "application/pdf", buffer: Buffer.from("MZ not a PDF") });
+    const error = owner.page.getByTestId("upload-error");
+    await expect(error).toContainText("The file was cleared from the form");
+    await expect(input).toHaveAttribute("aria-describedby", (await error.getAttribute("id"))!);
+    await expect(input).toHaveAttribute("aria-invalid", "true");
+    // The form was reset with the answer: the button works again for the next file.
+    await expect(owner.page.getByRole("button", { name: "Upload invoice" })).toBeEnabled();
+
+    await input.setInputFiles(pdf("third.pdf"));
+    await expect(error).toHaveCount(0);
+    await expect(input).not.toHaveAttribute("aria-describedby", /.+/);
+    await expect(owner.page.getByRole("table", { name: "Invoices of this organization, newest first" })).toBeVisible();
+    await owner.context.close();
+  });
+
   test("the same file twice is refused with who and when, and the link works", async ({ browser }) => {
     const owner = await ownerWithOrg(browser);
     const file = pdf("original.pdf");
@@ -245,6 +270,9 @@ test.describe("invoices", () => {
     await owner.page.getByRole("button", { name: "Create invitation" }).click();
     await member.page.goto(await owner.page.getByTestId("invitation-link").inputValue());
     await member.page.getByRole("button", { name: "Accept invitation" }).click();
+    // Wait until the acceptance has finished (it lands in the organization) before opening the invoice: going there
+    // straight away could arrive before the membership exists, or cancel the acceptance.
+    await expect(member.page).toHaveURL(new RegExp(`${orgPath}$`));
     await member.page.goto(detailPath);
     await expect(member.page.getByTestId("invoice-name")).toHaveText("wrong upload.pdf");
     await expect(member.page.getByTestId("download-link")).toBeVisible();

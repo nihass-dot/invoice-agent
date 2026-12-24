@@ -43,6 +43,11 @@ describe("project guardrails", () => {
     expect(offenders(others, /process\.env/)).toEqual([]);
   });
 
+  it("writes to stderr or stdout only through src/lib/log.ts, which drops links and tokens", () => {
+    const others = appCode.filter((file) => rel(file) !== "src/lib/log.ts");
+    expect(offenders(others, /process\.(stderr|stdout)/)).toEqual([]);
+  });
+
   it("never logs from app code (tokens and links must not reach logs)", () => {
     expect(offenders(appCode, /\bconsole\.(log|info|warn|error|debug|trace)\b/)).toEqual([]);
   });

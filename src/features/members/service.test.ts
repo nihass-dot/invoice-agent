@@ -134,3 +134,63 @@ describe("leaveOrganization", () => {
     expect(await leaveOrganization({ orgId }, actor("owner"), { repo })).toEqual({ ok: false, reason: "last_owner" });
   });
 });
+
+// Issue #28: outages, posting the current role, and why a leave failed.
+describe("when the database cannot be reached", () => {
+  const down = () => {
+    throw new Error("Could not load member: fetch failed");
+  };
+
+  it("change role, remove and leave answer unavailable instead of throwing", async () => {
+    const repo = fakeRepo({ findRole: vi.fn(down), remove: vi.fn(down) });
+    expect(await changeMemberRole({ orgId, userId: other, role: "admin" }, actor("owner"), { repo })).toEqual({ ok: false, reason: "unavailable" });
+    expect(await removeMember({ orgId, userId: other }, actor("owner"), { repo })).toEqual({ ok: false, reason: "unavailable" });
+    expect(await leaveOrganization({ orgId }, actor("member"), { repo })).toEqual({ ok: false, reason: "unavailable" });
+  });
+
+  it("a write that throws is unavailable too, and nothing is reported as done", async () => {
+    const repo = fakeRepo({ findRole: vi.fn(async () => "member" as OrgRole), changeRole: vi.fn(down) });
+    expect(await changeMemberRole({ orgId, userId: other, role: "admin" }, actor("owner"), { repo })).toEqual({ ok: false, reason: "unavailable" });
+  });
+});
+
+describe("posting a member's current role", () => {
+  it.each<[OrgRole, OrgRole]>([
+    ["member", "member"],
+    ["approver", "member"],
+    ["member", "approver"],
+    ["admin", "owner"],
+  ])("is refused for a %s when the target is a %s, as any change would be", async (actorRole, targetRole) => {
+    const repo = fakeRepo({ findRole: vi.fn(async () => targetRole) });
+    expect(await changeMemberRole({ orgId, userId: other, role: targetRole }, actor(actorRole), { repo })).toEqual({ ok: false, reason: "forbidden" });
+    expect(repo.changeRole).not.toHaveBeenCalled();
+  });
+
+  it.each<[OrgRole, OrgRole]>([
+    ["owner", "owner"],
+    ["owner", "member"],
+    ["admin", "approver"],
+  ])("is done with nothing written for a %s who could change a %s", async (actorRole, targetRole) => {
+    const repo = fakeRepo({ findRole: vi.fn(async () => targetRole) });
+    expect(await changeMemberRole({ orgId, userId: other, role: targetRole }, actor(actorRole), { repo })).toEqual({ ok: true });
+    expect(repo.changeRole).not.toHaveBeenCalled();
+  });
+});
+
+describe("a leave that fails says why", () => {
+  it("is not_found when the person is no longer a member", async () => {
+    const repo = fakeRepo({ remove: vi.fn(async () => ({ removed: false, error: null })), findRole: vi.fn(async () => null) });
+    expect(await leaveOrganization({ orgId }, actor("member"), { repo })).toEqual({ ok: false, reason: "not_found" });
+  });
+
+  it("is forbidden when the row is still there but the database did not delete it", async () => {
+    const repo = fakeRepo({ remove: vi.fn(async () => ({ removed: false, error: null })), findRole: vi.fn(async () => "member" as OrgRole) });
+    expect(await leaveOrganization({ orgId }, actor("member"), { repo })).toEqual({ ok: false, reason: "forbidden" });
+  });
+
+  it("is unavailable when the database answers with an unexpected error", async () => {
+    const repo = fakeRepo({ remove: vi.fn(async () => ({ removed: false, error: { message: "connection reset" } })) });
+    expect(await leaveOrganization({ orgId }, actor("member"), { repo })).toEqual({ ok: false, reason: "unavailable" });
+    expect(repo.findRole).not.toHaveBeenCalled();
+  });
+});

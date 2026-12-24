@@ -120,15 +120,15 @@ select results_eq(
   $$select storage_path = 'e1e1e1e1-0000-0000-0000-000000000001/' || invoice_id::text
     from public.create_invoice('e1e1e1e1-0000-0000-0000-000000000001', 'march.pdf', 'application/pdf', 1000, repeat('a', 64))$$,
   $$values (true)$$, 'creates a pending invoice and returns its storage path (organization id / invoice id)');
-select is_empty($$select 1 from public.invoices$$, 'a pending invoice is invisible, even to its own uploader');
+select is_empty($$select 1 from public.invoices where org_id = 'e1e1e1e1-0000-0000-0000-000000000001'$$, 'a pending invoice is invisible, even to its own uploader');
 reset role;
 
 select results_eq(
   $$select status::text, uploaded_by, file_name, content_type, size_bytes, uploaded_at is null
-    from public.invoices where content_sha256 = repeat('a', 64)$$,
+    from public.invoices where org_id = 'e1e1e1e1-0000-0000-0000-000000000001' and content_sha256 = repeat('a', 64)$$,
   $$values ('uploading', 'd1d1d1d1-0000-0000-0000-000000000004'::uuid, 'march.pdf', 'application/pdf', 1000, true)$$,
   'the row records who uploaded what and is not yet uploaded');
-select set_config('t.pending_a', (select id::text from public.invoices where content_sha256 = repeat('a', 64)), false);
+select set_config('t.pending_a', (select id::text from public.invoices where org_id = 'e1e1e1e1-0000-0000-0000-000000000001' and content_sha256 = repeat('a', 64)), false);
 
 -- duplicates -----------------------------------------------------------------------------------
 select tests.act_as('d1d1d1d1-0000-0000-0000-000000000005');

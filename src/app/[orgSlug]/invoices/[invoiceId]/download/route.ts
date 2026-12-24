@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/features/auth/queries";
 import { getInvoiceDownload } from "@/features/invoices/queries";
-import { getMembershipForSlug } from "@/features/organizations/queries";
-import { getEnv } from "@/lib/env";
+import { getMembershipForUser } from "@/features/organizations/queries";
+import { logEvent } from "@/lib/log";
 
 const NO_STORE = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
 
@@ -15,25 +15,29 @@ const notFound = () => new NextResponse("Not found", { status: 404, headers: NO_
  * get the same 404.
  */
 export async function GET(request: NextRequest, ctx: RouteContext<"/[orgSlug]/invoices/[invoiceId]/download">) {
-  // Read the request BEFORE touching env or cookies: with Cache Components a handler that has not read request
-  // data yet is prerendered at build time, where neither exists.
+  // Read the request BEFORE touching cookies: with Cache Components a handler that has not read request data yet is
+  // prerendered at build time, where there are none.
   const path = request.nextUrl.pathname;
   const { orgSlug, invoiceId } = await ctx.params;
 
-  if (!(await getCurrentUser())) {
-    const url = new URL("/sign-in", new URL(getEnv().NEXT_PUBLIC_APP_URL).origin);
+  // One question to the auth server per click: the membership lookup below takes this verified user.
+  const user = await getCurrentUser();
+  if (!user) {
+    // The request's own origin, as the proxy does for every other page (issue #20).
+    const url = new URL("/sign-in", request.nextUrl.origin);
     url.searchParams.set("next", path);
     return NextResponse.redirect(url, { headers: NO_STORE });
   }
 
-  const membership = await getMembershipForSlug(orgSlug);
+  const membership = await getMembershipForUser(orgSlug, user.id);
   if (!membership) return notFound();
 
   const link = await getInvoiceDownload(membership.org.id, invoiceId);
   if (!link.ok) {
-    return link.reason === "not_found"
-      ? notFound()
-      : new NextResponse("The file could not be prepared. Please try again shortly.", { status: 503, headers: NO_STORE });
+    if (link.reason === "not_found") return notFound();
+    // Which step failed and for which invoice; never the link (the logger drops anything that is not an id).
+    logEvent("download_link_failed", { stage: link.stage, org: membership.org.id, invoice: invoiceId });
+    return new NextResponse("The file could not be prepared. Please try again shortly.", { status: 503, headers: NO_STORE });
   }
   return NextResponse.redirect(link.url, { headers: NO_STORE });
 }

@@ -24,9 +24,24 @@ async function safeUpload(previous: UploadActionState, formData: FormData): Prom
   }
 }
 
+const ERROR_ID = "upload-file-error";
+
 export function UploadForm({ orgSlug }: { orgSlug: string }) {
   const [state, formAction, pending] = useActionState(safeUpload, initialUploadActionState);
   const [tooLarge, setTooLarge] = useState(false);
+  // A new file was chosen since the last answer: the old answer (an error, or "Invoice uploaded") is about another
+  // file, so it is hidden until the next answer.
+  const [answerIsStale, setAnswerIsStale] = useState(false);
+  // React resets the form after every answer, so the file input is empty again: the size check and the stale flag
+  // must reset with it, or the button could stay disabled for a file that is no longer chosen.
+  const [seen, setSeen] = useState(state);
+  if (seen !== state) {
+    setSeen(state);
+    setTooLarge(false);
+    setAnswerIsStale(false);
+  }
+  const answer = tooLarge || answerIsStale ? initialUploadActionState : state;
+  const hasError = tooLarge || answer.status === "error";
 
   return (
     <form action={formAction} className="flex flex-col gap-3" aria-label="Upload an invoice">
@@ -38,8 +53,13 @@ export function UploadForm({ orgSlug }: { orgSlug: string }) {
           type="file"
           required
           accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+          aria-invalid={hasError || undefined}
+          aria-describedby={hasError ? ERROR_ID : undefined}
           // Friendly early check. The server checks again; this only saves sending a file that cannot be accepted.
-          onChange={(event) => setTooLarge((event.target.files?.[0]?.size ?? 0) > MAX_INVOICE_BYTES)}
+          onChange={(event) => {
+            setTooLarge((event.target.files?.[0]?.size ?? 0) > MAX_INVOICE_BYTES);
+            setAnswerIsStale(true);
+          }}
           className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-base text-black dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
         />
       </label>
@@ -53,31 +73,33 @@ export function UploadForm({ orgSlug }: { orgSlug: string }) {
         </button>
       </div>
 
-      <div aria-live="polite" className="flex flex-col gap-1 text-sm">
+      {/* One message at a time. Errors are alerts and the success line is a status; the wrapper is not a live region
+          as well, so nothing is announced twice. */}
+      <div className="flex flex-col gap-1 text-sm">
         {tooLarge && (
-          <p role="alert" className="text-red-700 dark:text-red-400" data-testid="upload-error">
+          <p id={ERROR_ID} role="alert" className="text-red-700 dark:text-red-400" data-testid="upload-error">
             {TOO_LARGE}
           </p>
         )}
-        {!tooLarge && state.status === "error" && (
-          <p role="alert" className="text-red-700 dark:text-red-400" data-testid="upload-error">
-            {state.message}
+        {answer.status === "error" && (
+          <p id={ERROR_ID} role="alert" className="text-red-700 dark:text-red-400" data-testid="upload-error">
+            {answer.message} <span className="text-zinc-600 dark:text-zinc-400">The file was cleared from the form.</span>
           </p>
         )}
-        {!tooLarge && state.status === "duplicate" && (
+        {answer.status === "duplicate" && (
           <p role="alert" className="text-amber-800 dark:text-amber-300" data-testid="upload-duplicate">
-            {state.message}{" "}
-            {state.invoiceId && (
-              <Link href={`/${orgSlug}/invoices/${state.invoiceId}`} className="underline">
+            {answer.message}{" "}
+            {answer.invoiceId && (
+              <Link href={`/${orgSlug}/invoices/${answer.invoiceId}`} className="underline">
                 View the existing invoice
               </Link>
             )}
           </p>
         )}
-        {!tooLarge && state.status === "done" && (
-          <p className="text-green-800 dark:text-green-400" data-testid="upload-done">
+        {answer.status === "done" && (
+          <p role="status" className="text-green-800 dark:text-green-400" data-testid="upload-done">
             Invoice uploaded.{" "}
-            <Link href={`/${orgSlug}/invoices/${state.invoiceId}`} className="underline">
+            <Link href={`/${orgSlug}/invoices/${answer.invoiceId}`} className="underline">
               View it
             </Link>
           </p>

@@ -49,15 +49,19 @@ async function Invitations({
             (role) => role === member.role || canChangeRole(membership.role, member.role, role),
           );
           const canEditRole = roleOptions.length > 1;
+          // An account without an email address (for example phone-only) still needs a name on screen, and a distinct
+          // one, because it also names the row's controls for screen readers.
+          const label = member.email ?? `Account without an email address (${member.userId.slice(0, 8)})`;
+          const testKey = member.email ?? member.userId;
           return (
             <li
               key={member.userId}
-              data-testid={`member-${member.email}`}
+              data-testid={`member-${testKey}`}
               className="flex flex-wrap items-center justify-between gap-2 py-3"
             >
               <div className="flex flex-col">
                 <span className="font-medium">
-                  {member.email}
+                  {label}
                   {isSelf && <span className="ml-2 text-sm text-zinc-500">(you)</span>}
                 </span>
                 <span className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -69,12 +73,12 @@ async function Invitations({
                   <RoleForm
                     orgSlug={membership.org.slug}
                     userId={member.userId}
-                    email={member.email}
+                    email={label}
                     current={member.role}
                     options={roleOptions}
                   />
                 ) : (
-                  <span className="text-sm" data-testid={`role-${member.email}`}>
+                  <span className="text-sm" data-testid={`role-${testKey}`}>
                     {member.role}
                   </span>
                 )}
@@ -85,7 +89,7 @@ async function Invitations({
                     <RemoveButton
                       orgSlug={membership.org.slug}
                       userId={member.userId}
-                      email={member.email}
+                      email={label}
                     />
                   )
                 )}

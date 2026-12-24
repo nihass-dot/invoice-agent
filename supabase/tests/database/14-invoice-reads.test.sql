@@ -1,7 +1,7 @@
 -- Spec 002 T4: list_invoices and get_invoice. Members cannot read auth.users, so these functions join the
 -- uploader's email; they check membership themselves and show only finished (uploaded) invoices.
 begin;
-select plan(27);
+select plan(33);
 
 select tests.create_user('d4d4d4d4-0000-0000-0000-000000000001', 'owner@example.com');
 select tests.create_user('d4d4d4d4-0000-0000-0000-000000000002', 'member@example.com');
@@ -50,8 +50,10 @@ reset role;
 
 select tests.act_as('d4d4d4d4-0000-0000-0000-000000000002');
 select is((select count(*)::int from public.list_invoices('e4e4e4e4-0000-0000-0000-000000000001', 1)), 25, 'page 1 has 25 invoices');
-select is((select max(total_count)::int from public.list_invoices('e4e4e4e4-0000-0000-0000-000000000001', 1)), 30,
-  'every row carries the total of finished invoices (the pending one is not counted)');
+select is((select array_agg(distinct total_count)::int[] from public.list_invoices('e4e4e4e4-0000-0000-0000-000000000001', 1)), array[30],
+  'every row on page 1 carries the same total of finished invoices (the pending one is not counted)');
+select is((select array_agg(distinct total_count)::int[] from public.list_invoices('e4e4e4e4-0000-0000-0000-000000000001', 2)), array[30],
+  'every row on page 2 carries that total too');
 select is((select count(*)::int from public.list_invoices('e4e4e4e4-0000-0000-0000-000000000001', 2)), 5, 'page 2 has the remaining 5');
 select is((select count(*)::int from public.list_invoices('e4e4e4e4-0000-0000-0000-000000000001', 3)), 0, 'a page past the end is empty');
 select is((select file_name from public.list_invoices('e4e4e4e4-0000-0000-0000-000000000001', 1) limit 1), 'invoice-30.pdf', 'newest first');
@@ -108,6 +110,32 @@ reset role;
 -- The members' own view of the table is unchanged: still no pending rows.
 select tests.act_as('d4d4d4d4-0000-0000-0000-000000000002');
 select is((select count(*)::int from public.invoices where org_id = 'e4e4e4e4-0000-0000-0000-000000000001'), 30, 'direct reads still show finished invoices only');
+reset role;
+
+-- Issue #20: the total is the same for every role, and stays right when an uploader is removed ------------------
+reset role;
+select tests.act_as('d4d4d4d4-0000-0000-0000-000000000001');
+select is((select array_agg(distinct total_count)::int[] from public.list_invoices('e4e4e4e4-0000-0000-0000-000000000001', 1)), array[30],
+  'the owner sees the same total on every row');
+reset role;
+update public.memberships set role = 'approver'
+ where org_id = 'e4e4e4e4-0000-0000-0000-000000000001' and user_id = 'd4d4d4d4-0000-0000-0000-000000000002';
+select tests.act_as('d4d4d4d4-0000-0000-0000-000000000002');
+select is((select array_agg(distinct total_count)::int[] from public.list_invoices('e4e4e4e4-0000-0000-0000-000000000001', 1)), array[30],
+  'an approver sees the same total on every row');
+reset role;
+-- The approver uploaded every odd-numbered invoice; removing them from the organization keeps those invoices.
+delete from public.memberships
+ where org_id = 'e4e4e4e4-0000-0000-0000-000000000001' and user_id = 'd4d4d4d4-0000-0000-0000-000000000002';
+select tests.act_as('d4d4d4d4-0000-0000-0000-000000000001');
+select is((select array_agg(distinct total_count)::int[] from public.list_invoices('e4e4e4e4-0000-0000-0000-000000000001', 2)), array[30],
+  'after an uploader is removed, their invoices still count in the total');
+select is((select count(*)::int from public.list_invoices('e4e4e4e4-0000-0000-0000-000000000001', 2) where file_name = 'invoice-3.pdf'), 1,
+  'and their invoices are still listed');
+reset role;
+select tests.act_as('d4d4d4d4-0000-0000-0000-000000000002');
+select throws_ok($$select * from public.list_invoices('e4e4e4e4-0000-0000-0000-000000000001', 1)$$, '42501', null,
+  'the removed member no longer sees the list or its total');
 reset role;
 
 select * from finish();

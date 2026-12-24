@@ -61,3 +61,27 @@ One task per working session. Tick a task only when its tests pass. See `plan.md
 
   - Also covered beyond the criteria: invitation replacement and already-member (`e2e/invitations.spec.ts`, `08-create-invitation.test.sql`), roster privacy and switcher (`10-list-members.test.sql`, `members.int.test.ts` "is closed to people outside the organization", "lists only the caller's own organizations, sorted by name", `e2e/members.spec.ts` "lists only your own organizations and moves between them"), organization cap (`07-organization-limit.test.sql`).
   - Final run before sign-off: 135 unit, 153 pgTAP, 34 integration, 27 e2e tests, lint, typecheck and an environment-less build all pass; CI green on pull request #5.
+
+## Review notes fixed after sign-off (issue #28)
+
+The six low-severity notes left open by the T7 review, fixed without changing the role model:
+
+- **Database outage:** the member services (change role, remove, leave) and organization creation never throw; a repo
+  that throws or an unreachable database gives `unavailable`, and the actions say "We couldn't reach the server, so
+  nothing was changed" instead of showing an error page (`service.test.ts` in members and organizations; the
+  integration test "answers unavailable, not 'no permission', when the database cannot be reached").
+- **Refused role choice:** a refused change reloads the roster from the server and rebuilds the role menu from the
+  server's role, so it never keeps showing the refused choice (`e2e/members.spec.ts` "a refused role choice does not
+  stay selected").
+- **Posting the current role:** permission is checked first. Someone who could not change that member's role gets
+  `forbidden` (as for any change); someone who could gets a success with nothing written. In the database, the same
+  update by a member, an approver, or an admin on an owner changes no row (`17-member-review-notes.test.sql`, unit and
+  integration tests).
+- **Member email visibility:** the decision stands (every member sees the roster's emails); recorded in `plan.md` and
+  tested across roles in `17-member-review-notes.test.sql`.
+- **Removed-member email:** `Member.email` is `string | null`, because `list_members` returns null for an account
+  without an email address; the roster shows a fallback name.
+- **Failed leave:** leaving has its own messages: the only owner is told an organization needs at least one owner,
+  someone who already left is told they are no longer a member, a refusal says to reload and try again, and an outage
+  says they are still a member and to try again shortly (`leaveOrganization` returns `last_owner`, `not_found`,
+  `forbidden` or `unavailable`).

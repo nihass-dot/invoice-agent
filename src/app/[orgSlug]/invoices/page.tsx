@@ -74,6 +74,7 @@ async function InvoiceList({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm" data-testid="invoice-table">
+              <caption className="sr-only">Invoices of this organization, newest first</caption>
               <thead>
                 <tr className="border-b border-zinc-200 dark:border-zinc-800">
                   <th scope="col" className="py-2 pr-4 font-medium">File</th>

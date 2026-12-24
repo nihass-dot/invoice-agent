@@ -1,4 +1,6 @@
+import { createClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it } from "vitest";
+import type { Database } from "@/lib/db/database.types";
 import { createOrgRepo } from "@/features/organizations/repo";
 import { listMyOrganizations, type OrgRole } from "@/features/organizations/service";
 import { addMember, createOrgFixture, makeOrg, type OrgFixture } from "@/test/fixtures";
@@ -119,6 +121,32 @@ describe("removing and leaving", () => {
     await addMember(f.owner, f.orgId, leaver, "approver");
     expect(await leaveOrganization({ orgId: f.orgId }, as(leaver, "approver"), { repo: repoFor(leaver) })).toEqual({ ok: true });
     await expect(listMembers({ orgId: f.orgId }, { repo: repoFor(leaver) })).rejects.toThrow(/forbidden/);
+  });
+
+  // Issue #28: a failed leave says why.
+  it("tells someone who already left that they are no longer a member", async () => {
+    const leaver = await createTestUser("twice");
+    await addMember(f.owner, f.orgId, leaver, "member");
+    const dep = { repo: repoFor(leaver) };
+    expect(await leaveOrganization({ orgId: f.orgId }, as(leaver, "member"), dep)).toEqual({ ok: true });
+    expect(await leaveOrganization({ orgId: f.orgId }, as(leaver, "member"), dep)).toEqual({ ok: false, reason: "not_found" });
+  });
+
+  it("answers unavailable, not 'no permission', when the database cannot be reached", async () => {
+    const leaver = await createTestUser("offline");
+    await addMember(f.owner, f.orgId, leaver, "member");
+    const offline = createMemberRepo(createClient<Database>("http://127.0.0.1:9", "unused-publishable-key", { auth: { persistSession: false } }));
+    expect(await leaveOrganization({ orgId: f.orgId }, as(leaver, "member"), { repo: offline })).toEqual({ ok: false, reason: "unavailable" });
+    expect(await changeMemberRole({ orgId: f.orgId, userId: f.member.userId, role: "approver" }, as(f.owner, "owner"), { repo: offline })).toEqual({ ok: false, reason: "unavailable" });
+    // Still a member: nothing happened.
+    expect((await listMembers({ orgId: f.orgId }, { repo: repoFor(f.owner) })).some((m) => m.userId === leaver.userId)).toBe(true);
+  });
+});
+
+describe("posting a member's current role (issue #28)", () => {
+  it("is refused for a plain member and done without a change for an owner", async () => {
+    expect(await changeMemberRole({ orgId: f.orgId, userId: f.approver.userId, role: "approver" }, as(f.member, "member"), { repo: repoFor(f.member) })).toEqual({ ok: false, reason: "forbidden" });
+    expect(await changeMemberRole({ orgId: f.orgId, userId: f.approver.userId, role: "approver" }, as(f.owner, "owner"), { repo: repoFor(f.owner) })).toEqual({ ok: true });
   });
 });
 
