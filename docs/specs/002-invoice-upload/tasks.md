@@ -66,3 +66,32 @@ Resolve the spec's open questions (status `reviewed`) before starting T1.
 
   - Also covered beyond the criteria: pending-upload cap and stale-row release (`12-invoices.test.sql`), the 4.5 MB request limit through the server action (the browser test fails if `bodySizeLimit` is removed), saved download names that match the detected type and survive unicode (`file.test.ts` "downloadName", `download.int.test.ts`, `e2e/invoices.spec.ts` "a downloaded file is saved under a safe name that ends in its real type, even with unicode"), the download route's branches (`route.test.ts`), a dropped connection during upload (`e2e/invoices.spec.ts`), and who and when in the duplicate message (`messages.test.ts`).
   - Final run before sign-off: 252 unit, 292 database assertions (on a freshly reset database), 86 integration and 38 browser tests, lint, typecheck and an environment-less build all pass.
+
+## Review notes fixed after sign-off (issue #20)
+
+Low-severity findings from the spec 002 reviews, fixed without changing behaviour that the spec defines:
+
+- **Download redirect:** a signed-out visitor is sent to `/sign-in` on the request's own origin, as the proxy does,
+  instead of `NEXT_PUBLIC_APP_URL`; the route asks the auth server once per click (`getMembershipForUser` takes the
+  user it already verified). Tests in `download/route.test.ts`.
+- **Download failures:** a link that cannot be made is logged as `download_link_failed` with the failing step (`find`
+  or `sign`), the organization and the invoice id, never the link. App code still never uses `console`: the new
+  `src/lib/log.ts` is the only writer to stderr and drops any field value that is not an id or a code word (unit tests
+  in `src/lib/log.test.ts`, and a guardrail keeps stderr and stdout writes in that file). OpenTelemetry can replace it
+  later (issue #25).
+- **Upload form:** React resets the form after every answer, so the size check resets with it and the button never
+  stays disabled for a file that is no longer chosen; an error says the file was cleared from the form (a plain fact, since some errors cannot be fixed by retrying); choosing a new file
+  hides the previous answer; the messages are not inside a second live region; the error is tied to the file input
+  with `aria-describedby` and `aria-invalid`; the invoice table has a caption (`e2e/invoices.spec.ts` "choosing a new
+  file clears the last answer, and an error names the file input").
+- **`formatBytes`:** the unit is chosen after rounding, so sizes from 1,048,525 bytes up read "1.0 MB", never
+  "1024.0 KB" (`format.test.ts`).
+- **pgTAP 14:** "every row carries the total" now checks every row of both pages, for the owner, a member and an
+  approver, and after an uploader is removed from the organization (their invoices still count and are listed).
+- **pgTAP 12:** the reads that looked at the whole `invoices` table are scoped to the test organization, so rows left
+  by integration or browser tests cannot affect them.
+- **Never throws:** `service.test.ts` now covers a throw from every data-layer call of an upload (create, store,
+  finish, remove, abort).
+- **Finishing finds no pending row:** the comment no longer blames the stale-upload release (it only drops rows whose
+  file is not stored), and a real-database test covers the `not_found` answer: the person is asked to try again and
+  the stored file and the row are cleaned up (`invoices.int.test.ts`).

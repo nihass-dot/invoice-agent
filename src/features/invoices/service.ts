@@ -135,7 +135,10 @@ export async function uploadInvoice(
     if (!stored.error) {
       const finished = await repo.finish(pending.invoiceId);
       if (!finished.error) return { ok: true, invoiceId: pending.invoiceId };
-      // `not_found`: the pending row was released while a slow upload ran. `forbidden`: removed from the organization.
+      // `not_found`: the pending row no longer exists for this person. It is not the stale-upload release: that only
+      // drops pending rows whose file is NOT stored, and this file was just stored. So something else removed the row;
+      // the person is asked to try again and the cleanup below removes the stored file. `forbidden`: removed from the
+      // organization while uploading.
       if (finished.error.message === "not_found") failure = "try_again";
       if (finished.error.message === "forbidden") failure = "forbidden";
     }
@@ -225,7 +228,11 @@ export async function getInvoice(
 /** How long a download link works (spec 002 rule 7). */
 export const DOWNLOAD_LINK_SECONDS = 60;
 
-export type DownloadResult = { ok: true; url: string } | { ok: false; reason: "not_found" | "unavailable" };
+export type DownloadResult =
+  | { ok: true; url: string }
+  | { ok: false; reason: "not_found" }
+  /** `stage`: which step failed (looking the invoice up, or signing the link), for the log. Never the link itself. */
+  | { ok: false; reason: "unavailable"; stage: "find" | "sign" };
 
 /**
  * A 60-second link to an invoice's original file. Only for an invoice the caller can see (row security) that
@@ -241,18 +248,20 @@ export async function getDownloadLink(
   const invoiceId = invoiceIdSchema.safeParse(input.invoiceId);
   if (!orgId.success || !invoiceId.success) return { ok: false, reason: "not_found" };
 
+  let stage: "find" | "sign" = "find";
   try {
     const invoice = await deps.repo.find(invoiceId.data);
     if (!invoice || invoice.orgId !== orgId.data) return { ok: false, reason: "not_found" };
 
+    stage = "sign";
     const signed = await deps.repo.signDownload(
       `${invoice.orgId}/${invoice.id}`,
       downloadName(invoice.fileName, invoice.contentType),
       deps.seconds ?? DOWNLOAD_LINK_SECONDS,
     );
-    return signed ? { ok: true, url: signed.url } : { ok: false, reason: "unavailable" };
+    return signed ? { ok: true, url: signed.url } : { ok: false, reason: "unavailable", stage };
   } catch {
-    return { ok: false, reason: "unavailable" };
+    return { ok: false, reason: "unavailable", stage };
   }
 }
 

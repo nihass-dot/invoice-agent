@@ -3,7 +3,9 @@
 /** A file size in plain units. 1 KB is 1024 bytes, matching the 4 MB (4 MiB) limit. */
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  // Decide the unit after rounding, so a size just under 1 MB reads "1.0 MB", never "1024.0 KB".
+  const kb = (bytes / 1024).toFixed(1);
+  if (Number(kb) < 1024) return `${kb} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
