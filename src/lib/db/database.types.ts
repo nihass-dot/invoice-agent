@@ -154,6 +154,9 @@ isOneToOne: false
 "can_upload_invoice_object":
 { Args: { "object_name": string }; Returns: boolean
                            },
+"clean_extraction_detail":
+{ Args: { "detail": string }; Returns: string
+                           },
 "create_invitation":
 { Args: { "hash": string,"invite_email": string,"invite_role": Database["public"]['Enums']["org_role"],"org": string }; Returns: {
               "inv_email": string,"inv_expires_at": string,"inv_id": string,"inv_role": Database["public"]['Enums']["org_role"]
@@ -265,6 +268,9 @@ isOneToOne: false
                            },
 "valid_extraction_confidence":
 { Args: { "conf": Json }; Returns: boolean
+                           },
+"valid_extraction_problems":
+{ Args: { "problems": (string)[] }; Returns: boolean
                            }
           }
           Enums: {

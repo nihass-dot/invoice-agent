@@ -62,3 +62,27 @@ Resolve the spec's open questions (status `reviewed`) before starting T1. T2 to 
   - Run `EXTRACTION_PROVIDER=gemini PROVIDER_API_KEY=... python -m agent_eval.run --live --record gemini` (about 20 calls on the free tier, synthetic invoices only; after a quota stop add `--resume`), look at the scores, then `--recording gemini --set-floor --report ../../docs/specs/003-invoice-extraction/eval.md` and commit the recording, floor and report. Fix the adapter if the first call shows a wrong field name or model id (`--live` prints the HTTP status or finish reason when a run stops or breaks), and record the first real numbers in ADR 0006.
   - Done when: `recorded/gemini.json` is committed, `floor.json` names it (not `fake`), `eval.md` has no "baseline on the fake provider" banner, CI replays it above the floor, and the spec's status is `implemented`.
 
+
+## Review notes fixed after the merge (issue #29)
+
+The low-severity notes from the T1 review, fixed in migration `20261225100000_extraction_review_notes.sql` with
+`supabase/tests/database/16-extraction-review-notes.test.sql` (40 assertions). No limit, status or error code changed.
+
+- `run_in_progress` now carries the running run's id as the error's detail; the repo passes it on and the service
+  returns it as `runId` only when it is a valid id (unit tests in `service.test.ts`, integration tests in
+  `extractions.int.test.ts`). A caller who is not signed in gets no detail.
+- `start_extraction` holds the invoice row (`for key share`) so a concurrent `delete_invoice` waits, and a delete that
+  still wins the race gives `not_found` instead of a raw foreign-key error.
+- `problems` never holds a null, empty or blank reason: the table refuses it and `record_extraction` reports
+  `invalid_result`.
+- `fail_extraction` removes bidirectional-control and zero-width characters from the detail as well as control
+  characters, then cuts it to 200 characters (`clean_extraction_detail`, not callable by clients).
+- A stale run is recorded as finished at `started_at + 5 minutes`, when it timed out, by both `start_extraction` and
+  `list_extractions`.
+- Now pinned by tests: the 20-reason and 1000-character problem limits (at and over), the amount cap, invoice-number
+  and provenance lengths, negative token and duration counts, `list_extractions` newest first, `record_extraction`
+  privileges for anon and signed-in users, and `fail_extraction` with a null or unknown code.
+
+## T2 findings
+
+to be appended after the T2 review is merged: see docs/specs/003-invoice-extraction/tasks.md, T2

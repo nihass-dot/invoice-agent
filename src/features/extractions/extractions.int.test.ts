@@ -135,10 +135,11 @@ describe("limits", () => {
     const invoiceId = await upload(f.member, f.orgId);
     const repo = createExtractionRepo(f.member.client);
     const started = await repo.start(invoiceId);
-    expect(started.ok).toBe(true);
+    if (!started.ok) throw new Error("start failed");
     try {
       const spy = counting(real);
-      expect(await run(f.admin, f.orgId, invoiceId, spy.client)).toEqual({ ok: false, reason: "run_in_progress" });
+      // The refusal names the running run (issue #29), so the person can be pointed at it.
+      expect(await run(f.admin, f.orgId, invoiceId, spy.client)).toEqual({ ok: false, reason: "run_in_progress", runId: started.run.runId });
       expect(spy.calls).toHaveLength(0);
       const [running] = await history(f.admin, invoiceId); // the running one is visible to every member
       expect(running).toMatchObject({ status: "running", requestedBy: f.member.userId });
@@ -258,7 +259,7 @@ describe("a stale running row", () => {
     const repo = createExtractionRepo(f.member.client);
     const started = await repo.start(invoiceId);
     if (!started.ok) throw new Error("start failed");
-    expect(await run(f.admin, f.orgId, invoiceId)).toEqual({ ok: false, reason: "run_in_progress" });
+    expect(await run(f.admin, f.orgId, invoiceId)).toEqual({ ok: false, reason: "run_in_progress", runId: started.run.runId });
 
     await ageRun(started.run.runId, 6);
     const result = await run(f.admin, f.orgId, invoiceId);

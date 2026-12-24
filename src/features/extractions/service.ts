@@ -13,7 +13,10 @@ export type StartedRun = {
   path: string;
 };
 
-export type StartResult = { ok: true; run: StartedRun } | { ok: false; code: string };
+export type StartResult =
+  | { ok: true; run: StartedRun }
+  /** `runningId`: on `run_in_progress`, the run that is still going (named by the database), when it is a valid id. */
+  | { ok: false; code: string; runningId?: string };
 
 /** What the service needs from the data layer. Implemented in repo.ts, faked in tests. */
 export interface ExtractionRepo {
@@ -145,7 +148,11 @@ export async function runExtraction(
   } catch {
     return { ok: false, reason: "internal_error" };
   }
-  if (!started.ok) return { ok: false, reason: START_CODES[started.code] ?? "internal_error" };
+  if (!started.ok) {
+    const reason = START_CODES[started.code] ?? "internal_error";
+    const running = reason === "run_in_progress" ? invoiceIdSchema.safeParse(started.runningId) : null;
+    return running?.success ? { ok: false, reason, runId: running.data } : { ok: false, reason };
+  }
   const { run } = started;
 
   // The invoice must belong to the organization the person is looking at. A member of two organizations could
