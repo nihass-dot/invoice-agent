@@ -270,6 +270,9 @@ test.describe("invoices", () => {
     await owner.page.getByRole("button", { name: "Create invitation" }).click();
     await member.page.goto(await owner.page.getByTestId("invitation-link").inputValue());
     await member.page.getByRole("button", { name: "Accept invitation" }).click();
+    // Wait until the acceptance has finished (it lands in the organization) before opening the invoice: going there
+    // straight away could arrive before the membership exists, or cancel the acceptance.
+    await expect(member.page).toHaveURL(new RegExp(`${orgPath}$`));
     await member.page.goto(detailPath);
     await expect(member.page.getByTestId("invoice-name")).toHaveText("wrong upload.pdf");
     await expect(member.page.getByTestId("download-link")).toBeVisible();
