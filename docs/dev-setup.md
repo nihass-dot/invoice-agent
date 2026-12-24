@@ -54,6 +54,21 @@ reach every outcome without a model.
 Sign-in emails in local development appear in Mailpit (http://127.0.0.1:54324). The e2e tests read
 them from its API, so `npm run db:start` must be running first.
 
+## Branch protection on GitHub (issue #21)
+`main` is protected by the repository ruleset "Protect main" (Settings > Rules > Rulesets), active on the default
+branch:
+- every change arrives through a pull request: direct pushes, force pushes and deleting `main` are blocked;
+- these status checks must pass before merging, under these exact names: `Spec and docs check`,
+  `Lint, typecheck, test`, `Database tests`, `End-to-end tests`.
+
+The fifth CI check, `Agent service (Python)`, runs on every pull request but is not required yet; the repository
+owner can add it to the ruleset. A renamed CI job needs the same name changed in the ruleset, or merging is blocked.
+Only a repository admin can change these settings.
+
+One-off failure on record: `Database tests` once failed at `Start local Supabase` because a slow runner timed out
+pulling images before any test ran (spec 002). A re-run passed; the job now retries the start a few times. If it
+fails there again, re-run the job before debugging the code.
+
 ## Hosted Supabase project (when you deploy)
 Local development never touches a hosted project. Before pointing a deployed app at one:
 1. Use a project dedicated to this app (not one that holds other data).
