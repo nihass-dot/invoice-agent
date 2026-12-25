@@ -124,7 +124,12 @@ describe("project guardrails", () => {
     const allowed = new Set(["src/lib/env.ts", "src/features/extractions/agent-client.ts"]);
     const others = appCode.filter((file) => !allowed.has(rel(file)));
     expect(offenders(others, /AGENT_SERVICE_(URL|TOKEN)/)).toEqual([]);
-    expect(offenders(others, /getServerEnv/)).toEqual([]);
+    // The server-only settings have two readers: the agent client and (spec 008) the limits store, for REDIS_URL.
+    const readers = others.filter((file) => rel(file) !== "src/features/limits/store.ts");
+    expect(offenders(readers, /getServerEnv/)).toEqual([]);
+    expect(offenders(appCode.filter((file) => rel(file) !== "src/lib/env.ts"), /REDIS_URL/)).toEqual(
+      offenders([...appCode].filter((file) => rel(file) === "src/features/limits/store.ts"), /REDIS_URL/),
+    );
   });
 
   it("calls the agent only from agent-client.ts", () => {
@@ -145,6 +150,14 @@ describe("project guardrails", () => {
         if (/extractions\/service/.test(line)) expect(line, rel(file)).toMatch(/^\s*import\s+type\b/);
       }
     }
+  });
+
+  // Spec 008: Redis backs request limits only. One file talks to it; browser code never reaches it.
+  it("talks to Redis only from features/limits/store.ts, and never from browser code", () => {
+    const others = appCode.filter((file) => rel(file) !== "src/features/limits/store.ts");
+    expect(offenders(others, /from\s+["'](redis|@redis\/[^"']+)["']/)).toEqual([]);
+    const clientFiles = appCode.filter((file) => /^\s*["']use client["']/m.test(readFileSync(file, "utf8")));
+    expect(offenders(clientFiles, /features\/limits\/(store|service)/)).toEqual([]);
   });
 
   it("has no model provider SDK or key in the web app (they live only in the agent's environment)", () => {

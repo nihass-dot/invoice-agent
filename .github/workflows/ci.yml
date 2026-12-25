@@ -70,6 +70,15 @@ jobs:
   e2e:
     name: End-to-end tests
     runs-on: ubuntu-latest
+    # Spec 008: a Redis for the request-limit integration tests. Only the integration step gets REDIS_URL; the browser
+    # tests run without limits (they upload many invoices quickly).
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - name: Detect e2e tests
@@ -123,6 +132,8 @@ jobs:
         run: pip install -r services/agents/requirements.txt
       - name: Run integration tests
         if: steps.detect.outputs.present == 'true'
+        env:
+          REDIS_URL: redis://127.0.0.1:6379
         run: npm run test:integration
       - name: Install Playwright browser
         if: steps.detect.outputs.present == 'true'

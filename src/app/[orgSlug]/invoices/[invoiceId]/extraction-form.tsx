@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { runExtractionAction } from "@/features/extractions/actions";
 import { NEEDS_REVIEW_MESSAGE } from "@/features/extractions/messages";
 import { initialExtractActionState } from "@/features/extractions/types";
@@ -13,10 +13,24 @@ import { initialExtractActionState } from "@/features/extractions/types";
  */
 export function ExtractionForm({ orgSlug, invoiceId, hasRuns }: { orgSlug: string; invoiceId: string; hasRuns: boolean }) {
   const [state, formAction, pending] = useActionState(runExtractionAction, initialExtractActionState);
+  // Spec 008: one key per attempt, made at its first submit and cleared when the answer arrives.
+  const keyInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (keyInput.current) keyInput.current.value = "";
+  }, [state]);
 
   return (
-    <form action={formAction} className="flex flex-col gap-3" aria-label="Read this invoice" aria-busy={pending}>
+    <form
+      action={formAction}
+      onSubmit={() => {
+        if (keyInput.current && !keyInput.current.value) keyInput.current.value = crypto.randomUUID();
+      }}
+      className="flex flex-col gap-3"
+      aria-label="Read this invoice"
+      aria-busy={pending}
+    >
       <input type="hidden" name="orgSlug" value={orgSlug} />
+      <input type="hidden" name="idempotencyKey" defaultValue="" ref={keyInput} data-testid="extract-key" />
       <input type="hidden" name="invoiceId" value={invoiceId} />
       <div>
         <button

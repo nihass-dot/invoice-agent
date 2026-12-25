@@ -140,6 +140,11 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       fixed, nothing critical, high or medium). 466 unit, 437 pgTAP, 111 integration and 45 browser tests; lint,
       typecheck, generated types unchanged, build with and without `.env.local`, agent service checks unchanged.
 
+- [x] Spec 008 (request limits, issue #23): per-person and per-organization sliding-window limits for uploads (10 and
+      30 a minute) and extraction starts (5 and 20), and 10-minute idempotency keys from the forms, in
+      `src/features/limits/` with the `redis` client (ADR 0009). Fails open when Redis is down (database limits still
+      apply); `REDIS_URL` optional. CI runs the integration tests with a Redis service.
+
 ## In progress
 - [ ] Spec 003 (invoice extraction) on branch `feat/003-invoice-extraction`: spec reviewed (all five questions decided
       with the defaults), ADR 0005 accepted, T1 to T7 done; the spec stays open for T6b (the first real evaluation run, needs the owner's provider key), after
@@ -168,6 +173,7 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - Magic-link sign-in only; invitations are copy-link, no outbound email in MVP (spec 001)
 - Invitation accept requires the signed-in email to match the invited email
 - GitHub for hosting and CI
+- Redis for request limits through one `redis` client and `REDIS_URL`; fail open (ADR 0009, spec 008)
 
 ## Open questions
 - LLM provider for development on free tier
