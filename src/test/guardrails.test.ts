@@ -265,4 +265,64 @@ describe("project guardrails", () => {
       if (/^\s*-?\s*Status:\s*(implemented|done|complete)/im.test(spec)) expect(recorded.provider).not.toBe("fake");
     });
   });
+  // Spec 007: the cleanup job is the only code that holds the service-role key.
+  describe("the cleanup job (spec 007)", () => {
+    const ROOT = process.cwd();
+    const listed = (() => {
+      try {
+        return execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
+          .split("\0")
+          .filter(Boolean)
+          .filter((name) => existsSync(join(ROOT, name)));
+      } catch {
+        return [];
+      }
+    })();
+    const source = (name: string) => readFileSync(join(ROOT, name), "utf8");
+    const code = listed.filter((name) => /\.(ts|tsx|mts|mjs|js|py|yml|yaml|sh)$/.test(name));
+
+    it("finds the repository's files (git is available)", () => {
+      expect(code.length).toBeGreaterThan(50);
+    });
+
+    it("reads the service-role key only in the cleanup job, its test and the workflows that run them", () => {
+      const allowed = new Set([
+        "jobs/cleanup/env.ts",
+        "jobs/cleanup/run.ts",
+        "jobs/cleanup/core.test.ts",
+        "jobs/cleanup/cleanup.int.test.ts",
+        "src/test/guardrails.test.ts",
+        ".github/workflows/cleanup.yml",
+        ".github/workflows/ci.yml",
+      ]);
+      const readers = code.filter((name) => /SERVICE_ROLE_KEY/.test(name.endsWith(".ts") ? stripComments(source(name)) : source(name)));
+      expect(readers.filter((name) => !allowed.has(name))).toEqual([]);
+    });
+
+    it("reads the job's environment only in jobs/cleanup/env.ts", () => {
+      const job = code.filter((name) => name.startsWith("jobs/") && name.endsWith(".ts") && !/\.(int\.)?test\.ts$/.test(name));
+      expect(job.length).toBeGreaterThan(0);
+      expect(job.filter((name) => name !== "jobs/cleanup/env.ts" && /process\.env/.test(stripComments(source(name))))).toEqual([]);
+    });
+
+    it("never deletes from storage.objects in SQL (files go through the Storage API)", () => {
+      const sql = listed.filter((name) => name.startsWith("supabase/migrations/") && name.endsWith(".sql"));
+      const strip = (text: string) => text.split("\n").map((line) => line.replace(/--.*$/, "")).join("\n");
+      expect(sql.filter((name) => /delete\s+from\s+storage\.objects/i.test(strip(source(name))))).toEqual([]);
+    });
+
+    it("gives the key only to the steps that need it, and installs without running install scripts", () => {
+      const workflow = source(".github/workflows/cleanup.yml");
+      expect(workflow.match(/secrets\.SUPABASE_SERVICE_ROLE_KEY/g)).toHaveLength(2);
+      expect(workflow).toMatch(/run: npm ci --ignore-scripts/);
+      expect(workflow).not.toMatch(/^ {4}env:/m); // no job-level env
+    });
+
+    it("removes debris on schedule only when CLEANUP_APPLY is true", () => {
+      const workflow = source(".github/workflows/cleanup.yml");
+      const applies = workflow.split("\n").filter((line) => line.includes("--apply") && !line.trim().startsWith("#"));
+      expect(applies).toHaveLength(1);
+      expect(workflow).toMatch(/if \[ "\$CLEANUP_APPLY" = "true" \]; then\s+node jobs\/cleanup\/run\.ts --apply/);
+    });
+  });
 });

@@ -4,7 +4,7 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "jobs/**/*.test.ts"],
     exclude: ["node_modules", "e2e", ".next", "**/*.int.test.ts"],
   },
 });

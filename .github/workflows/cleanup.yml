@@ -1,0 +1,60 @@
+# Spec 007: the daily cleanup of stale uploads and orphaned files. The only place outside a developer's own shell that
+# holds the Supabase service-role key (repository secret). It lists what it would remove unless the repository variable
+# CLEANUP_APPLY is "true". Without the secrets (no hosted project yet) it skips with a notice.
+name: Cleanup
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # daily, 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Remove stale uploads and orphaned files
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The secrets are given only to the two steps that need them, never to a step that runs third-party install
+      # scripts (npm ci below runs with --ignore-scripts and without them).
+      - name: Check the settings
+        id: settings
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::notice::Cleanup skipped: the SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY secrets are not set (no hosted project yet)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.settings.outputs.ready == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.settings.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        if: steps.settings.outputs.ready == 'true'
+        run: npm ci --ignore-scripts
+      - name: Run the cleanup
+        if: steps.settings.outputs.ready == 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CLEANUP_APPLY: ${{ vars.CLEANUP_APPLY }}
+        run: |
+          if [ "$CLEANUP_APPLY" = "true" ]; then
+            node jobs/cleanup/run.ts --apply
+          else
+            echo "::notice::Dry run: set the repository variable CLEANUP_APPLY to true to remove debris."
+            node jobs/cleanup/run.ts
+          fi
