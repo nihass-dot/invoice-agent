@@ -107,8 +107,9 @@ is not what the declared type or hash says. The app inspects bytes before upload
 untrusted: spec 003 must re-inspect and may re-hash it before reading it.
 
 Objects left behind by a crash have an `uploading` row older than 1 hour. A cleanup function and its schedule
-belong to the operations spec (it needs a trusted backend job, which the constitution allows); until then they
-are invisible and bounded, because the insert policy needs a row and rows are capped.
+belong to the operations spec (it needs a trusted backend job, which the constitution allows): spec 007 adds it
+(a daily job that removes them after 24 hours). Until it runs they are invisible and bounded, because the insert
+policy needs a row and rows are capped.
 
 ## Contracts
 - `features/invoices/file.ts` (pure, built in T2): `inspectInvoiceFile({ bytes, name })` returns `{ ok: true, contentType,
@@ -177,7 +178,8 @@ Acceptance criteria mapping is filled in by T7 (as spec 001 did).
   That is why the draft limit is 4 MB (open question 2).
 - **Storage tables are Supabase-owned.** Policies are on `storage.objects`; confirm they behave the same after a
   Supabase CLI upgrade (pgTAP will fail loudly). Never delete from `storage.objects` with SQL: the file would stay.
-- **Cleanup debt.** Abandoned `uploading` rows and stray objects need the scheduled cleanup (operations spec).
-- **Organization deletion** would leave files behind; organization deletion is out of scope in spec 001.
+- **Cleanup debt.** Abandoned `uploading` rows and stray objects are removed by the scheduled cleanup of spec 007.
+- **Organization deletion** would leave files behind; organization deletion is out of scope in spec 001, and spec
+  007's cleanup removes such files.
 - **Rollback.** The migration is additive: down by dropping the functions, policies, table, type and bucket (empty
   the bucket first through the Storage API).

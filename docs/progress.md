@@ -140,6 +140,11 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       fixed, nothing critical, high or medium). 466 unit, 437 pgTAP, 111 integration and 45 browser tests; lint,
       typecheck, generated types unchanged, build with and without `.env.local`, agent service checks unchanged.
 
+- [x] Spec 007 (operations cleanup, issue #18): a daily trusted job (`jobs/cleanup/`, GitHub Actions `Cleanup`
+      workflow) removes stale uploads and orphaned files older than 24 hours: the file first through the Storage API,
+      then the row. Dry run unless `CLEANUP_APPLY` is `true`. Service-role key only in the job and its workflow
+      (guardrail). Migration `20261225110000_cleanup_functions.sql` (service-role-only functions), pgTAP 18. The
+      leftover-file notice now says the file is removed automatically. Skips until the hosted project's secrets exist.
 - [x] Spec 008 (request limits, issue #23): per-person and per-organization sliding-window limits for uploads (10 and
       30 a minute) and extraction starts (5 and 20), and 10-minute idempotency keys from the forms, in
       `src/features/limits/` with the `redis` client (ADR 0009). Fails open when Redis is down (database limits still
@@ -173,6 +178,7 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - Magic-link sign-in only; invitations are copy-link, no outbound email in MVP (spec 001)
 - Invitation accept requires the signed-in email to match the invited email
 - GitHub for hosting and CI
+- No email intake in the MVP; uploads only. If added later: a rotatable per-organization forwarding address on an inbound-email service, never mailbox polling (ADR 0008, issue #30)
 - Redis for request limits through one `redis` client and `REDIS_URL`; fail open (ADR 0009, spec 008)
 
 ## Open questions

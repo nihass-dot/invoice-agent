@@ -48,7 +48,7 @@ async function InvoiceList({
       {showLeftover && (
         <p role="alert" className="rounded-md border border-amber-700 p-3 text-sm" data-testid="file-left-notice">
           The invoice was deleted, but its file could not be removed from storage and is still stored. It no longer
-          counts or shows anywhere. Ask whoever runs this system to remove the file{" "}
+          counts or shows anywhere, and it will be removed automatically within a day. Its reference is{" "}
           <code className="break-all">
             {membership.org.id}/{leftoverRef.data}
           </code>

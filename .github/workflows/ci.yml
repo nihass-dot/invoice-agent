@@ -134,7 +134,16 @@ jobs:
         if: steps.detect.outputs.present == 'true'
         env:
           REDIS_URL: redis://127.0.0.1:6379
-        run: npm run test:integration
+        # The cleanup job's tests (spec 007) need the local stack's service-role key. It is set for this step only,
+        # never written to .env.local, so the app and the browser tests never see it. It is the fixed local value.
+        run: |
+          SUPABASE_SERVICE_ROLE_KEY="$(npx supabase status -o json | node -e '
+            let s = "";
+            process.stdin.on("data", (d) => (s += d)).on("end", () => process.stdout.write(JSON.parse(s).SERVICE_ROLE_KEY));
+          ')"
+          echo "::add-mask::$SUPABASE_SERVICE_ROLE_KEY"
+          export SUPABASE_SERVICE_ROLE_KEY
+          npm run test:integration
       - name: Install Playwright browser
         if: steps.detect.outputs.present == 'true'
         run: npx playwright install --with-deps chromium

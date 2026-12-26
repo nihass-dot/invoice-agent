@@ -157,6 +157,14 @@ isOneToOne: false
 "clean_extraction_detail":
 { Args: { "detail": string }; Returns: string
                            },
+"cleanup_candidates":
+{ Args: { "older_than": string }; Returns: {
+              "invoice_id": string,"kind": string,"object_name": string,"org_id": string
+            }[]
+                           },
+"cleanup_release_upload":
+{ Args: { "invoice": string,"older_than": string }; Returns: boolean
+                           },
 "create_invitation":
 { Args: { "hash": string,"invite_email": string,"invite_role": Database["public"]['Enums']["org_role"],"org": string }; Returns: {
               "inv_email": string,"inv_expires_at": string,"inv_id": string,"inv_role": Database["public"]['Enums']["org_role"]
