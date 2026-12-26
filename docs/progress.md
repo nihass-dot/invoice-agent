@@ -168,6 +168,7 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - Magic-link sign-in only; invitations are copy-link, no outbound email in MVP (spec 001)
 - Invitation accept requires the signed-in email to match the invited email
 - GitHub for hosting and CI
+- No email intake in the MVP; uploads only. If added later: a rotatable per-organization forwarding address on an inbound-email service, never mailbox polling (ADR 0008, issue #30)
 
 ## Open questions
 - LLM provider for development on free tier

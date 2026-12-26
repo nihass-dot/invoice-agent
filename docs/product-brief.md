@@ -32,4 +32,4 @@ visual workflow builder, bulk import.
 
 ## Open questions
 - Which LLM provider for dev/demo on free tier?
-- Email intake in MVP or later?
+- ~~Email intake in MVP or later?~~ Decided 2026-12-25: later, not in the MVP (ADR 0008). Invoices arrive only through the upload page.
