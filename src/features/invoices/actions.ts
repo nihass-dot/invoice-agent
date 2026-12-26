@@ -5,6 +5,10 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/features/auth/queries";
 import { getActor } from "@/features/organizations/queries";
 import { orgSlugSchema } from "@/features/organizations/schema";
+import { IN_PROGRESS_MESSAGE, rateLimitMessage } from "@/features/limits/messages";
+import { checkLimits, withIdempotency } from "@/features/limits/service";
+import { getLimitStore, reportUnavailable } from "@/features/limits/store";
+import { logEvent } from "@/lib/log";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MAX_INVOICE_BYTES } from "./file";
 import { DELETE_MESSAGES, duplicateMessage, UPLOAD_MESSAGES } from "./messages";
@@ -13,16 +17,22 @@ import { createInvoiceDeleteRepo, createInvoiceRepo } from "./repo";
 import { deleteInvoice, uploadInvoice } from "./service";
 import type { DeleteActionState, UploadActionState } from "./types";
 
+const isUploadState = (value: unknown): value is UploadActionState =>
+  typeof value === "object" && value !== null && ["error", "duplicate", "done"].includes((value as { status?: unknown }).status as string);
+
 /**
- * Uploads one invoice file (form fields: `orgSlug`, `file`). Never throws to the client.
+ * Uploads one invoice file (form fields: `orgSlug`, `file`, `idempotencyKey`). Never throws to the client.
  * The organization comes from the slug and the caller's verified membership, never from a client-sent id.
+ * Spec 008: a repeated submission (same key) gets the first answer; requests over the per-person or per-organization
+ * limit are refused before anything is stored.
  */
 export async function uploadInvoiceAction(
   _previous: UploadActionState,
   formData: FormData,
 ): Promise<UploadActionState> {
   // `redirect` works by throwing, so it stays outside every try block.
-  if (!(await getCurrentUser())) redirect("/sign-in");
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
 
   const orgSlug = orgSlugSchema.safeParse(formData.get("orgSlug"));
   let actor;
@@ -32,6 +42,30 @@ export async function uploadInvoiceAction(
     return { status: "error", message: UPLOAD_MESSAGES.unavailable };
   }
   if (!actor) return { status: "error", message: UPLOAD_MESSAGES.forbidden };
+
+  const who = { userId: user.id, orgId: actor.membership.org.id };
+  const deps = { store: getLimitStore(), onUnavailable: reportUnavailable };
+  const answer = await withIdempotency("upload", who, formData.get("idempotencyKey"), () => uploadOnce(actor, who, formData, deps), {
+    ...deps,
+    isResult: isUploadState,
+  });
+  return answer.kind === "in_progress" ? { status: "error", message: IN_PROGRESS_MESSAGE.upload } : answer.result;
+}
+
+type Actor = NonNullable<Awaited<ReturnType<typeof getActor>>>;
+
+/** One upload attempt, after the caller is known: the request limits, then the upload itself. Never throws. */
+async function uploadOnce(
+  actor: Actor,
+  who: { userId: string; orgId: string },
+  formData: FormData,
+  deps: Parameters<typeof checkLimits>[2],
+): Promise<UploadActionState> {
+  const limited = await checkLimits("upload", who, deps);
+  if (!limited.ok) {
+    logEvent("rate_limited", { action: "upload", scope: limited.scope, org: who.orgId });
+    return { status: "error", message: rateLimitMessage("upload", limited) };
+  }
 
   const file = formData.get("file");
   if (!(file instanceof File)) return { status: "error", message: UPLOAD_MESSAGES.invalid_input };

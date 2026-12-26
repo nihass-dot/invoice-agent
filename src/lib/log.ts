@@ -4,7 +4,7 @@
  * (letters, digits and `_ . : -`, at most 64 characters): a URL, a signed link, a token or free text is replaced with
  * "[dropped]", so links and tokens never reach the logs. OpenTelemetry can replace this later (issue #25).
  */
-export type LogEvent = "download_link_failed";
+export type LogEvent = "download_link_failed" | "rate_limit_unavailable" | "rate_limited";
 
 const SAFE = /^[A-Za-z0-9_.:-]{1,64}$/;
 

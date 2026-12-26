@@ -69,6 +69,9 @@ const serverEnvSchema = z.object({
     .min(32)
     .regex(/^[\x21-\x7e]+$/, "must be printable ASCII without spaces")
     .optional(),
+  // Spec 008: the Redis behind request limits and idempotency keys (Upstash's TLS URL, a local or in-cluster Redis).
+  // Optional: without it requests are not rate limited, and the database limits still apply.
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -92,6 +95,7 @@ export function getServerEnv(): ServerEnv {
   cachedServer ??= parseServerEnv({
     AGENT_SERVICE_URL: process.env.AGENT_SERVICE_URL,
     AGENT_SERVICE_TOKEN: process.env.AGENT_SERVICE_TOKEN,
+    REDIS_URL: process.env.REDIS_URL,
   });
   return cachedServer;
 }

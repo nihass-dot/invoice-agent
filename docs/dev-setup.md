@@ -69,6 +69,15 @@ One-off failure on record: `Database tests` once failed at `Start local Supabase
 pulling images before any test ran (spec 002). A re-run passed; the job now retries the start a few times. If it
 fails there again, re-run the job before debugging the code.
 
+## Request limits (spec 008)
+Uploads and extraction starts are rate limited per person and per organization when `REDIS_URL` is set (server-only,
+in `.env.local`). Without it nothing is rate limited and the database limits still apply; the browser tests run this
+way. The limits' integration tests need a Redis:
+```bash
+docker run -d --name redis-local -p 6379:6379 redis:7-alpine
+REDIS_URL=redis://127.0.0.1:6379 npm run test:integration
+```
+
 ## Cleanup job (spec 007)
 A daily job removes stale uploads and orphaned files (`jobs/cleanup/`). It is the only code that uses the Supabase
 service-role key, read from its own environment, never from `.env.local`. Against the local stack:

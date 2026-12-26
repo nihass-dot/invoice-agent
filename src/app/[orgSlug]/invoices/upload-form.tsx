@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { uploadInvoiceAction } from "@/features/invoices/actions";
 import { MAX_INVOICE_BYTES } from "@/features/invoices/limits";
 import { initialUploadActionState, type UploadActionState } from "@/features/invoices/types";
@@ -41,11 +41,26 @@ export function UploadForm({ orgSlug }: { orgSlug: string }) {
     setAnswerIsStale(false);
   }
   const answer = tooLarge || answerIsStale ? initialUploadActionState : state;
+  // Spec 008: one key per attempt, made at its first submit, so a repeated submission gets the same answer. It is
+  // cleared once the answer arrives, so the next attempt gets a new key. (A hidden input keeps its value through the
+  // form reset, hence the explicit clear.)
+  const keyInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (keyInput.current) keyInput.current.value = "";
+  }, [state]);
   const hasError = tooLarge || answer.status === "error";
 
   return (
-    <form action={formAction} className="flex flex-col gap-3" aria-label="Upload an invoice">
+    <form
+      action={formAction}
+      onSubmit={() => {
+        if (keyInput.current && !keyInput.current.value) keyInput.current.value = crypto.randomUUID();
+      }}
+      className="flex flex-col gap-3"
+      aria-label="Upload an invoice"
+    >
       <input type="hidden" name="orgSlug" value={orgSlug} />
+      <input type="hidden" name="idempotencyKey" defaultValue="" ref={keyInput} data-testid="upload-key" />
       <label className="flex flex-col gap-1 text-sm font-medium">
         Invoice file (PDF, PNG or JPEG, up to 4 MB)
         <input
