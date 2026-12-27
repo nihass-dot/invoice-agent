@@ -24,9 +24,18 @@ const rel = (file: string) => relative(process.cwd(), file).split(sep).join("/")
 function stripComments(source: string): string {
   return source
     .replace(/\/\*[\s\S]*?\*\//g, "")
-    .split("\n")
+    .split(/\r?\n/)
     .map((line) => line.replace(/(^|\s)\/\/.*$/, "$1"))
     .join("\n");
+}
+
+/** The same for files that comment with `#` (Python, YAML, shell, TOML) and with `--` (SQL). */
+function stripHash(source: string): string {
+  return source.split(/\r?\n/).map((line) => line.replace(/(^|\s)#.*$/, "$1")).join("\n");
+}
+
+function stripSql(source: string): string {
+  return source.split(/\r?\n/).map((line) => line.replace(/--.*$/, "")).join("\n");
 }
 
 function offenders(files: string[], pattern: RegExp): string[] {
@@ -34,6 +43,14 @@ function offenders(files: string[], pattern: RegExp): string[] {
 }
 
 describe("project guardrails", () => {
+  // A Windows checkout with `core.autocrlf` ends lines with `\r\n` (issue #52).
+  it.each(["\n", "\r\n"])("strips comments from files with %j line endings", (eol) => {
+    const text = (...lines: string[]) => lines.join(eol);
+    expect(stripComments(text("a(); // secret", "b();"))).not.toContain("secret");
+    expect(stripHash(text("a = 1  # secret", "b = 2"))).not.toContain("secret");
+    expect(stripSql(text("select 1; -- secret", "select 2;"))).not.toContain("secret");
+  });
+
   it("never mentions the Supabase service-role key in app code", () => {
     expect(offenders(appCode, /service[_-]?role/i)).toEqual([]);
   });
@@ -208,8 +225,6 @@ describe("project guardrails", () => {
     const tracked = trackedFiles().filter(isText);
     const insideAgent = (file: string) => rel(file).startsWith("services/agents/");
     const read = (file: string) => readFileSync(file, "utf8");
-    /** Python, YAML, shell and TOML comment out with `#`. (`stripComments` above is for JavaScript and TypeScript.) */
-    const stripHash = (source: string) => source.split("\n").map((line) => line.replace(/(^|\s)#.*$/, "$1")).join("\n");
     const hashOffenders = (files: string[], pattern: RegExp) => files.filter((file) => pattern.test(stripHash(read(file)))).map(rel);
     const agentPython = tracked.filter((file) => insideAgent(file) && file.endsWith(".py") && !rel(file).includes("/tests/"));
 
@@ -320,8 +335,7 @@ describe("project guardrails", () => {
 
     it("never deletes from storage.objects in SQL (files go through the Storage API)", () => {
       const sql = listed.filter((name) => name.startsWith("supabase/migrations/") && name.endsWith(".sql"));
-      const strip = (text: string) => text.split("\n").map((line) => line.replace(/--.*$/, "")).join("\n");
-      expect(sql.filter((name) => /delete\s+from\s+storage\.objects/i.test(strip(source(name))))).toEqual([]);
+      expect(sql.filter((name) => /delete\s+from\s+storage\.objects/i.test(stripSql(source(name))))).toEqual([]);
     });
 
     it("gives the key only to the steps that need it, and installs without running install scripts", () => {
