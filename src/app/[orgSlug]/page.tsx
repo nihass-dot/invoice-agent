@@ -37,10 +37,10 @@ async function OrgSummary({ params }: { params: PageProps<"/[orgSlug]">["params"
       <div className="grid gap-4 sm:grid-cols-2">
         <Link href={`/${orgSlug}/invoices`} className="card flex flex-col gap-1 hover:border-accent">
           <span className="text-3xl font-semibold">{invoices.total}</span>
-          <span className="text-sm text-muted">Invoices: upload and review</span>
+          <span className="text-sm text-muted">Uploaded: open the invoice list</span>
         </Link>
         <Link href={`/${orgSlug}/settings/members`} className="card flex flex-col justify-end gap-1 hover:border-accent">
-          <span className="text-lg font-semibold">Members</span>
+          <span className="text-lg font-semibold">Your team</span>
           <span className="text-sm text-muted">People, roles and invitations</span>
         </Link>
       </div>
