@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,10 +10,12 @@ import { getMembershipForSlug } from "@/features/organizations/queries";
 import { DeleteForm } from "./delete-form";
 import { ExtractionPanel } from "./extraction-panel";
 
+export const metadata: Metadata = { title: "Invoice details" };
+
 export default function InvoiceDetailPage({ params }: PageProps<"/[orgSlug]/invoices/[invoiceId]">) {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-6 py-12">
-      <Suspense fallback={<p className="text-zinc-500">Loading...</p>}>
+      <Suspense fallback={<p className="text-zinc-500 dark:text-zinc-400">Loading...</p>}>
         <InvoiceDetail params={params} />
       </Suspense>
     </main>

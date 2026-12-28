@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/features/auth/queries";
@@ -13,13 +14,15 @@ import { RevokeButton } from "./revoke-button";
 
 const ALL_ROLES: OrgRole[] = ["member", "approver", "admin", "owner"];
 
+export const metadata: Metadata = { title: "Members" };
+
 // The layout above already guarantees membership. The page needs its own <Suspense> because it
 // reads request data and the layout stays mounted when navigating between pages in /[orgSlug].
 export default function MembersPage({ params }: PageProps<"/[orgSlug]/settings/members">) {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-6 py-12">
       <h1 className="text-3xl font-semibold tracking-tight">Members</h1>
-      <Suspense fallback={<p className="text-zinc-500">Loading...</p>}>
+      <Suspense fallback={<p className="text-zinc-500 dark:text-zinc-400">Loading...</p>}>
         <Invitations params={params} />
       </Suspense>
     </main>
@@ -62,7 +65,7 @@ async function Invitations({
               <div className="flex flex-col">
                 <span className="font-medium">
                   {label}
-                  {isSelf && <span className="ml-2 text-sm text-zinc-500">(you)</span>}
+                  {isSelf && <span className="ml-2 text-sm text-zinc-500 dark:text-zinc-400">(you)</span>}
                 </span>
                 <span className="text-sm text-zinc-600 dark:text-zinc-400">
                   joined {member.joinedAt.slice(0, 10)}

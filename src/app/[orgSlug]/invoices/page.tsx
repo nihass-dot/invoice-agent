@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -8,13 +9,15 @@ import { invoiceIdSchema } from "@/features/invoices/schema";
 import { getMembershipForSlug } from "@/features/organizations/queries";
 import { UploadForm } from "./upload-form";
 
+export const metadata: Metadata = { title: "Invoices" };
+
 // The layout above guarantees membership. This page reads `params` and `searchParams`, so its content sits in
 // its own <Suspense>; the heading and the shell around it are static.
 export default function InvoicesPage({ params, searchParams }: PageProps<"/[orgSlug]/invoices">) {
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-6 py-12">
       <h1 className="text-3xl font-semibold tracking-tight">Invoices</h1>
-      <Suspense fallback={<p className="text-zinc-500">Loading...</p>}>
+      <Suspense fallback={<p className="text-zinc-500 dark:text-zinc-400">Loading...</p>}>
         <InvoiceList params={params} searchParams={searchParams} />
       </Suspense>
     </main>
@@ -64,7 +67,7 @@ async function InvoiceList({
 
       <section className="flex flex-col gap-3" aria-labelledby="list-heading">
         <h2 id="list-heading" className="text-xl font-semibold">
-          All invoices <span className="text-base font-normal text-zinc-500">({list.total})</span>
+          All invoices <span className="text-base font-normal text-zinc-500 dark:text-zinc-400">({list.total})</span>
         </h2>
 
         {list.rows.length === 0 ? (

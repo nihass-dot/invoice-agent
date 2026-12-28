@@ -48,6 +48,13 @@ export function UploadForm({ orgSlug }: { orgSlug: string }) {
   useEffect(() => {
     if (keyInput.current) keyInput.current.value = "";
   }, [state]);
+  // The button is disabled while uploading, which drops keyboard focus to the page. Give it back once answered.
+  const submitButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!pending && state.status !== "idle" && document.activeElement === document.body) {
+      submitButton.current?.focus();
+    }
+  }, [state, pending]);
   const hasError = tooLarge || answer.status === "error";
 
   return (
@@ -80,6 +87,7 @@ export function UploadForm({ orgSlug }: { orgSlug: string }) {
       </label>
       <div>
         <button
+          ref={submitButton}
           type="submit"
           disabled={pending || tooLarge}
           className="rounded-md bg-black px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black"

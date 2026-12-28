@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { safeNextPath } from "@/features/auth/next-path";
@@ -7,6 +8,8 @@ import { SignInForm } from "./sign-in-form";
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
+
+export const metadata: Metadata = { title: "Sign in" };
 
 // The heading is static and prerenders instantly. Reading `searchParams` is request-time data
 // (Cache Components), so the form that needs it streams in behind <Suspense>.

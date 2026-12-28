@@ -9,6 +9,7 @@ import { AcceptForm } from "./accept-form";
 // The URL holds a secret. Do not send it to other sites in the Referer header, and keep the page
 // out of search indexes.
 export const metadata: Metadata = {
+  title: "Invitation",
   referrer: "no-referrer",
   robots: { index: false, follow: false },
 };
@@ -19,7 +20,7 @@ export default function InvitePage({ params }: PageProps<"/invite/[token]">) {
   return (
     <main className="mx-auto flex min-h-full max-w-md flex-1 flex-col justify-center gap-6 px-6 py-24">
       <h1 className="text-3xl font-semibold tracking-tight">Join an organization</h1>
-      <Suspense fallback={<p className="text-zinc-500">Loading...</p>}>
+      <Suspense fallback={<p className="text-zinc-500 dark:text-zinc-400">Loading...</p>}>
         <InviteContent params={params} />
       </Suspense>
     </main>

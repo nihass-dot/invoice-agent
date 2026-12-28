@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { signOutAction } from "@/features/auth/actions";
@@ -5,6 +6,8 @@ import Link from "next/link";
 import { getCurrentUser } from "@/features/auth/queries";
 import { getMyOrganizations } from "@/features/organizations/queries";
 import { CreateOrgForm } from "./create-org-form";
+
+export const metadata: Metadata = { title: "Organizations" };
 
 // Landing page after sign-in: create your first organization.
 //
@@ -14,7 +17,7 @@ import { CreateOrgForm } from "./create-org-form";
 export default function OnboardingPage() {
   return (
     <main className="mx-auto flex min-h-full max-w-md flex-1 flex-col justify-center gap-4 px-6 py-24">
-      <Suspense fallback={<p className="text-zinc-500">Loading...</p>}>
+      <Suspense fallback={<p className="text-zinc-500 dark:text-zinc-400">Loading...</p>}>
         <SignedInContent />
       </Suspense>
     </main>
@@ -42,7 +45,7 @@ async function SignedInContent() {
                 <Link href={`/${org.slug}`} className="underline">
                   {org.name}
                 </Link>{" "}
-                <span className="text-sm text-zinc-500">{role}</span>
+                <span className="text-sm text-zinc-500 dark:text-zinc-400">{role}</span>
               </li>
             ))}
           </ul>
