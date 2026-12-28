@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Sign in" };
 export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
   return (
     <main className="backdrop flex flex-1 flex-col items-center justify-center px-6 py-16">
-      <Reveal className="card flex w-full max-w-md flex-col gap-5 p-8">
+      <Reveal className="card copies flex w-full max-w-md flex-col gap-5 p-8">
       <div className="flex flex-col gap-1">
         <h1 className="text-3xl font-semibold tracking-tight">Sign in</h1>
         <p className="text-muted">

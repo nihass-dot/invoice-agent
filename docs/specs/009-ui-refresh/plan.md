@@ -1,7 +1,7 @@
 # 009 Plan
 
 - Colour tokens and component classes in `globals.css` (Tailwind v4 `@theme` and `@layer components`).
-- `src/app/reveal.tsx` for entrance motion (anime.js, ADR 0010).
+- `src/app/reveal.tsx` for entrance motion (plain CSS since ADR 0011).
 - `src/app/[orgSlug]/nav-link.tsx` marks the current section.
 - Organization home shows the invoice count and recent uploads through the existing `getInvoicePage`.
 

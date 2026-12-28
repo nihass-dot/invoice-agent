@@ -7,6 +7,7 @@ import { canDeleteInvoice } from "@/features/invoices/permissions";
 import { getInvoicePage } from "@/features/invoices/queries";
 import { invoiceIdSchema } from "@/features/invoices/schema";
 import { getMembershipForSlug } from "@/features/organizations/queries";
+import { StatusIndicator } from "@/vendor/watermelon/StatusIndicator";
 import { UploadForm } from "./upload-form";
 import { Reveal } from "../../reveal";
 
@@ -17,7 +18,7 @@ export const metadata: Metadata = { title: "Invoices" };
 export default function InvoicesPage({ params, searchParams }: PageProps<"/[orgSlug]/invoices">) {
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-6 py-12">
-      <h1 className="text-3xl font-semibold tracking-tight">Invoices</h1>
+      <h1 className="text-4xl font-bold tracking-tight">Invoices</h1>
       <Suspense fallback={<p className="text-muted">Loading...</p>}>
         <InvoiceList params={params} searchParams={searchParams} />
       </Suspense>
@@ -59,7 +60,7 @@ async function InvoiceList({
           .
         </p>
       )}
-      <section className="card flex flex-col gap-3" aria-labelledby="upload-heading">
+      <section className="card copies mr-3.5 flex flex-col gap-3" aria-labelledby="upload-heading">
         <h2 id="upload-heading" className="text-xl font-semibold">
           Upload an invoice
         </h2>
@@ -91,7 +92,7 @@ async function InvoiceList({
               </thead>
               <tbody className="divide-y divide-line">
                 {list.rows.map((invoice) => (
-                  <tr key={invoice.id} data-testid="invoice-row">
+                  <tr key={invoice.id} className="transition-colors hover:bg-soft" data-testid="invoice-row">
                     <td className="py-2 pr-4">
                       {/* File names are untrusted text: React escapes them, so HTML in a name shows as text. */}
                       <Link href={`/${orgSlug}/invoices/${invoice.id}`} className="font-medium text-link break-all">
@@ -103,7 +104,10 @@ async function InvoiceList({
                     <td className="py-2 pr-4">{invoice.uploaderEmail ?? "Former member"}</td>
                     <td className="py-2 pr-4">{formatUploadedAt(invoice.uploadedAt)}</td>
                     <td className="py-2">
-                      <span className="badge">{invoice.status}</span>
+                      <span className="badge inline-flex items-center gap-1.5">
+                        <StatusIndicator state="active" pulse={false} />
+                        {invoice.status}
+                      </span>
                     </td>
                   </tr>
                 ))}

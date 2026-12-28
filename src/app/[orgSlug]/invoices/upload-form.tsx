@@ -82,7 +82,7 @@ export function UploadForm({ orgSlug }: { orgSlug: string }) {
             setTooLarge((event.target.files?.[0]?.size ?? 0) > MAX_INVOICE_BYTES);
             setAnswerIsStale(true);
           }}
-          className="input file:mr-3 file:rounded-md file:border-0 file:bg-soft file:px-3 file:py-1 file:text-sm file:font-medium file:text-link"
+          className="dropzone"
         />
       </label>
       <div>

@@ -186,6 +186,6 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - Confirm Zigflow capabilities in a spike before relying on it (ADR 0003)
 
 ## UI refresh and accessibility (spec 009)
-- One palette and shared styles in `globals.css`; anime.js for a short entrance (ADR 0010).
+- One palette and shared styles in `globals.css`; landing page and copied free components (spec 010, ADR 0011).
 - Fixed from a usability test: menu closing, focus after upload, page titles, skip link, contrast, link size.
 - Not yet checked visually: the signed-in pages.

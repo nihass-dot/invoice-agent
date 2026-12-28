@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Organizations" };
 export default function OnboardingPage() {
   return (
     <main className="backdrop flex flex-1 flex-col items-center justify-center px-6 py-16">
-      <Reveal className="card flex w-full max-w-md flex-col gap-5 p-8">
+      <Reveal className="card copies flex w-full max-w-md flex-col gap-5 p-8">
       <Suspense fallback={<p className="text-muted">Loading...</p>}>
         <SignedInContent />
       </Suspense>

@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 export default function InvitePage({ params }: PageProps<"/invite/[token]">) {
   return (
     <main className="backdrop flex flex-1 flex-col items-center justify-center px-6 py-16">
-      <Reveal className="card flex w-full max-w-md flex-col gap-5 p-8">
+      <Reveal className="card copies flex w-full max-w-md flex-col gap-5 p-8">
       <h1 className="text-3xl font-semibold tracking-tight">Join an organization</h1>
       <Suspense fallback={<p className="text-muted">Loading...</p>}>
         <InviteContent params={params} />
