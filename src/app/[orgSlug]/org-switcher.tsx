@@ -11,24 +11,24 @@ export async function OrgSwitcher({ currentSlug }: { currentSlug: string }) {
 
   return (
     <DismissibleDetails className="relative" data-testid="org-switcher">
-      <summary className="min-h-6 cursor-pointer text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+      <summary className="min-h-6 cursor-pointer text-sm leading-6 text-muted">
         Switch organization
       </summary>
-      <ul className="absolute left-0 z-10 mt-2 flex min-w-56 flex-col gap-1 rounded-md border border-zinc-300 bg-white p-2 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+      <ul className="absolute left-0 z-10 mt-2 flex min-w-56 flex-col gap-1 rounded-lg border border-line bg-surface p-2 shadow-lg">
         {organizations.map(({ org, role }) => (
           <li key={org.id}>
             <Link
               href={`/${org.slug}`}
               aria-current={org.slug === currentSlug ? "page" : undefined}
-              className="flex items-center justify-between gap-4 rounded px-2 py-1 text-sm hover:bg-zinc-100 aria-[current=page]:font-semibold dark:hover:bg-zinc-800"
+              className="flex items-center justify-between gap-4 rounded px-2 py-1 text-sm hover:bg-soft aria-[current=page]:font-semibold"
             >
               <span>{org.name}</span>
-              <span className="text-xs text-zinc-500 dark:text-zinc-400">{role}</span>
+              <span className="text-xs text-muted">{role}</span>
             </Link>
           </li>
         ))}
-        <li className="border-t border-zinc-200 pt-1 dark:border-zinc-800">
-          <Link href="/onboarding" className="block rounded px-2 py-1 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800">
+        <li className="border-t border-line pt-1">
+          <Link href="/onboarding" className="block rounded px-2 py-1 text-sm hover:bg-soft">
             Create organization
           </Link>
         </li>

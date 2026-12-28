@@ -20,7 +20,7 @@ export function SignInForm({
     return (
       <div role="status" className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold">Check your email</h2>
-        <p className="text-zinc-600 dark:text-zinc-400">
+        <p className="text-muted">
           We sent a sign-in link to <strong>{state.email}</strong>. Open it on
           this device to finish signing in. It works once and expires soon.
         </p>
@@ -49,7 +49,7 @@ export function SignInForm({
           type="email"
           required
           autoComplete="email"
-          className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-base text-black dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+          className="input"
         />
       </label>
 
@@ -62,7 +62,7 @@ export function SignInForm({
       <button
         type="submit"
         disabled={pending}
-        className="rounded-md bg-black px-4 py-2 font-medium text-white disabled:opacity-60 dark:bg-white dark:text-black"
+        className="btn-primary"
       >
         {pending ? "Sending..." : "Email me a sign-in link"}
       </button>

@@ -46,7 +46,7 @@ export function InviteForm({
             type="email"
             required
             autoComplete="off"
-            className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-base text-black dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+            className="input"
           />
         </label>
         <label className="flex flex-col gap-1 text-sm font-medium">
@@ -54,7 +54,7 @@ export function InviteForm({
           <select
             name="role"
             defaultValue="member"
-            className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-base text-black dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+            className="input"
           >
             {roles.map((role) => (
               <option key={role} value={role}>
@@ -66,7 +66,7 @@ export function InviteForm({
         <button
           type="submit"
           disabled={pending}
-          className="rounded-md bg-black px-4 py-2 font-medium text-white disabled:opacity-60 dark:bg-white dark:text-black"
+          className="btn-primary"
         >
           {pending ? "Creating..." : "Create invitation"}
         </button>
@@ -81,12 +81,12 @@ export function InviteForm({
       {state.status === "created" && (
         <div
           role="status"
-          className="flex flex-col gap-2 rounded-md border border-zinc-300 p-4 dark:border-zinc-700"
+          className="flex flex-col gap-2 rounded-lg border border-line bg-soft p-4"
         >
           <p className="font-medium">
             Invitation created for <strong>{state.email}</strong> as {ROLE_LABELS[state.role]}.
           </p>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="text-sm text-muted">
             Copy this link and send it to them yourself. It is shown only once: after you leave
             this page it cannot be shown again, and creating a new invitation for the same email
             replaces it. It expires on {state.expiresAt.slice(0, 10)}.
@@ -98,12 +98,12 @@ export function InviteForm({
               aria-label="Invitation link"
               data-testid="invitation-link"
               onFocus={(event) => event.currentTarget.select()}
-              className="min-w-0 flex-1 rounded-md border border-zinc-300 bg-zinc-50 px-3 py-2 font-mono text-sm dark:border-zinc-700 dark:bg-zinc-900"
+              className="input min-w-0 flex-1 font-mono text-sm"
             />
             <button
               type="button"
               onClick={() => copyLink(state.link)}
-              className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium dark:border-zinc-700"
+              className="btn-secondary"
             >
               {copied === "copied" ? "Copied" : copied === "failed" ? "Select and copy" : "Copy link"}
             </button>

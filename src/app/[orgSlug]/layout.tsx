@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { signOutAction } from "@/features/auth/actions";
 import { getCurrentUser } from "@/features/auth/queries";
 import { getMembershipForSlug } from "@/features/organizations/queries";
+import { NavLink } from "./nav-link";
 import { OrgSwitcher } from "./org-switcher";
 
 // Membership guard for everything under /[orgSlug]. The session and `params` are request-time data
@@ -14,7 +15,7 @@ import { OrgSwitcher } from "./org-switcher";
 // started the HTTP status stays 200 (Next.js limitation); nothing about the organization is sent.
 export default function OrgLayout({ children, params }: LayoutProps<"/[orgSlug]">) {
   return (
-    <Suspense fallback={<p className="p-6 text-zinc-500 dark:text-zinc-400">Loading...</p>}>
+    <Suspense fallback={<p className="p-6 text-muted">Loading...</p>}>
       <OrgGuard params={params}>{children}</OrgGuard>
     </Suspense>
   );
@@ -43,27 +44,17 @@ async function OrgGuard({
       >
         Skip to main content
       </a>
-      <header className="flex items-center justify-between border-b border-zinc-200 px-6 py-3 dark:border-zinc-800">
-        <nav aria-label="Main" className="flex items-center gap-4">
-          <Link href={`/${membership.org.slug}`} className="inline-flex min-h-6 items-center font-semibold" data-testid="org-name">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-6 py-3">
+        <nav aria-label="Main" className="flex flex-wrap items-center gap-3">
+          <Link href={`/${membership.org.slug}`} className="inline-flex min-h-8 items-center gap-2 font-semibold before:size-3 before:rounded before:bg-accent" data-testid="org-name">
             {membership.org.name}
           </Link>
           <OrgSwitcher currentSlug={membership.org.slug} />
-          <Link
-            href={`/${membership.org.slug}/invoices`}
-            className="inline-flex min-h-6 items-center text-sm text-zinc-600 underline dark:text-zinc-400"
-          >
-            Invoices
-          </Link>
-          <Link
-            href={`/${membership.org.slug}/settings/members`}
-            className="inline-flex min-h-6 items-center text-sm text-zinc-600 underline dark:text-zinc-400"
-          >
-            Members
-          </Link>
+          <NavLink href={`/${membership.org.slug}/invoices`}>Invoices</NavLink>
+          <NavLink href={`/${membership.org.slug}/settings/members`}>Members</NavLink>
         </nav>
         <form action={signOutAction}>
-          <button type="submit" className="inline-flex min-h-6 items-center text-sm text-zinc-600 underline dark:text-zinc-400">
+          <button type="submit" className="btn-secondary py-1">
             Sign out
           </button>
         </form>

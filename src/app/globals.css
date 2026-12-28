@@ -1,26 +1,101 @@
 @import "tailwindcss";
 
+/* One palette for both themes: slate neutrals and an indigo accent (spec 009). */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f6f7fb;
+  --foreground: #151826;
+  --surface: #ffffff;
+  --line: #e2e5ef;
+  --muted: #565d72;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --link: #4338ca;
+  --soft: #eef0fe;
+  --danger: #b91c1c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0b0d14;
+    --foreground: #eceef6;
+    --surface: #141722;
+    --line: #272c3d;
+    --muted: #a3abc0;
+    --accent: #5850ec;
+    --accent-hover: #4f46e5;
+    --link: #a5b4fc;
+    --soft: #1e2140;
+    --danger: #f87171;
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-link: var(--link);
+  --color-soft: var(--soft);
+  --color-danger: var(--danger);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-geist-sans), system-ui, sans-serif;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 aria-disabled:opacity-50;
+}
+
+@layer components {
+  .btn-primary {
+    @apply btn bg-accent text-white hover:bg-accent-hover;
+  }
+  .btn-secondary {
+    @apply btn border border-line bg-surface hover:bg-soft;
+  }
+  .btn-danger {
+    @apply btn bg-red-700 text-white hover:bg-red-800;
+  }
+  .btn-danger-outline {
+    @apply btn border border-danger text-danger;
+  }
+  .input {
+    @apply rounded-lg border border-line bg-surface px-3 py-2 text-base font-normal text-foreground;
+  }
+  .card {
+    @apply rounded-xl border border-line bg-surface p-5 shadow-sm;
+  }
+  .text-link {
+    @apply text-link underline underline-offset-4;
+  }
+  .badge {
+    @apply inline-block rounded-full bg-soft px-2.5 py-0.5 text-xs font-medium text-link;
+  }
+}
+
+/* Soft glow and grid behind the signed-out pages. Decoration only. */
+.backdrop {
+  background-image:
+    radial-gradient(60rem 30rem at 50% -10%, color-mix(in srgb, var(--accent) 18%, transparent), transparent),
+    linear-gradient(color-mix(in srgb, var(--line) 55%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--line) 55%, transparent) 1px, transparent 1px);
+  background-size:
+    auto,
+    32px 32px,
+    32px 32px;
 }

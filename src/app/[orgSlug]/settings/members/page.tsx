@@ -11,6 +11,7 @@ import type { OrgRole } from "@/features/organizations/service";
 import { InviteForm } from "./invite-form";
 import { LeaveButton, RemoveButton, RoleForm } from "./member-controls";
 import { RevokeButton } from "./revoke-button";
+import { Reveal } from "../../../reveal";
 
 const ALL_ROLES: OrgRole[] = ["member", "approver", "admin", "owner"];
 
@@ -22,7 +23,7 @@ export default function MembersPage({ params }: PageProps<"/[orgSlug]/settings/m
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-6 py-12">
       <h1 className="text-3xl font-semibold tracking-tight">Members</h1>
-      <Suspense fallback={<p className="text-zinc-500 dark:text-zinc-400">Loading...</p>}>
+      <Suspense fallback={<p className="text-muted">Loading...</p>}>
         <Invitations params={params} />
       </Suspense>
     </main>
@@ -41,11 +42,11 @@ async function Invitations({
   const user = await getCurrentUser();
   const members = await getMembers(membership.org.id);
   const roster = (
-    <section className="flex flex-col gap-3" aria-labelledby="people-heading">
+    <section className="card flex flex-col gap-3" aria-labelledby="people-heading">
       <h2 id="people-heading" className="text-xl font-semibold">
         People
       </h2>
-      <ul className="flex flex-col divide-y divide-zinc-200 dark:divide-zinc-800" data-testid="member-list">
+      <ul className="flex flex-col divide-y divide-line" data-testid="member-list">
         {members.map((member) => {
           const isSelf = member.userId === user?.id;
           const roleOptions = ALL_ROLES.filter(
@@ -65,9 +66,9 @@ async function Invitations({
               <div className="flex flex-col">
                 <span className="font-medium">
                   {label}
-                  {isSelf && <span className="ml-2 text-sm text-zinc-500 dark:text-zinc-400">(you)</span>}
+                  {isSelf && <span className="ml-2 text-sm text-muted">(you)</span>}
                 </span>
-                <span className="text-sm text-zinc-600 dark:text-zinc-400">
+                <span className="text-sm text-muted">
                   joined {member.joinedAt.slice(0, 10)}
                 </span>
               </div>
@@ -106,12 +107,12 @@ async function Invitations({
 
   if (!canManageInvitations(membership.role)) {
     return (
-      <>
+      <Reveal className="flex flex-col gap-8">
         {roster}
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="text-sm text-muted">
           Only owners and admins can invite people to {membership.org.name}.
         </p>
-      </>
+      </Reveal>
     );
   }
 
@@ -119,30 +120,30 @@ async function Invitations({
   const roles = ALL_ROLES.filter((role) => canInviteRole(membership.role, role));
 
   return (
-    <>
+    <Reveal className="flex flex-col gap-8">
       {roster}
-      <section className="flex flex-col gap-3" aria-labelledby="invite-heading">
+      <section className="card flex flex-col gap-3" aria-labelledby="invite-heading">
         <h2 id="invite-heading" className="text-xl font-semibold">
           Invite someone
         </h2>
         <InviteForm orgSlug={membership.org.slug} roles={roles} />
       </section>
 
-      <section className="flex flex-col gap-3" aria-labelledby="pending-heading">
+      <section className="card flex flex-col gap-3" aria-labelledby="pending-heading">
         <h2 id="pending-heading" className="text-xl font-semibold">
           Pending invitations
         </h2>
         {pending.length === 0 ? (
-          <p className="text-zinc-600 dark:text-zinc-400" data-testid="no-pending">
+          <p className="text-muted" data-testid="no-pending">
             No pending invitations.
           </p>
         ) : (
-          <ul className="flex flex-col divide-y divide-zinc-200 dark:divide-zinc-800" data-testid="pending-list">
+          <ul className="flex flex-col divide-y divide-line" data-testid="pending-list">
             {pending.map((invitation) => (
               <li key={invitation.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                 <div className="flex flex-col">
                   <span className="font-medium">{invitation.email}</span>
-                  <span className="text-sm text-zinc-600 dark:text-zinc-400">
+                  <span className="text-sm text-muted">
                     {invitation.role}
                     {" · "}
                     {invitation.expired
@@ -160,6 +161,6 @@ async function Invitations({
           </ul>
         )}
       </section>
-    </>
+    </Reveal>
   );
 }

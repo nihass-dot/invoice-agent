@@ -9,13 +9,14 @@ import { getInvoiceById } from "@/features/invoices/queries";
 import { getMembershipForSlug } from "@/features/organizations/queries";
 import { DeleteForm } from "./delete-form";
 import { ExtractionPanel } from "./extraction-panel";
+import { Reveal } from "../../../reveal";
 
 export const metadata: Metadata = { title: "Invoice details" };
 
 export default function InvoiceDetailPage({ params }: PageProps<"/[orgSlug]/invoices/[invoiceId]">) {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-6 py-12">
-      <Suspense fallback={<p className="text-zinc-500 dark:text-zinc-400">Loading...</p>}>
+      <Suspense fallback={<p className="text-muted">Loading...</p>}>
         <InvoiceDetail params={params} />
       </Suspense>
     </main>
@@ -44,8 +45,8 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
   ];
 
   return (
-    <>
-      <Link href={`/${orgSlug}/invoices`} className="text-sm underline">
+    <Reveal className="flex flex-col gap-6">
+      <Link href={`/${orgSlug}/invoices`} className="text-link self-start text-sm">
         All invoices
       </Link>
       {/* An untrusted file name, shown as plain text. */}
@@ -58,15 +59,15 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
         <a
           href={`/${orgSlug}/invoices/${invoice.id}/download`}
           data-testid="download-link"
-          className="inline-block rounded-md bg-black px-4 py-2 text-sm font-medium text-white dark:bg-white dark:text-black"
+          className="btn-secondary"
         >
           Download original
         </a>
       </div>
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm" data-testid="invoice-details">
+      <dl className="card grid grid-cols-[max-content_1fr] gap-x-6 gap-y-3 text-sm" data-testid="invoice-details">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
-            <dt className="font-medium">{label}</dt>
+            <dt className="text-muted">{label}</dt>
             <dd className="break-all">{value}</dd>
           </div>
         ))}
@@ -74,6 +75,6 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
       <ExtractionPanel orgSlug={membership.org.slug} invoiceId={invoice.id} runs={runs} />
       {/* Only owners and admins are offered delete; the action and the database check the role again. */}
       {canDeleteInvoice(membership.role) && <DeleteForm orgSlug={membership.org.slug} invoiceId={invoice.id} />}
-    </>
+    </Reveal>
   );
 }

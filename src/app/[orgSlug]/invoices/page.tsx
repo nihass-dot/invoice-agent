@@ -8,6 +8,7 @@ import { getInvoicePage } from "@/features/invoices/queries";
 import { invoiceIdSchema } from "@/features/invoices/schema";
 import { getMembershipForSlug } from "@/features/organizations/queries";
 import { UploadForm } from "./upload-form";
+import { Reveal } from "../../reveal";
 
 export const metadata: Metadata = { title: "Invoices" };
 
@@ -17,7 +18,7 @@ export default function InvoicesPage({ params, searchParams }: PageProps<"/[orgS
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-6 py-12">
       <h1 className="text-3xl font-semibold tracking-tight">Invoices</h1>
-      <Suspense fallback={<p className="text-zinc-500 dark:text-zinc-400">Loading...</p>}>
+      <Suspense fallback={<p className="text-muted">Loading...</p>}>
         <InvoiceList params={params} searchParams={searchParams} />
       </Suspense>
     </main>
@@ -47,7 +48,7 @@ async function InvoiceList({
   const showLeftover = notice === "file_left" && leftoverRef.success && canDeleteInvoice(membership.role);
 
   return (
-    <>
+    <Reveal className="flex flex-col gap-8">
       {showLeftover && (
         <p role="alert" className="rounded-md border border-amber-700 p-3 text-sm" data-testid="file-left-notice">
           The invoice was deleted, but its file could not be removed from storage and is still stored. It no longer
@@ -58,20 +59,20 @@ async function InvoiceList({
           .
         </p>
       )}
-      <section className="flex flex-col gap-3" aria-labelledby="upload-heading">
+      <section className="card flex flex-col gap-3" aria-labelledby="upload-heading">
         <h2 id="upload-heading" className="text-xl font-semibold">
           Upload an invoice
         </h2>
         <UploadForm orgSlug={membership.org.slug} />
       </section>
 
-      <section className="flex flex-col gap-3" aria-labelledby="list-heading">
+      <section className="card flex flex-col gap-3" aria-labelledby="list-heading">
         <h2 id="list-heading" className="text-xl font-semibold">
-          All invoices <span className="text-base font-normal text-zinc-500 dark:text-zinc-400">({list.total})</span>
+          All invoices <span className="text-base font-normal text-muted">({list.total})</span>
         </h2>
 
         {list.rows.length === 0 ? (
-          <p className="text-zinc-600 dark:text-zinc-400" data-testid="no-invoices">
+          <p className="text-muted" data-testid="no-invoices">
             No invoices yet. Upload the first one above.
           </p>
         ) : (
@@ -79,7 +80,7 @@ async function InvoiceList({
             <table className="w-full text-left text-sm" data-testid="invoice-table">
               <caption className="sr-only">Invoices of this organization, newest first</caption>
               <thead>
-                <tr className="border-b border-zinc-200 dark:border-zinc-800">
+                <tr className="border-b border-line">
                   <th scope="col" className="py-2 pr-4 font-medium">File</th>
                   <th scope="col" className="py-2 pr-4 font-medium">Type</th>
                   <th scope="col" className="py-2 pr-4 font-medium">Size</th>
@@ -88,12 +89,12 @@ async function InvoiceList({
                   <th scope="col" className="py-2 font-medium">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+              <tbody className="divide-y divide-line">
                 {list.rows.map((invoice) => (
                   <tr key={invoice.id} data-testid="invoice-row">
                     <td className="py-2 pr-4">
                       {/* File names are untrusted text: React escapes them, so HTML in a name shows as text. */}
-                      <Link href={`/${orgSlug}/invoices/${invoice.id}`} className="font-medium underline break-all">
+                      <Link href={`/${orgSlug}/invoices/${invoice.id}`} className="font-medium text-link break-all">
                         {invoice.fileName}
                       </Link>
                     </td>
@@ -101,7 +102,9 @@ async function InvoiceList({
                     <td className="py-2 pr-4">{formatBytes(invoice.sizeBytes)}</td>
                     <td className="py-2 pr-4">{invoice.uploaderEmail ?? "Former member"}</td>
                     <td className="py-2 pr-4">{formatUploadedAt(invoice.uploadedAt)}</td>
-                    <td className="py-2">{invoice.status}</td>
+                    <td className="py-2">
+                      <span className="badge">{invoice.status}</span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -112,7 +115,7 @@ async function InvoiceList({
         {(list.hasPrevious || list.hasNext) && (
           <nav aria-label="Pages" className="flex items-center justify-between text-sm">
             {list.hasPrevious ? (
-              <Link href={href(list.page - 1)} className="underline">
+              <Link href={href(list.page - 1)} className="text-link">
                 Previous
               </Link>
             ) : (
@@ -122,7 +125,7 @@ async function InvoiceList({
               Page {list.page} of {list.totalPages}
             </span>
             {list.hasNext ? (
-              <Link href={href(list.page + 1)} className="underline">
+              <Link href={href(list.page + 1)} className="text-link">
                 Next
               </Link>
             ) : (
@@ -131,6 +134,6 @@ async function InvoiceList({
           </nav>
         )}
       </section>
-    </>
+    </Reveal>
   );
 }

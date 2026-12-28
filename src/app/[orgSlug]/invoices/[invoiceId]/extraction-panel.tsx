@@ -59,15 +59,15 @@ export function ExtractionPanel({
   const used = countedRuns(runs);
 
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="extraction-heading" data-testid="extraction-panel">
+    <section className="card flex flex-col gap-4" aria-labelledby="extraction-heading" data-testid="extraction-panel">
       <h2 id="extraction-heading" className="text-xl font-semibold tracking-tight">
         Extraction
       </h2>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+      <p className="text-sm text-muted">
         An AI reads the invoice and fills in the details below. It can be wrong: check them against the original.
       </p>
       <ExtractionForm orgSlug={orgSlug} invoiceId={invoiceId} hasRuns={runs.length > 0} />
-      <p className="text-xs text-zinc-600 dark:text-zinc-400" data-testid="extraction-count">
+      <p className="text-xs text-muted" data-testid="extraction-count">
         {Math.min(used, MAX_COUNTED_RUNS)} of {MAX_COUNTED_RUNS} readings used for this invoice.
       </p>
 
@@ -75,7 +75,7 @@ export function ExtractionPanel({
         <div className="flex flex-col gap-3" data-testid="extraction-result">
           <h3 className="text-base font-medium">
             Latest reading{" "}
-            <span className="text-sm font-normal text-zinc-600 dark:text-zinc-400">
+            <span className="text-sm font-normal text-muted">
               ({formatUploadedAt(latest.finishedAt ?? latest.startedAt)})
             </span>
           </h3>
@@ -99,10 +99,10 @@ export function ExtractionPanel({
                   {/* Text from the file: plain text only, and long unbroken strings may not stretch the page. */}
                   <dd className="break-all">
                     <span data-testid={`field-${name}-value`}>
-                      {value ?? <span className="text-zinc-600 dark:text-zinc-400">Not found</span>}
+                      {value ?? <span className="text-muted">Not found</span>}
                     </span>
                     {value !== null && confidence && (
-                      <span className="text-zinc-600 dark:text-zinc-400">
+                      <span className="text-muted">
                         {" ("}
                         <span data-testid={`field-${name}-confidence`}>{confidence} sure</span>
                         {")"}
@@ -116,7 +116,7 @@ export function ExtractionPanel({
           <p className="text-sm" data-testid="extraction-overall">
             Overall confidence: {formatConfidence(latest.overallConfidence) ?? "unknown"}
           </p>
-          <p className="text-xs text-zinc-600 dark:text-zinc-400" data-testid="extraction-provenance">
+          <p className="text-xs text-muted" data-testid="extraction-provenance">
             Read by {latest.provider ?? "unknown"} ({latest.model ?? "unknown model"}), prompt {latest.promptVersion ?? "unknown"},{" "}
             {latest.usedVision ? "by looking at the image" : "from the file's text"}, {latest.inputTokens ?? 0} tokens in and{" "}
             {latest.outputTokens ?? 0} out
@@ -136,18 +136,18 @@ export function ExtractionPanel({
           <h3 className="text-base font-medium">History</h3>
           <ol className="flex flex-col gap-2 text-sm" data-testid="extraction-history">
             {runs.map((run) => (
-              <li key={run.id} className="flex flex-col gap-0.5 border-l-2 border-zinc-300 pl-3 dark:border-zinc-700" data-testid="extraction-run" data-status={run.status}>
+              <li key={run.id} className="flex flex-col gap-0.5 border-l-2 border-line pl-3" data-testid="extraction-run" data-status={run.status}>
                 <span>
                   <span className="font-medium" data-testid="extraction-run-status">
                     {STATUS_LABELS[run.status]}
                   </span>{" "}
-                  <span className="text-zinc-600 dark:text-zinc-400">started {formatUploadedAt(run.startedAt)}</span>
+                  <span className="text-muted">started {formatUploadedAt(run.startedAt)}</span>
                 </span>
                 {run.status === "failed" && (
                   <span data-testid="extraction-run-message">{failedRunMessage(run.errorCode)}</span>
                 )}
                 {run.status === "running" && (
-                  <span className="text-zinc-600 dark:text-zinc-400">
+                  <span className="text-muted">
                     Still reading. A reading that has not finished after five minutes is stopped.
                   </span>
                 )}
