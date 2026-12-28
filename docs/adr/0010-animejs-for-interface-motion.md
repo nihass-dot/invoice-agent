@@ -1,6 +1,6 @@
 # 0010 anime.js for interface motion
 
-- Status: accepted
+- Status: superseded by 0011
 
 ## Context
 Spec 009 wants a short staggered entrance on pages. The owner suggested a list of UI libraries, all to be free.

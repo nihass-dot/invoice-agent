@@ -9,6 +9,7 @@ import {
 import { failedRunMessage, problemMessage, STATUS_LABELS } from "@/features/extractions/messages";
 import type { ExtractionRun } from "@/features/extractions/service";
 import { formatUploadedAt } from "@/features/invoices/format";
+import StatusMark from "@/vendor/react-bits/StatusMark";
 import { ExtractionForm } from "./extraction-form";
 
 const FIELD_ROWS = [
@@ -40,6 +41,18 @@ function fieldValue(run: ExtractionRun, name: (typeof FIELD_ROWS)[number][0]): s
   }
 }
 
+const RUN_MARKS = { running: "running", succeeded: "done", needs_review: "pending", failed: "failed" } as const;
+
+/** The confidence as a bar. Decoration: the percentage beside it says the same. */
+function SureBar({ sure }: { sure: number | null | undefined }) {
+  const share = Math.min(1, Math.max(0, sure ?? 0));
+  return (
+    <span aria-hidden="true" className="mt-1 block h-1.5 max-w-48 overflow-hidden rounded-full bg-soft">
+      <span className={`block h-full rounded-full ${share < 0.7 ? "bg-carbon" : "bg-approve"}`} style={{ width: `${share * 100}%` }} />
+    </span>
+  );
+}
+
 /**
  * What the agent read from the invoice, with how sure it was and where the answer came from. Everything in a run came
  * from the content of an uploaded file, so it is untrusted: it is only ever rendered as text, and a stored problem word
@@ -59,7 +72,7 @@ export function ExtractionPanel({
   const used = countedRuns(runs);
 
   return (
-    <section className="card flex flex-col gap-4" aria-labelledby="extraction-heading" data-testid="extraction-panel">
+    <section className="card copies mr-3.5 flex flex-col gap-4" aria-labelledby="extraction-heading" data-testid="extraction-panel">
       <h2 id="extraction-heading" className="text-xl font-semibold tracking-tight">
         Extraction
       </h2>
@@ -80,7 +93,7 @@ export function ExtractionPanel({
             </span>
           </h3>
           {latest.problems.length > 0 && (
-            <div role="group" aria-label="Problems found" className="rounded-md border border-amber-600 p-3 text-sm">
+            <div role="group" aria-label="Problems found" className="rounded-md bg-carbon p-3 text-sm text-on-accent">
               <p className="font-medium">{STATUS_LABELS.needs_review}</p>
               <ul className="list-disc pl-5" data-testid="extraction-problems">
                 {latest.problems.map((problem, index) => (
@@ -108,6 +121,7 @@ export function ExtractionPanel({
                         {")"}
                       </span>
                     )}
+                    {value !== null && confidence && <SureBar sure={latest.confidence[name]} />}
                   </dd>
                 </div>
               );
@@ -137,7 +151,10 @@ export function ExtractionPanel({
           <ol className="flex flex-col gap-2 text-sm" data-testid="extraction-history">
             {runs.map((run) => (
               <li key={run.id} className="flex flex-col gap-0.5 border-l-2 border-line pl-3" data-testid="extraction-run" data-status={run.status}>
-                <span>
+                <span className="flex flex-wrap items-center gap-x-1.5">
+                  <span aria-hidden="true" className="flex">
+                    <StatusMark status={RUN_MARKS[run.status]} size={18} doneColor="var(--approve)" errorColor="var(--danger)" />
+                  </span>
                   <span className="font-medium" data-testid="extraction-run-status">
                     {STATUS_LABELS[run.status]}
                   </span>{" "}
