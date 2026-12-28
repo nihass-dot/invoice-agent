@@ -52,7 +52,7 @@ export function RoleForm({
         name="role"
         defaultValue={current}
         aria-label={`Role for ${email}`}
-        className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm text-black dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+        className="input py-1 text-sm"
       >
         {options.map((role) => (
           <option key={role} value={role}>
@@ -64,7 +64,7 @@ export function RoleForm({
         type="submit"
         disabled={pending}
         aria-label={`Save role for ${email}`}
-        className="rounded-md border border-zinc-300 px-2 py-1 text-sm disabled:opacity-60 dark:border-zinc-700"
+        className="btn-secondary py-1"
       >
         {pending ? "Saving..." : "Save"}
       </button>

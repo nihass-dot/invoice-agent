@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Approval Desk",
+  title: { default: "Approval Desk", template: "%s, Approval Desk" },
   description: "Invoice approvals with AI agents and durable workflows.",
 };
 

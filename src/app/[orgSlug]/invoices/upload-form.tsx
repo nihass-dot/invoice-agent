@@ -48,6 +48,13 @@ export function UploadForm({ orgSlug }: { orgSlug: string }) {
   useEffect(() => {
     if (keyInput.current) keyInput.current.value = "";
   }, [state]);
+  // The button is disabled while uploading, which drops keyboard focus to the page. Give it back once answered.
+  const submitButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!pending && state.status !== "idle" && document.activeElement === document.body) {
+      submitButton.current?.focus();
+    }
+  }, [state, pending]);
   const hasError = tooLarge || answer.status === "error";
 
   return (
@@ -75,14 +82,15 @@ export function UploadForm({ orgSlug }: { orgSlug: string }) {
             setTooLarge((event.target.files?.[0]?.size ?? 0) > MAX_INVOICE_BYTES);
             setAnswerIsStale(true);
           }}
-          className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-base text-black dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+          className="input file:mr-3 file:rounded-md file:border-0 file:bg-soft file:px-3 file:py-1 file:text-sm file:font-medium file:text-link"
         />
       </label>
       <div>
         <button
+          ref={submitButton}
           type="submit"
           disabled={pending || tooLarge}
-          className="rounded-md bg-black px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black"
+          className="btn-primary"
         >
           {pending ? "Uploading..." : "Upload invoice"}
         </button>
@@ -98,14 +106,14 @@ export function UploadForm({ orgSlug }: { orgSlug: string }) {
         )}
         {answer.status === "error" && (
           <p id={ERROR_ID} role="alert" className="text-red-700 dark:text-red-400" data-testid="upload-error">
-            {answer.message} <span className="text-zinc-600 dark:text-zinc-400">The file was cleared from the form.</span>
+            {answer.message} <span className="text-muted">The file was cleared from the form.</span>
           </p>
         )}
         {answer.status === "duplicate" && (
           <p role="alert" className="text-amber-800 dark:text-amber-300" data-testid="upload-duplicate">
             {answer.message}{" "}
             {answer.invoiceId && (
-              <Link href={`/${orgSlug}/invoices/${answer.invoiceId}`} className="underline">
+              <Link href={`/${orgSlug}/invoices/${answer.invoiceId}`} className="text-link">
                 View the existing invoice
               </Link>
             )}
@@ -114,7 +122,7 @@ export function UploadForm({ orgSlug }: { orgSlug: string }) {
         {answer.status === "done" && (
           <p role="status" className="text-green-800 dark:text-green-400" data-testid="upload-done">
             Invoice uploaded.{" "}
-            <Link href={`/${orgSlug}/invoices/${answer.invoiceId}`} className="underline">
+            <Link href={`/${orgSlug}/invoices/${answer.invoiceId}`} className="text-link">
               View it
             </Link>
           </p>

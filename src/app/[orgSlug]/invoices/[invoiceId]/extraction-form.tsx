@@ -42,7 +42,7 @@ export function ExtractionForm({ orgSlug, invoiceId, hasRuns }: { orgSlug: strin
             if (pending) event.preventDefault();
           }}
           data-testid="extract-button"
-          className="rounded-md bg-black px-4 py-2 text-sm font-medium text-white aria-disabled:opacity-50 dark:bg-white dark:text-black"
+          className="btn-primary"
         >
           {hasRuns ? "Read again" : "Read this invoice"}
         </button>

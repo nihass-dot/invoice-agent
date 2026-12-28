@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { signOutAction } from "@/features/auth/actions";
@@ -5,6 +6,9 @@ import Link from "next/link";
 import { getCurrentUser } from "@/features/auth/queries";
 import { getMyOrganizations } from "@/features/organizations/queries";
 import { CreateOrgForm } from "./create-org-form";
+import { Reveal } from "../reveal";
+
+export const metadata: Metadata = { title: "Organizations" };
 
 // Landing page after sign-in: create your first organization.
 //
@@ -13,10 +17,12 @@ import { CreateOrgForm } from "./create-org-form";
 // nothing that implies who is signed in.
 export default function OnboardingPage() {
   return (
-    <main className="mx-auto flex min-h-full max-w-md flex-1 flex-col justify-center gap-4 px-6 py-24">
-      <Suspense fallback={<p className="text-zinc-500">Loading...</p>}>
+    <main className="backdrop flex flex-1 flex-col items-center justify-center px-6 py-16">
+      <Reveal className="card flex w-full max-w-md flex-col gap-5 p-8">
+      <Suspense fallback={<p className="text-muted">Loading...</p>}>
         <SignedInContent />
       </Suspense>
+      </Reveal>
     </main>
   );
 }
@@ -39,10 +45,10 @@ async function SignedInContent() {
           <ul className="flex flex-col gap-1" data-testid="my-organizations">
             {organizations.map(({ org, role }) => (
               <li key={org.id}>
-                <Link href={`/${org.slug}`} className="underline">
+                <Link href={`/${org.slug}`} className="text-link">
                   {org.name}
                 </Link>{" "}
-                <span className="text-sm text-zinc-500">{role}</span>
+                <span className="text-sm text-muted">{role}</span>
               </li>
             ))}
           </ul>
@@ -51,14 +57,14 @@ async function SignedInContent() {
       <h1 className="text-3xl font-semibold tracking-tight">
         {organizations.length > 0 ? "Create another organization" : "Create your organization"}
       </h1>
-      <p className="text-zinc-600 dark:text-zinc-400">
+      <p className="text-muted">
         Signed in as <strong data-testid="signed-in-email">{user.email}</strong>
       </p>
       <CreateOrgForm />
       <form action={signOutAction}>
         <button
           type="submit"
-          className="rounded-md border border-zinc-300 px-4 py-2 font-medium dark:border-zinc-700"
+          className="btn-secondary w-full"
         >
           Sign out
         </button>
