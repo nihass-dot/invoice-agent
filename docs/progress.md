@@ -195,3 +195,4 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - `e2e/navigation.spec.ts` covers the menu, focus after upload, page titles and the current section (issue #57).
 - Signed-in pages checked in light and dark at 360 to 1280 px (issue #55): lowest text contrast 5.7 to 1, nothing cut off.
 - The invoice list and invoice page show the same reading states as the dashboard, not the stored `uploaded`.
+- Technical details are closed by default; one date style and one set of role names; an only owner is told they cannot leave.

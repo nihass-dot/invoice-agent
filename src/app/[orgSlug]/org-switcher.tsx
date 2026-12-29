@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { DismissibleDetails } from "./dismissible-details";
 import { getMyOrganizations } from "@/features/organizations/queries";
+import { ROLE_LABELS } from "@/features/organizations/roles";
 
 /**
  * Lists the signed-in user's own organizations (and nobody else's) so they can move between them.
@@ -23,7 +24,7 @@ export async function OrgSwitcher({ currentSlug }: { currentSlug: string }) {
               className="flex items-center justify-between gap-4 rounded px-2 py-1 text-sm hover:bg-soft aria-[current=page]:font-semibold"
             >
               <span>{org.name}</span>
-              <span className="text-xs text-muted">{role}</span>
+              <span className="text-xs text-muted">{ROLE_LABELS[role]}</span>
             </Link>
           </li>
         ))}

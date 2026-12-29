@@ -17,7 +17,7 @@ test.describe("invitations", () => {
   test("an owner creates an invitation, copies the link once, and revokes it", async ({ page }) => {
     await signInNewUser(page, "inviter");
     await createOrganization(page, uniqueOrgName("Inviters"));
-    await expect(page.getByTestId("org-role")).toHaveText("owner");
+    await expect(page.getByTestId("org-role")).toHaveText("Owner");
     await openMembersPage(page);
     await expect(page.getByTestId("no-pending")).toBeVisible();
 
@@ -34,7 +34,7 @@ test.describe("invitations", () => {
     // It is listed as pending (with its role and expiry) and the form is ready for the next one.
     const pending = page.getByTestId("pending-list");
     await expect(pending).toContainText(invitee);
-    await expect(pending).toContainText("approver");
+    await expect(pending).toContainText("Approver");
     await expect(pending).toContainText("expires");
 
     // Gone after a reload: the page never receives the raw token again.
@@ -62,7 +62,7 @@ test.describe("invitations", () => {
 
     const rows = page.getByTestId("pending-list").getByRole("listitem");
     await expect(rows).toHaveCount(1);
-    await expect(rows.first()).toContainText("admin");
+    await expect(rows.first()).toContainText("Admin");
   });
 
   test("cannot invite someone who is already a member, and rejects a bad email", async ({ page }) => {

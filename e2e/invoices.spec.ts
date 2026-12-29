@@ -13,7 +13,7 @@ function pdf(name: string, size = 400) {
 async function ownerWithOrg(browser: Parameters<typeof newSignedInUser>[0]) {
   const owner = await newSignedInUser(browser, "invoicer");
   await createOrganization(owner.page, uniqueOrgName("Billing"));
-  await expect(owner.page.getByTestId("org-role")).toHaveText("owner");
+  await expect(owner.page.getByTestId("org-role")).toHaveText("Owner");
   await owner.page.getByRole("link", { name: "Invoices" }).click();
   await expect(owner.page.getByRole("heading", { name: "Invoices", level: 1 })).toBeVisible();
   return owner;
@@ -47,7 +47,10 @@ test.describe("invoices", () => {
 
     await row.getByRole("link", { name: "March supplier.pdf" }).click();
     await expect(owner.page.getByTestId("invoice-name")).toHaveText("March supplier.pdf");
-    await expect(owner.page.getByTestId("invoice-details")).toContainText("SHA-256");
+    const technical = owner.page.getByTestId("technical-details");
+    await expect(technical.getByText("SHA-256")).toBeHidden();
+    await technical.getByText("Technical details").click();
+    await expect(technical.getByText("SHA-256")).toBeVisible();
   });
 
   test("a text file renamed to .pdf is refused with a message and nothing is listed", async ({ browser }) => {

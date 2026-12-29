@@ -34,7 +34,7 @@ organizations they are members of. This is the tenancy foundation every later fe
 - Creating a second pending invitation for the same org and email: the earlier one is revoked and replaced.
 - Accepting an expired, revoked, or already-used invitation: clear error, no membership created.
 - Signed in with a different email than the invited one: clear error that names the invited email domain only, not the full address.
-- The last owner tries to leave, be removed, or be demoted: blocked with an explanation.
+- The last owner tries to leave, be removed, or be demoted: blocked with an explanation. The members page tells an only owner so up front and offers no leave button.
 - Two organizations generate the same slug: append a short random suffix.
 - Magic link opened on another device or after expiry: show a friendly "request a new link" page.
 - A user opens the link for an organization they are already in: redirect into the organization.

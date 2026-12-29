@@ -2,8 +2,8 @@ import {
   countedRuns,
   formatConfidence,
   formatDay,
-  formatDuration,
   formatMoney,
+  latestResult,
   MAX_COUNTED_RUNS,
 } from "@/features/extractions/format";
 import { failedRunMessage, problemMessage, STATUS_LABELS } from "@/features/extractions/messages";
@@ -54,7 +54,7 @@ function SureBar({ sure }: { sure: number | null | undefined }) {
 }
 
 /**
- * What the agent read from the invoice, with how sure it was and where the answer came from. Everything in a run came
+ * What the agent read from the invoice, with how sure it was. Everything in a run came
  * from the content of an uploaded file, so it is untrusted: it is only ever rendered as text, and a stored problem word
  * is shown through a fixed lookup, never as it is stored.
  */
@@ -68,7 +68,7 @@ export function ExtractionPanel({
   /** Newest first. */
   runs: ExtractionRun[];
 }) {
-  const latest = runs.find((run) => run.status === "succeeded" || run.status === "needs_review");
+  const latest = latestResult(runs);
   const used = countedRuns(runs);
 
   return (
@@ -129,12 +129,6 @@ export function ExtractionPanel({
           </dl>
           <p className="text-sm" data-testid="extraction-overall">
             Overall confidence: {formatConfidence(latest.overallConfidence) ?? "unknown"}
-          </p>
-          <p className="text-xs text-muted" data-testid="extraction-provenance">
-            Read by {latest.provider ?? "unknown"} ({latest.model ?? "unknown model"}), prompt {latest.promptVersion ?? "unknown"},{" "}
-            {latest.usedVision ? "by looking at the image" : "from the file's text"}, {latest.inputTokens ?? 0} tokens in and{" "}
-            {latest.outputTokens ?? 0} out
-            {formatDuration(latest.durationMs) ? `, ${formatDuration(latest.durationMs)}` : ""}.
           </p>
         </div>
       ) : (

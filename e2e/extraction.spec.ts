@@ -15,7 +15,7 @@ function readablePdf(name: string, mode?: "hostile" | "negative" | "unavailable"
 async function ownerWithInvoice(browser: Parameters<typeof newSignedInUser>[0], file: ReturnType<typeof readablePdf>) {
   const owner = await newSignedInUser(browser, "reader");
   await createOrganization(owner.page, uniqueOrgName("Reading"));
-  await expect(owner.page.getByTestId("org-role")).toHaveText("owner");
+  await expect(owner.page.getByTestId("org-role")).toHaveText("Owner");
   await owner.page.getByRole("link", { name: "Invoices" }).click();
   await owner.page.getByLabel(/Invoice file/).setInputFiles(file);
   await owner.page.getByRole("button", { name: "Upload invoice" }).click();
@@ -124,7 +124,7 @@ test.describe("invoice extraction panel", () => {
 
     const outsider = await newSignedInUser(browser, "outsider");
     await createOrganization(outsider.page, uniqueOrgName("Other"));
-    await expect(outsider.page.getByTestId("org-role")).toHaveText("owner");
+    await expect(outsider.page.getByTestId("org-role")).toHaveText("Owner");
     await outsider.page.goto(owner.detailPath);
     await expect(outsider.page.getByRole("heading", { name: "Page not found" })).toBeVisible();
     await expect(outsider.page.getByTestId("extraction-panel")).toHaveCount(0);

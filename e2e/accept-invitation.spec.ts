@@ -7,7 +7,7 @@ import { uniqueEmail, waitForMagicLink } from "./helpers/mailpit";
 async function ownerWithOrg(browser: Browser) {
   const owner = await newSignedInUser(browser, "host");
   await createOrganization(owner.page, uniqueOrgName("Hosts"));
-  await expect(owner.page.getByTestId("org-role")).toHaveText("owner");
+  await expect(owner.page.getByTestId("org-role")).toHaveText("Owner");
   const orgPath = new URL(owner.page.url()).pathname;
   await owner.page.getByRole("link", { name: "Members" }).click();
   await expect(owner.page.getByRole("heading", { name: "Members" })).toBeVisible();
@@ -49,7 +49,7 @@ test.describe("accepting an invitation", () => {
 
     // Inside the organization with the invited role.
     await expect(page).toHaveURL(new RegExp(`${owner.orgPath}$`));
-    await expect(page.getByTestId("org-role")).toHaveText("approver");
+    await expect(page.getByTestId("org-role")).toHaveText("Approver");
 
     // Opening the link again does not create anything: it was used.
     await page.goto(link);

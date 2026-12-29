@@ -7,6 +7,7 @@ import {
   removeMemberAction,
 } from "@/features/members/actions";
 import { initialMemberActionState } from "@/features/members/types";
+import { ROLE_LABELS } from "@/features/organizations/roles";
 import type { OrgRole } from "@/features/organizations/service";
 
 function ErrorText({ message }: { message: string }) {
@@ -56,7 +57,7 @@ export function RoleForm({
       >
         {options.map((role) => (
           <option key={role} value={role}>
-            {role}
+            {ROLE_LABELS[role]}
           </option>
         ))}
       </select>

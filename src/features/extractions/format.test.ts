@@ -1,8 +1,17 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { countedRuns, formatConfidence, formatDay, formatDuration, formatMoney } from "./format";
+import { countedRuns, formatConfidence, formatDay, formatDuration, formatMoney, latestResult } from "./format";
 import { EXTRACTION_MESSAGES, failedRunMessage, problemMessage, PROBLEM_MESSAGES, UNKNOWN_PROBLEM_MESSAGE } from "./messages";
+
+describe("latestResult", () => {
+  it("is the newest reading with an answer: failed and running attempts are passed over", () => {
+    const run = (id: number, status: "running" | "failed" | "needs_review" | "succeeded") => ({ id, status });
+    expect(latestResult([run(4, "running"), run(3, "failed"), run(2, "needs_review"), run(1, "succeeded")])?.id).toBe(2);
+    expect(latestResult([run(1, "failed")])).toBeUndefined();
+    expect(latestResult([])).toBeUndefined();
+  });
+});
 
 describe("formatMoney", () => {
   it("uses the currency's own number of decimals", () => {

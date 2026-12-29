@@ -11,6 +11,7 @@ import { getInvoiceById } from "@/features/invoices/queries";
 import { getMembershipForSlug } from "@/features/organizations/queries";
 import { DeleteForm } from "./delete-form";
 import { ExtractionPanel } from "./extraction-panel";
+import { TechnicalDetails } from "./technical-details";
 import { Reveal } from "../../../reveal";
 
 export const metadata: Metadata = { title: "Invoice details" };
@@ -43,7 +44,6 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
     ["Uploaded by", invoice.uploaderEmail ?? "Former member"],
     ["Uploaded", formatUploadedAt(invoice.uploadedAt)],
     ["Status", STATE_LABELS[getInvoiceState(runs)]],
-    ["SHA-256", invoice.sha256],
   ];
 
   return (
@@ -75,6 +75,7 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
         ))}
       </dl>
       <ExtractionPanel orgSlug={membership.org.slug} invoiceId={invoice.id} runs={runs} />
+      <TechnicalDetails sha256={invoice.sha256} runs={runs} />
       {/* Only owners and admins are offered delete; the action and the database check the role again. */}
       {canDeleteInvoice(membership.role) && <DeleteForm orgSlug={membership.org.slug} invoiceId={invoice.id} />}
     </Reveal>
