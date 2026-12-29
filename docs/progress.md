@@ -175,6 +175,8 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 
 ## Decisions log
 - No ORM: `supabase-js` + generated types (ADR 0002)
+- A page finds your membership in the one list of your organizations that the menu also uses, so memberships are read
+  once per page load (issue #58)
 - Magic-link sign-in only; invitations are copy-link, no outbound email in MVP (spec 001)
 - Invitation accept requires the signed-in email to match the invited email
 - GitHub for hosting and CI
