@@ -1,0 +1,62 @@
+document:
+  dsl: 1.0.0
+  taskQueue: spike-zigflow
+  workflowType: spike-two-waits
+  version: 0.0.1
+  title: Wait, escalate when it is late, then keep waiting for the same signal
+  metadata:
+    activityOptions:
+      startToCloseTimeout:
+        seconds: 5
+      retryPolicy:
+        initialInterval:
+          milliseconds: 200
+        maximumAttempts: 3
+do:
+  - beforeDue:
+      try:
+        - first:
+            metadata:
+              timeout: 3s
+            listen:
+              to:
+                one:
+                  with:
+                    id: decision
+                    type: signal
+        - early:
+            set:
+              outcome: ${ $data.first.decision }
+      catch:
+        do:
+          - escalate:
+              call: http
+              with:
+                method: post
+                endpoint: ${ $env.STUB_URL + "/escalate" }
+                headers:
+                  authorization: ${ "Bearer " + $env.STUB_TOKEN }
+                body:
+                  id: ${ $input.id }
+          - late:
+              set:
+                outcome: overdue
+  - check:
+      switch:
+        - done:
+            when: ${ $output.outcome != "overdue" }
+            then: end
+        - default:
+            then: continue
+  - second:
+      metadata:
+        timeout: 10s
+      listen:
+        to:
+          one:
+            with:
+              id: decision
+              type: signal
+  - finished:
+      set:
+        outcome: ${ $data.second.decision }

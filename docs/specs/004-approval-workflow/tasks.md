@@ -5,7 +5,7 @@ Resolve the spec's open questions (status `reviewed`) before starting T1. T1 is 
 later task starts only after T1 has named, for each of the five capabilities, what runs in Zigflow and what runs in the
 Temporal SDK.
 
-- [ ] **T1: Spike: what Zigflow can do (no product code)**
+- [x] **T1: Spike: what Zigflow can do (no product code)**
   - Install the Temporal CLI and Zigflow locally; read the current Zigflow documentation and its schema first (the
     capability list in this spec is a hypothesis). Build `workflows/spike/` with one small workflow: an HTTP call to a
     stub server, a branch on its answer, a wait for a signal, a timer raced against that signal, and a compensation step
@@ -18,6 +18,10 @@ Temporal SDK.
     workflow is started with a deterministic id; whether the same signal sent twice is harmless; how a workflow is
     validated in CI without running it. ADR 0003 is accepted or amended, and ADR 0007 is accepted or revised from what
     was learned. The spike files stay under `workflows/spike/` with a README.
+  - Result (2026-12-30): `approve-invoice` uses the Temporal TypeScript SDK. For the later tasks: T4 builds the steps as
+    functions the worker calls (no HTTP endpoints, no activity secret); T5 to T7 write the workflow in
+    `services/bridge/src/workflows/`; deadlines are fixed once, never chained; the CI check is type checking plus a
+    bundle of the workflow code.
 - [ ] **T2: Database: statuses, tables, user-facing functions**
   - Two migrations: the new `invoice_status` values (alone), then `invoice_extractions.recorded_by`, `approval_settings`,
     `approval_runs`, `approval_tasks`, `approval_decisions`, `workflow_outbox`, `ledger_entries`, `audit_log`, RLS,

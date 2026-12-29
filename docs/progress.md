@@ -160,6 +160,9 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       defaults (2026-12-23). T1 is the Zigflow spike (HTTP call, branch, wait for a signal, timer, compensation,
       Temporal SDK fallback), no product code before it.
 
+- [x] 004 T1: spike in `workflows/spike` (issue #40). Zigflow handles straight sequences but can lose a decision when a wait has
+      several deadlines, so `approve-invoice` uses the Temporal TypeScript SDK (ADR 0003, 0007 revised). Next: 004 T2.
+
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
 - [ ] Decide when to create/link the hosted Supabase project (see docs/dev-setup.md checklist)
@@ -187,7 +190,6 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 
 ## Open questions
 - LLM provider for development on free tier
-- Confirm Zigflow capabilities in a spike before relying on it (ADR 0003)
 
 ## UI refresh and accessibility (spec 009)
 - One palette and shared styles in `globals.css`; landing page and copied free components (spec 010, ADR 0011).

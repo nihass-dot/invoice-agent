@@ -1,14 +1,14 @@
 # Approval Desk
 
 Multi-tenant B2B SaaS. Businesses upload invoices; AI agents extract and validate them;
-durable workflows (Temporal, defined in Zigflow YAML) route them through human approval
+durable workflows (Temporal) route them through human approval
 with SLA timers and rollback. Built spec-driven, architecture first, on free tiers.
 
 ## Stack
 - Web: Next.js (App Router, TypeScript) on Vercel/Cloudflare Pages
 - Data/auth/storage: Supabase (Postgres + RLS, Auth, Storage). No ORM: `supabase-js` + generated types
 - Validation: Zod at every boundary
-- Workflows: Temporal, with workflows written in Zigflow YAML (`workflows/`)
+- Workflows: Temporal, written with its TypeScript SDK; Zigflow YAML only for straight sequences (ADR 0003)
 - Agent services: Python + FastAPI (`services/agents/`), called by workflows over HTTP
 - Cache/rate limits/idempotency: Redis (Upstash free or in-cluster)
 - Observability: OpenTelemetry -> Grafana Cloud free

@@ -2,7 +2,7 @@
 
 - Status: reviewed
 - Owner: nihass-dot
-- Related ADRs: 0001 (RLS), 0003 (Temporal and Zigflow, to be confirmed by the T1 spike), 0005 (agent service boundary), 0007 (workflow bridge and trusted recorder, proposed)
+- Related ADRs: 0001 (RLS), 0003 (Temporal; this workflow uses its TypeScript SDK, as the T1 spike showed), 0005 (agent service boundary), 0007 (workflow bridge and trusted recorder)
 - Depends on: spec 002 (invoices), spec 003 (extraction; its interim button is replaced here)
 
 ## Goal

@@ -1,8 +1,12 @@
 # 004 Plan
 
 Written for the draft spec. Items marked "(open question N)" follow the spec's open questions and may change. Anything
-about Zigflow is a hypothesis until the T1 spike confirms it; the plan is built so that only one layer changes if it
-does not.
+about Zigflow was a hypothesis until the T1 spike.
+
+**After the spike (2026-12-30, ADR 0003 and 0007):** the workflow is written with the Temporal TypeScript SDK and its
+worker runs inside the bridge. Wherever this plan says "HTTP activities" or `/activities/...`, read "a function in the
+bridge that the worker calls": same names, same inputs (ids only), same idempotency keys, but no endpoint and no
+activity secret. Nothing else in the plan changes.
 
 ## Approach
 Keep the **decision and its record in Postgres**, and use the workflow engine only to **wait, time and sequence**.

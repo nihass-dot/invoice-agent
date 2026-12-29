@@ -1,0 +1,20 @@
+{
+  "name": "approval-desk-workflow-spike",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Spike for spec 004 T1. Not part of the app.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check": "node sdk/check.mjs",
+    "spike": "node run.mjs"
+  },
+  "dependencies": {
+    "@temporalio/activity": "1.28.0",
+    "@temporalio/client": "1.28.0",
+    "@temporalio/worker": "1.28.0",
+    "@temporalio/workflow": "1.28.0"
+  }
+}

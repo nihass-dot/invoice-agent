@@ -1,0 +1,62 @@
+document:
+  dsl: 1.0.0
+  taskQueue: spike-zigflow
+  workflowType: spike-race
+  version: 0.0.1
+  title: A signal raced against two deadlines that come from the input
+  metadata:
+    activityOptions:
+      startToCloseTimeout:
+        seconds: 5
+      retryPolicy:
+        initialInterval:
+          milliseconds: 200
+        maximumAttempts: 3
+do:
+  - race:
+      fork:
+        compete: true
+        branches:
+          - person:
+              do:
+                - decision:
+                    metadata:
+                      timeout: 1h
+                    listen:
+                      to:
+                        one:
+                          with:
+                            id: decision
+                            type: signal
+                - kept:
+                    set:
+                      outcome: ${ $data.decision.decision }
+          - clock:
+              do:
+                - untilDue:
+                    wait:
+                      until: ${ $input.dueAt }
+                - escalate:
+                    call: http
+                    with:
+                      method: post
+                      endpoint: ${ $env.STUB_URL + "/escalate" }
+                      headers:
+                        authorization: ${ "Bearer " + $env.STUB_TOKEN }
+                      body:
+                        id: ${ $input.id }
+                - untilExpiry:
+                    wait:
+                      until: ${ $input.expiresAt }
+                - expire:
+                    call: http
+                    with:
+                      method: post
+                      endpoint: ${ $env.STUB_URL + "/expire" }
+                      headers:
+                        authorization: ${ "Bearer " + $env.STUB_TOKEN }
+                      body:
+                        id: ${ $input.id }
+                - late:
+                    set:
+                      outcome: expired

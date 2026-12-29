@@ -1,0 +1,110 @@
+document:
+  dsl: 1.0.0
+  taskQueue: spike-zigflow
+  workflowType: spike-approve
+  version: 0.0.1
+  title: Read, branch, wait for a decision with a deadline, post, undo
+  metadata:
+    activityOptions:
+      startToCloseTimeout:
+        seconds: 5
+      retryPolicy:
+        initialInterval:
+          milliseconds: 200
+        maximumAttempts: 3
+do:
+  - read:
+      call: http
+      with:
+        method: post
+        endpoint: ${ $env.STUB_URL + "/read" }
+        headers:
+          authorization: ${ "Bearer " + $env.STUB_TOKEN }
+        body:
+          id: ${ $input.id }
+  # Branching is done with "if", not "switch": a switch may only jump to a nested "do", which runs as a child
+  # workflow, and jumping to any other step hangs (traps/switch-to-step.zigflow.yaml).
+  # A signal is only received here because the listen runs in the workflow itself, not in a fork branch.
+  - human:
+      if: ${ $data.read.route != "auto_approve" }
+      export:
+        as: '${ $context + { decision: .decision } }'
+      try:
+        - decision:
+            metadata:
+              timeout: 12s # A fixed text: an expression is refused (see invalid/).
+            listen:
+              to:
+                one:
+                  with:
+                    id: decision
+                    type: signal
+        - keep:
+            set:
+              decision: ${ $data.decision.decision }
+      catch:
+        do:
+          - expire:
+              call: http
+              with:
+                method: post
+                endpoint: ${ $env.STUB_URL + "/expire" }
+                headers:
+                  authorization: ${ "Bearer " + $env.STUB_TOKEN }
+                body:
+                  id: ${ $input.id }
+          - expired:
+              set:
+                decision: expired
+  - approve:
+      if: ${ $data.read.route == "auto_approve" or $context.decision == "approved" }
+      try:
+        - post:
+            call: http
+            with:
+              method: post
+              endpoint: ${ $env.STUB_URL + "/post" }
+              headers:
+                authorization: ${ "Bearer " + $env.STUB_TOKEN }
+              body:
+                id: ${ $input.id }
+        - finalize:
+            call: http
+            with:
+              method: post
+              endpoint: ${ $env.STUB_URL + "/finalize" }
+              headers:
+                authorization: ${ "Bearer " + $env.STUB_TOKEN }
+              body:
+                id: ${ $input.id }
+        - approved:
+            set:
+              outcome: approved
+      catch:
+        do:
+          - undo:
+              call: http
+              with:
+                method: post
+                endpoint: ${ $env.STUB_URL + "/release" }
+                headers:
+                  authorization: ${ "Bearer " + $env.STUB_TOKEN }
+                body:
+                  id: ${ $input.id }
+          - compensated:
+              set:
+                outcome: needs_attention
+  - release:
+      if: ${ $data.read.route != "auto_approve" and $context.decision != "approved" }
+      call: http
+      with:
+        method: post
+        endpoint: ${ $env.STUB_URL + "/release" }
+        headers:
+          authorization: ${ "Bearer " + $env.STUB_TOKEN }
+        body:
+          id: ${ $input.id }
+  - finished:
+      if: ${ $data.read.route != "auto_approve" and $context.decision != "approved" }
+      set:
+        outcome: ${ $context.decision }

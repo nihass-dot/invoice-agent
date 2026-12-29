@@ -1,7 +1,7 @@
 # Approval Desk
 
 A multi-tenant invoice-approval platform: AI agents extract and validate invoices, and durable
-workflows (Temporal + Zigflow) route them through human approval with SLA escalation and rollback.
+workflows (Temporal) route them through human approval with SLA escalation and rollback.
 
 **Status:** Week 1, planning and scaffolding. See [`docs/progress.md`](docs/progress.md).
 
