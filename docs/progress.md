@@ -170,6 +170,8 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 
 - Integration tests: `npm run test:integration` (needs `npm run db:start`). `src/test/integration.ts` signs real
   users in through the email-link flow using the local inbox; no service-role key is used anywhere.
+- Postman collection for the agent service in `docs/postman/`; `services/agents/tests/test_postman.py` sends its
+  requests, so a contract change that forgets it fails CI (issue #59).
 - With Cache Components the org guard streams, so a non-member gets the not-found UI with HTTP 200 (not 404).
   No organization data is sent; a missing org and a non-member are indistinguishable.
 

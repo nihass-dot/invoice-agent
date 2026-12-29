@@ -1,0 +1,93 @@
+{
+  "info": {
+    "name": "Approval Desk agent service",
+    "description": "The product's only HTTP API with a client outside the browser. Two requests on purpose. Set agentToken as a current value (not exported) to AGENT_SERVICE_TOKEN from your .env.local. The web app itself uses server actions; its two routes (/auth/callback and invoice download) need a browser session and are not here.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "agentUrl",
+      "value": "http://127.0.0.1:8001"
+    },
+    {
+      "key": "agentToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": "{{agentUrl}}/healthz"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('up', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Extract invoice",
+      "request": {
+        "method": "POST",
+        "url": "{{agentUrl}}/v1/extract-invoice",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{agentToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "sample-invoice.png",
+              "contentType": "image/png"
+            },
+            {
+              "key": "expected_sha256",
+              "value": "7fc942ab8fe553485f48d80840515992ec07b4a4fdf9c37b8b7aae4162034861",
+              "type": "text"
+            },
+            {
+              "key": "expected_content_type",
+              "value": "image/png",
+              "type": "text"
+            },
+            {
+              "key": "request_id",
+              "value": "postman-check-1",
+              "type": "text"
+            }
+          ]
+        },
+        "description": "Select sample-invoice.png (next to this collection) if Postman does not find it. For another file, change expected_sha256 and expected_content_type to match."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('has fields', () => pm.expect(pm.response.json()).to.include.keys('fields','confidence','problems','provenance'));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
