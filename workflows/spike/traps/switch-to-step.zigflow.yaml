@@ -1,0 +1,25 @@
+document:
+  dsl: 1.0.0
+  taskQueue: spike-zigflow
+  workflowType: spike-switch-trap
+  version: 0.0.1
+  title: Passes validation, then never finishes, because the target is not a nested do
+  metadata:
+    activityOptions:
+      startToCloseTimeout:
+        seconds: 5
+      retryPolicy:
+        initialInterval:
+          milliseconds: 200
+        maximumAttempts: 3
+do:
+  - route:
+      switch:
+        - auto:
+            when: ${ $input.route == "auto_approve" }
+            then: finish
+        - default:
+            then: continue
+  - finish:
+      set:
+        outcome: auto

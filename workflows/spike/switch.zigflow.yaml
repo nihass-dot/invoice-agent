@@ -1,0 +1,32 @@
+document:
+  dsl: 1.0.0
+  taskQueue: spike-zigflow
+  workflowType: spike-switch
+  version: 0.0.1
+  title: A switch that jumps to a nested do
+  metadata:
+    activityOptions:
+      startToCloseTimeout:
+        seconds: 5
+      retryPolicy:
+        initialInterval:
+          milliseconds: 200
+        maximumAttempts: 3
+do:
+  - route:
+      switch:
+        - auto:
+            when: ${ $input.route == "auto_approve" }
+            then: autoPath
+        - default:
+            then: humanPath
+  - autoPath:
+      do:
+        - auto:
+            set:
+              outcome: auto
+  - humanPath:
+      do:
+        - human:
+            set:
+              outcome: human

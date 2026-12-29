@@ -1,0 +1,24 @@
+document:
+  dsl: 1.0.0
+  taskQueue: spike-zigflow
+  workflowType: spike-invalid
+  version: 0.0.1
+  title: Refused on purpose, a signal wait cannot take its deadline from the input
+  metadata:
+    activityOptions:
+      startToCloseTimeout:
+        seconds: 5
+      retryPolicy:
+        initialInterval:
+          milliseconds: 200
+        maximumAttempts: 3
+do:
+  - decision:
+      metadata:
+        timeout: ${ $input.sla }
+      listen:
+        to:
+          one:
+            with:
+              id: decision
+              type: signal

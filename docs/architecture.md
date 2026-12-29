@@ -4,7 +4,7 @@
 ```
 User ──► Next.js app ──► Supabase (Auth, Postgres+RLS, Storage)
               │
-              └─ starts workflow ─► Temporal ◄─ Zigflow workers (YAML workflows)
+              └─ starts workflow ─► Temporal ◄─ workflow worker (in the bridge)
                                        │ HTTP calls
                                        ▼
                                Agent services (FastAPI + LLM)
@@ -20,7 +20,7 @@ User ──► Next.js app ──► Supabase (Auth, Postgres+RLS, Storage)
 | Database | Tenant data, audit log, RLS | Supabase Postgres |
 | File storage | Uploaded invoices | Supabase Storage |
 | Workflow engine | Durable orchestration, timers, signals | Temporal (self-hosted, own Postgres) |
-| Workflow definitions | Process as YAML | Zigflow |
+| Workflow definitions | The process as code | Temporal TypeScript SDK (ADR 0003) |
 | Agent services | Classify, extract, validate | FastAPI + LLM provider interface |
 | Cache/limits | Idempotency keys, rate limits | Redis |
 | Telemetry | Traces, metrics, logs | OpenTelemetry -> Grafana Cloud |
@@ -36,7 +36,7 @@ UI -> actions/route handlers -> services -> repos -> Supabase
 src/app/           routes only
 src/features/<x>/  components, actions.ts, service.ts, repo.ts, schema.ts, tests
 src/lib/           auth, db client, env, logger, otel, errors
-workflows/         Zigflow YAML
+workflows/         The Zigflow and SDK spike
 services/agents/   FastAPI agent services
 supabase/          migrations, seed, policy tests
 docs/              specs, ADRs, this file
@@ -59,5 +59,5 @@ approvals, audit_log. Every tenant table has `org_id` and RLS.
 - Observability: one trace spans UI action -> workflow -> agent call -> DB write
 
 ## Risks
-- Zigflow is young; keep the option to write a workflow with a Temporal SDK instead
+- Zigflow can lose a decision without an error when a wait has several deadlines, so approvals use the SDK (ADR 0003)
 - Free-tier limits (Supabase pausing, Redis command caps, LLM quotas)

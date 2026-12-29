@@ -1,6 +1,6 @@
 # ADR 0007: A small trusted bridge connects the database to the workflow engine
 
-- Status: accepted for planning on 2026-12-23 (spec 004 reviewed); confirm or revise after the T1 spike
+- Status: accepted (2026-12-23); confirmed and revised after the T1 spike on 2026-12-30
 - Date: 2026-12-23
 
 ## Context
@@ -29,7 +29,7 @@ Option 3 (recommended). Details:
 - The bridge calls only allowlisted `wf_*` functions and downloads one invoice file by id after reading its row. The
   database cannot narrow the service role, so the allowlist is code plus tests: a wrapper rejects any other name, and
   guardrails check that the key name appears only under `services/bridge/`.
-- The bridge is internal only (no public route), uses a shared secret for its activity endpoints, logs no bodies, and
+- The bridge is internal only (no public route), logs no bodies, and
   holds the agent URL and secret (they leave the web app in T10).
 - The web app needs no Temporal address and no bridge address.
 
@@ -38,7 +38,11 @@ Option 3 (recommended). Details:
   allows the service-role key "only in trusted backend jobs", which this is.
 - The web app stays unprivileged and unaware of the engine; an engine outage never fails an upload (outbox).
 - Spec 003's interim 45-second request ends in T10, as ADR 0005 promised.
-- If the spike shows Zigflow cannot express a construct, only that workflow is written with the Temporal SDK; the bridge
-  endpoints, tables and tests do not change.
+- **Revised after the spike (ADR 0003):** `approve-invoice` is written with the Temporal TypeScript SDK and its worker runs
+  inside the bridge. The steps are ordinary functions there (activities), so the bridge needs no HTTP activity
+  endpoints and no activity secret, and has no inbound port except a health check. Tables, `wf_*` functions, the
+  outbox and the allowlist do not change. If a Zigflow workflow is added later, it needs those endpoints, and a secret
+  that does not end up in the workflow history.
+- The relay sends signals to the workflow's own id and treats "already started" as delivered.
 - A later hardening step could replace the service role with a dedicated database role plus short-lived storage links, if
   the file download is first moved behind a database-signed link. Not needed now.
