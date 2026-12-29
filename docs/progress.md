@@ -166,7 +166,12 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - [x] 004 T2 (issue #41): approval settings, runs, tasks, decisions, outbox, simulated ledger and audit log, with the seven
       functions a signed-in person may call. No screen uses them yet and an upload does not start a run yet (T10). No role
       can write these tables directly; the ledger and the audit log are append-only. pgTAP 19 to 21, mutation-checked, and
-      two decisions at the same moment were tried with two real sessions. Next: 004 T3 (issue #42).
+      two decisions at the same moment were tried with two real sessions.
+
+- [x] 004 T3 (issue #42): the worker's 14 `wf_*` functions and the rules (`rules.v1`), callable by the service role only.
+      The rules take no input, and the worker cannot approve, post or end a run against what the database has recorded.
+      Nothing calls them yet: the bridge service is next. pgTAP 22 and 23, mutation-checked; two relays claiming at once and
+      a decision against an expiry were tried with real sessions. Next: 004 T4.
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)

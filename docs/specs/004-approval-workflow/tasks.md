@@ -34,8 +34,8 @@ Temporal SDK.
     in every status past `uploaded`; `11-tenant-table-rules.test.sql` still passes. Mutation-check: a decision without
     the role check, without the uploader rule, a missing unique key on decisions, an audit table with an update grant,
     and the stale-extraction check.
-- [ ] **T3: Database: workflow-only functions and `rules.v1`**
-  - `wf_claim_outbox`, `wf_mark_delivered`, `wf_start_run`, `wf_start_extraction`, `wf_record_extraction`,
+- [x] **T3: Database: workflow-only functions and `rules.v1`**
+  - `wf_claim_outbox`, `wf_mark_delivered`, `wf_start_run`, `wf_run_state`, `wf_start_extraction`, `wf_record_extraction`,
     `wf_fail_extraction`, `wf_evaluate_rules`, `wf_create_task`, `wf_escalate`, `wf_expire`, `wf_ledger`,
     `wf_finalize`, `wf_note`; not executable by `authenticated` or `anon`.
   - Left for this task by T2: `wf_start_run` copies the organization's settings onto the run again, so a change made while
@@ -72,6 +72,9 @@ Temporal SDK.
     escalation stamped once, a repeat reading not restarting the clock, and the approver's older reading refused
     (`stale_extraction`). Guardrail: the time scale is refused when `NODE_ENV` is production.
 - [ ] **T7: Workflow, part 3: compensation and resilience**
+  - Left for this task by T3: a function that lists active runs (the bridge cannot read the tables), covering delivered but
+    not started, `running` and `awaiting_human`; and read `wf_run_state` before compensating, because a finalize whose answer
+    was lost has already finished the run (`release` then says `already_finished`, which is an answer, not a failure).
   - Compensation on a permanent finalize failure, the reconciler for `running` runs with no workflow, restart handling.
   - Done when: engine tests kill and restart the worker mid-timer and mid-wait and the deadlines fire once at the original
     times; stop the engine during enqueue and the run starts after it is back; a forced finalize failure leaves a
