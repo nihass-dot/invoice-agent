@@ -193,4 +193,5 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - One palette and shared styles in `globals.css`; landing page and copied free components (spec 010, ADR 0011).
 - Fixed from a usability test: menu closing, focus after upload, page titles, skip link, contrast, link size.
 - `e2e/navigation.spec.ts` covers the menu, focus after upload, page titles and the current section (issue #57).
-- Not yet checked visually: the signed-in pages.
+- Signed-in pages checked in light and dark at 360 to 1280 px (issue #55): lowest text contrast 5.7 to 1, nothing cut off.
+- The invoice list and invoice page show the same reading states as the dashboard, not the stored `uploaded`.

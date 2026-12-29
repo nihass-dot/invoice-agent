@@ -64,6 +64,13 @@ test.describe("invoice extraction panel", () => {
     await expect(page.getByTestId("extraction-run-status")).toHaveText("Read");
     await expect(page.getByTestId("extract-button")).toHaveText("Read again");
 
+    // The invoice's own status and the list say so too, not only the dashboard.
+    await expect(page.getByTestId("invoice-details")).toContainText("StatusRead");
+    const invoiceUrl = page.url();
+    await page.getByRole("link", { name: "All invoices" }).click();
+    await expect(page.getByTestId("invoice-row").getByText("Read", { exact: true })).toBeVisible();
+    await page.goto(invoiceUrl);
+
     // A second reading is a second row, newest first.
     await read(page);
     await expect(page.getByTestId("extraction-run")).toHaveCount(2);

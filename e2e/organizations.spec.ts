@@ -31,6 +31,7 @@ test.describe("organizations", () => {
     const stranger = await newSignedInUser(browser, "stranger");
     await stranger.page.goto(orgPath);
     await expect(stranger.page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await expect(stranger.page).toHaveTitle("Page not found, Approval Desk");
     await expect(stranger.page.getByTestId("org-name")).toHaveCount(0);
 
     // An organization that does not exist looks exactly the same (no way to probe for names).

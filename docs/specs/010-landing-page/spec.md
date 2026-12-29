@@ -18,6 +18,8 @@ A visitor understands the product from the home page and can try parts of it, an
    shows an upload button and one list from the newest page of invoices: all that need a look, with the reason, then the
    latest others. A later failed reading does not hide an earlier result.
 8. The dashboard makes two reads: the newest invoices and the readings of those invoices.
+9. The dashboard, the invoice list and the invoice page say where an invoice stands in the same words: Not read yet, Being
+   read, Read, Needs review, Could not be read. The list makes one extra read for this. The words stay visible on phones.
 
 ## Out of scope
 Changes to existing behaviour, tables and permissions. Charts, totals by status, due dates and team figures on the dashboard. Approvals (spec 004) are only announced.

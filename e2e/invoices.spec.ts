@@ -39,7 +39,7 @@ test.describe("invoices", () => {
     await expect(row).toBeVisible();
     await expect(row).toContainText("PDF");
     await expect(row).toContainText(owner.email);
-    await expect(row).toContainText("uploaded");
+    await expect(row).toContainText("Not read yet");
 
     // A reload shows the same row: it came from the database.
     await owner.page.reload();

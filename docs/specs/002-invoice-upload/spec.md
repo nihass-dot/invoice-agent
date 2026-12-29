@@ -54,6 +54,7 @@ build on.
    its uploader (and, once it is stale or has no invoice at all, removed by an owner or admin).
 9. **Status.** A new invoice has the status `uploaded`. Later specs add statuses. Delete is only allowed
    while the status is `uploaded`.
+   What people see is where the invoice stands with its readings (spec 010 rule 9), not this stored value.
 10. **List.** The list shows file name, size, uploader's email, upload time and status, newest first,
     **25 per page**, with next and previous. It is scoped to the organization in the URL
     (`/[orgSlug]/invoices`).
