@@ -54,8 +54,9 @@ written. No real money moves: payment is a simulated ledger (product brief).
    vendor are all present; the currency equals the organization's; the total is not above `auto_approve_max`; the
    overall confidence and the confidence of the total and of the currency are each at least `min_confidence`; no
    problems. Anything else is `needs_human`, and the reasons are fixed words (`auto_disabled`, `extraction_failed`,
-   `needs_review`, `missing_total`, `other_currency`, `above_limit`, `low_confidence`, and so on), never text from the
-   invoice.
+   `member_recorded`, `needs_review`, `missing_vendor`, `missing_total`, `negative_total`, `zero_total`, `missing_currency`,
+   `other_currency`, `above_limit`, `low_confidence`, `reopened`), never text from the invoice. The rules look at the newest
+   reading, whatever became of it, and decide once per run.
 6. **Failure to extract is not a rejection.** If extraction fails after its allowed attempts (spec 003 limits and
    codes), the invoice goes to a person with reason `extraction_failed`. A person can approve or reject it by reading
    the file, except that approving needs a total and a currency (rule 9).
@@ -97,7 +98,9 @@ written. No real money moves: payment is a simulated ledger (product brief).
 ### Undo (compensation)
 16. **A simulated ledger.** Money is never moved. The workflow writes entries to `ledger_entries`: a `hold` when an
     invoice goes to a person or is auto-approved (reserving its total; no entry if the total is missing or negative), a `post` when it is approved, a `release` when
-    it is rejected, expires or fails. Entries are append-only, and each carries an idempotency key
+    it is rejected, expires or fails. A `post` takes the place of the hold (its amount is what was approved, which another reading may have changed), and a
+    `release` gives back whichever of the two stands, so an invoice's sum is (post, or else hold) minus release.
+    Entries are append-only, and each carries an idempotency key
     (`invoice:<id>:run:<n>:<kind>`), so a retried step never writes twice.
 17. **Later failure undoes earlier steps.** Order of side effects after approval: `post` the ledger entry, then mark the
     invoice `approved`. If marking fails after the ledger post, the workflow writes a `release` (compensation), sets

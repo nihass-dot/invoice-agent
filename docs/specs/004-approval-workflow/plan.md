@@ -50,7 +50,7 @@ Temporal for development and CI (`temporal server start-dev`) rather than the fi
 (deployment is issue #26).
 
 ## The workflow (`approve-invoice`, one run per invoice run)
-Input: `{ run_id, org_id, invoice_id, sla_seconds }` (ids and numbers only, never text from an invoice).
+Input: `{ run_id, org_id, invoice_id }` (ids and numbers only, never text from an invoice).
 
 1. `wf_start_run(run)`: mark running, `invoice.status = processing`, audit `run_started`.
 2. `extract`: `wf_start_extraction` (workflow-actor variant of spec 003's `start_extraction`: same per-invoice and
@@ -125,6 +125,28 @@ that adds it, so the statuses get their own migration (T2).
     person.
   - Everything that showed `uploaded` invoices (list, page, file, readings) shows every finished status. Deleting, and
     starting a reading as a member, still need exactly `uploaded`.
+- Decided while building T3:
+  - Every `wf_*` function that works on a run takes `(run, invoice)` and answers `not_found` if they do not belong together.
+  - A claim from the outbox is a loan of one minute (`available_at`), because the call that claims ends before the delivery
+    does. A failed delivery is reported through `wf_mark_delivered(id, error)` and tried again after 2, 4, 8... seconds, at
+    most 5 minutes. A later cleanup of delivered rows must keep the current UTC day: the 100 starts are counted there.
+  - What the rules decided is kept on the run (`rules_version`, `rules_decision`, `rules_reasons`, `rules_extraction_id`).
+  - `wf_run_state` was added: the bridge has no read access to these tables, so this is how it reads a person's decision.
+  - `wf_start_run` returns `sla_seconds` (the claim cannot know it: the settings are copied at the start). `wf_create_task`
+    takes a shorter clock for tests, never a longer one.
+  - The worker reports an ending, the database checks it: `approved` needs the rules' or a person's yes and a `post`;
+    `rejected` and `expired` need a `release` first. `failed` is one call: in the same transaction it closes the open task and a
+    running reading, and releases what stands in the ledger. It is refused after a rejection, which is final.
+  - A `release` is refused while a person may still approve, because their approval could then never be posted.
+  - `wf_escalate`, `wf_expire` and `due_soon` refuse with `not_due` before their time (retry), and return the task's status,
+    so a decision that came first is noticed.
+  - `wf_start_extraction` takes a step name (`first:1`, or the outbox id of a repeat request and a number) and returns the same
+    reading, with its status, when the same step is repeated. A retry after a provider failure needs a new name.
+    `run_in_progress` is worth waiting for (at most 5 minutes): the reading in progress may be a member's. When it refuses with a limit, the bridge
+    writes `wf_note(extraction_failed, <code>)` and goes on to the rules, which then see no usable reading.
+  - The 100 starts a day count every start delivered today or still being tried, so an outage does not add up.
+  - Work for a finished run is closed as `run_finished` instead of being tried for ever.
+  - The service role can no longer write `invoices` or `invoice_extractions` directly, only through functions.
 - All tables have `org_id` and RLS with a policy test (rule of the repo); `11-tenant-table-rules.test.sql` must keep
   passing.
 
@@ -136,7 +158,7 @@ Functions (all `security definer`, `set search_path = ''`, error codes as messag
   task (T10): that task replaces `finish_invoice_upload` (new migration) so it calls it, which is the switch that turns
   the automatic flow on.
 - Bridge-only `wf_*` (`revoke ... from public, authenticated, anon`; the service role keeps access): `wf_claim_outbox`,
-  `wf_mark_delivered`, `wf_start_run`, `wf_start_extraction`, `wf_record_extraction`, `wf_fail_extraction`,
+  `wf_mark_delivered`, `wf_start_run`, `wf_run_state`, `wf_start_extraction`, `wf_record_extraction`, `wf_fail_extraction`,
   `wf_evaluate_rules`, `wf_create_task`, `wf_escalate`, `wf_expire`, `wf_ledger`, `wf_finalize`, `wf_note` (audit, fixed
   events only). The database cannot narrow the service role, so the allowlist is enforced in the bridge's code and by
   guardrail tests (ADR 0007).
