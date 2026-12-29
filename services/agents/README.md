@@ -84,6 +84,13 @@ For browser tests only, `EXTRACTION_FAKE_MARKERS=1` lets a PDF comment line (`% 
 attacker-controlled, so a marker must never choose a code path in a real deployment.
 Never commit the secret.
 
+## Try it with Postman
+Import `docs/postman/approval-desk.postman_collection.json`. It has two requests, health and extract, and
+`sample-invoice.png` next to it is the file to send (a tiny blank image: with the `fake` provider the answer is the same
+for any file). Start the service as above, then set the collection variable `agentToken` to your `AGENT_SERVICE_TOKEN` as
+a **current value**, which Postman does not export. When the contract changes, change the collection in the same pull
+request: `tests/test_postman.py` sends its requests and fails when they no longer fit.
+
 ## Checks (the same as CI)
 ```bash
 ruff check . && ruff format --check . && mypy && pytest
