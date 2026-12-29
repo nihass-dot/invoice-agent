@@ -10,6 +10,11 @@ export function countedRuns(runs: Pick<ExtractionRun, "status" | "errorCode">[])
     .length;
 }
 
+/** The newest reading that gave an answer: a later failed attempt does not hide it. `runs` are newest first. */
+export function latestResult<Run extends Pick<ExtractionRun, "status">>(runs: Run[]): Run | undefined {
+  return runs.find((run) => run.status === "succeeded" || run.status === "needs_review");
+}
+
 /**
  * An amount held in the currency's smallest unit, as people write it ("€1,234.56"). The number of decimals comes from
  * the currency (yen has none, dinar has three). Without a currency the amount is shown as it is stored, and says so:

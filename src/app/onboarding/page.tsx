@@ -5,6 +5,7 @@ import { signOutAction } from "@/features/auth/actions";
 import Link from "next/link";
 import { getCurrentUser } from "@/features/auth/queries";
 import { getMyOrganizations } from "@/features/organizations/queries";
+import { ROLE_LABELS } from "@/features/organizations/roles";
 import { CreateOrgForm } from "./create-org-form";
 import { Reveal } from "../reveal";
 
@@ -48,7 +49,7 @@ async function SignedInContent() {
                 <Link href={`/${org.slug}`} className="text-link">
                   {org.name}
                 </Link>{" "}
-                <span className="text-sm text-muted">{role}</span>
+                <span className="text-sm text-muted">{ROLE_LABELS[role]}</span>
               </li>
             ))}
           </ul>

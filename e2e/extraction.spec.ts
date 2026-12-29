@@ -15,7 +15,7 @@ function readablePdf(name: string, mode?: "hostile" | "negative" | "unavailable"
 async function ownerWithInvoice(browser: Parameters<typeof newSignedInUser>[0], file: ReturnType<typeof readablePdf>) {
   const owner = await newSignedInUser(browser, "reader");
   await createOrganization(owner.page, uniqueOrgName("Reading"));
-  await expect(owner.page.getByTestId("org-role")).toHaveText("owner");
+  await expect(owner.page.getByTestId("org-role")).toHaveText("Owner");
   await owner.page.getByRole("link", { name: "Invoices" }).click();
   await owner.page.getByLabel(/Invoice file/).setInputFiles(file);
   await owner.page.getByRole("button", { name: "Upload invoice" }).click();
@@ -63,6 +63,13 @@ test.describe("invoice extraction panel", () => {
     await expect(page.getByTestId("extraction-run")).toHaveCount(1);
     await expect(page.getByTestId("extraction-run-status")).toHaveText("Read");
     await expect(page.getByTestId("extract-button")).toHaveText("Read again");
+
+    // The invoice's own status and the list say so too, not only the dashboard.
+    await expect(page.getByTestId("invoice-details")).toContainText("StatusRead");
+    const invoiceUrl = page.url();
+    await page.getByRole("link", { name: "All invoices" }).click();
+    await expect(page.getByTestId("invoice-row").getByText("Read", { exact: true })).toBeVisible();
+    await page.goto(invoiceUrl);
 
     // A second reading is a second row, newest first.
     await read(page);
@@ -117,7 +124,7 @@ test.describe("invoice extraction panel", () => {
 
     const outsider = await newSignedInUser(browser, "outsider");
     await createOrganization(outsider.page, uniqueOrgName("Other"));
-    await expect(outsider.page.getByTestId("org-role")).toHaveText("owner");
+    await expect(outsider.page.getByTestId("org-role")).toHaveText("Owner");
     await outsider.page.goto(owner.detailPath);
     await expect(outsider.page.getByRole("heading", { name: "Page not found" })).toBeVisible();
     await expect(outsider.page.getByTestId("extraction-panel")).toHaveCount(0);

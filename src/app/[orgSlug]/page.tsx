@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getDashboard } from "@/features/dashboard/queries";
 import { getInvoicePage } from "@/features/invoices/queries";
 import { getMembershipForSlug } from "@/features/organizations/queries";
+import { ROLE_LABELS } from "@/features/organizations/roles";
 import { Reveal } from "../reveal";
 import { StatusIndicator } from "@/vendor/watermelon/StatusIndicator";
 import { InvoiceSheet } from "./invoice-sheet";
@@ -39,7 +40,7 @@ async function OrgDashboard({ params }: { params: PageProps<"/[orgSlug]">["param
         <div className="flex flex-col gap-1">
           <h1 className="text-4xl font-bold tracking-tight break-words">{membership.org.name}</h1>
           <p className="text-muted">
-            Your role: <strong data-testid="org-role">{membership.role}</strong>
+            Your role: <strong data-testid="org-role">{ROLE_LABELS[membership.role]}</strong>
           </p>
           {dashboard.needsLook > 0 && (
             <p className="mt-2 flex items-center gap-2.5 text-sm font-medium">

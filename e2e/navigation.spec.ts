@@ -29,7 +29,7 @@ async function uploadWithKeyboard(page: Page, name: string) {
 async function ownerWithOrg(browser: Parameters<typeof newSignedInUser>[0]) {
   const owner = await newSignedInUser(browser, "navigator");
   await createOrganization(owner.page, uniqueOrgName("Compass"));
-  await expect(owner.page.getByTestId("org-role")).toHaveText("owner");
+  await expect(owner.page.getByTestId("org-role")).toHaveText("Owner");
   return owner;
 }
 

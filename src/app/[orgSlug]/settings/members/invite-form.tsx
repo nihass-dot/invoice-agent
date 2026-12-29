@@ -1,16 +1,11 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { formatDay } from "@/features/extractions/format";
 import { createInvitationAction } from "@/features/invitations/actions";
 import { initialCreateInvitationState } from "@/features/invitations/types";
+import { ROLE_LABELS } from "@/features/organizations/roles";
 import type { OrgRole } from "@/features/organizations/service";
-
-const ROLE_LABELS: Record<OrgRole, string> = {
-  owner: "Owner",
-  admin: "Admin",
-  approver: "Approver",
-  member: "Member",
-};
 
 export function InviteForm({
   orgSlug,
@@ -89,7 +84,7 @@ export function InviteForm({
           <p className="text-sm text-muted">
             Copy this link and send it to them yourself. It is shown only once: after you leave
             this page it cannot be shown again, and creating a new invitation for the same email
-            replaces it. It expires on {state.expiresAt.slice(0, 10)}.
+            replaces it. It expires on {formatDay(state.expiresAt.slice(0, 10))}.
           </p>
           <div className="flex gap-2">
             <input

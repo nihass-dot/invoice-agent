@@ -17,7 +17,7 @@ test.describe("organizations", () => {
     // memberships table (through RLS), so this proves the membership row exists.
     await expect(page).toHaveURL(/\/acme-[a-z0-9]{6}$/);
     await expect(page.getByTestId("org-name")).toHaveText(name);
-    await expect(page.getByTestId("org-role")).toHaveText("owner");
+    await expect(page.getByTestId("org-role")).toHaveText("Owner");
   });
 
   test("a non-member gets the not-found page, the same as for an unknown organization", async ({
@@ -25,12 +25,13 @@ test.describe("organizations", () => {
   }) => {
     const owner = await newSignedInUser(browser, "owner");
     await createOrganization(owner.page, uniqueOrgName("Private"));
-    await expect(owner.page.getByTestId("org-role")).toHaveText("owner");
+    await expect(owner.page.getByTestId("org-role")).toHaveText("Owner");
     const orgPath = new URL(owner.page.url()).pathname;
 
     const stranger = await newSignedInUser(browser, "stranger");
     await stranger.page.goto(orgPath);
     await expect(stranger.page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await expect(stranger.page).toHaveTitle("Page not found, Approval Desk");
     await expect(stranger.page.getByTestId("org-name")).toHaveCount(0);
 
     // An organization that does not exist looks exactly the same (no way to probe for names).
@@ -47,9 +48,9 @@ test.describe("organizations", () => {
     const second = await newSignedInUser(browser, "second");
 
     await createOrganization(first.page, name);
-    await expect(first.page.getByTestId("org-role")).toHaveText("owner");
+    await expect(first.page.getByTestId("org-role")).toHaveText("Owner");
     await createOrganization(second.page, name);
-    await expect(second.page.getByTestId("org-role")).toHaveText("owner");
+    await expect(second.page.getByTestId("org-role")).toHaveText("Owner");
 
     const firstSlug = new URL(first.page.url()).pathname;
     const secondSlug = new URL(second.page.url()).pathname;

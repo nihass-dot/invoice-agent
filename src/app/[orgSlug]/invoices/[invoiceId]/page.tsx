@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getInvoiceState } from "@/features/dashboard/queries";
+import { STATE_LABELS } from "@/features/dashboard/service";
 import { contentTypeLabel, formatBytes, formatUploadedAt } from "@/features/invoices/format";
 import { getInvoiceExtractions } from "@/features/extractions/queries";
 import { canDeleteInvoice } from "@/features/invoices/permissions";
@@ -9,6 +11,7 @@ import { getInvoiceById } from "@/features/invoices/queries";
 import { getMembershipForSlug } from "@/features/organizations/queries";
 import { DeleteForm } from "./delete-form";
 import { ExtractionPanel } from "./extraction-panel";
+import { TechnicalDetails } from "./technical-details";
 import { Reveal } from "../../../reveal";
 
 export const metadata: Metadata = { title: "Invoice details" };
@@ -40,8 +43,7 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
     ["Size", formatBytes(invoice.sizeBytes)],
     ["Uploaded by", invoice.uploaderEmail ?? "Former member"],
     ["Uploaded", formatUploadedAt(invoice.uploadedAt)],
-    ["Status", invoice.status],
-    ["SHA-256", invoice.sha256],
+    ["Status", STATE_LABELS[getInvoiceState(runs)]],
   ];
 
   return (
@@ -50,7 +52,7 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
         All invoices
       </Link>
       {/* An untrusted file name, shown as plain text. */}
-      <h1 className="text-4xl font-bold tracking-tight break-all" data-testid="invoice-name">
+      <h1 className="text-4xl font-bold tracking-tight wrap-anywhere" data-testid="invoice-name">
         {invoice.fileName}
       </h1>
       {/* A plain link to the route handler: it checks access and redirects to a 60-second signed link, so the
@@ -73,6 +75,7 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
         ))}
       </dl>
       <ExtractionPanel orgSlug={membership.org.slug} invoiceId={invoice.id} runs={runs} />
+      <TechnicalDetails sha256={invoice.sha256} runs={runs} />
       {/* Only owners and admins are offered delete; the action and the database check the role again. */}
       {canDeleteInvoice(membership.role) && <DeleteForm orgSlug={membership.org.slug} invoiceId={invoice.id} />}
     </Reveal>

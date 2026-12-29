@@ -14,6 +14,14 @@ export interface DashboardRepo {
 }
 
 export type InvoiceState = "read" | "needs_review" | "failed" | "reading" | "unread";
+/** What people read for each state, on every page. */
+export const STATE_LABELS: Record<InvoiceState, string> = {
+  read: "Read",
+  needs_review: "Needs review",
+  failed: "Could not be read",
+  reading: "Being read",
+  unread: "Not read yet",
+};
 export type DashboardRow = {
   id: string;
   fileName: string;
@@ -32,7 +40,7 @@ const STALE_MS = 5 * 60_000;
  * Where an invoice stands, and the reading that says so. Like the invoice page, a later failed attempt does not hide an
  * earlier result. `readings` are the invoice's own, newest first.
  */
-function standing(readings: DashboardReading[], now: Date): { state: InvoiceState; reading?: DashboardReading } {
+export function standing(readings: DashboardReading[], now: Date): { state: InvoiceState; reading?: DashboardReading } {
   const newest = readings[0];
   if (!newest) return { state: "unread" };
   // The database only marks a stale run as failed when its invoice is opened (spec 003), so its age is checked here too.

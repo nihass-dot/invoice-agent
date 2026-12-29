@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/features/auth/queries";
+import { formatDay } from "@/features/extractions/format";
 import { getPendingInvitations } from "@/features/invitations/queries";
 import { getMembers } from "@/features/members/queries";
 import { canChangeRole, canRemoveMember } from "@/features/members/permissions";
 import { canInviteRole, canManageInvitations } from "@/features/invitations/permissions";
 import { getMembershipForSlug } from "@/features/organizations/queries";
+import { ROLE_LABELS } from "@/features/organizations/roles";
 import type { OrgRole } from "@/features/organizations/service";
 import { InviteForm } from "./invite-form";
 import { LeaveButton, RemoveButton, RoleForm } from "./member-controls";
@@ -41,6 +43,8 @@ async function Invitations({
 
   const user = await getCurrentUser();
   const members = await getMembers(membership.org.id);
+  // The database refuses to let the last owner go. Say so up front instead of offering a button that cannot work.
+  const isOnlyOwner = membership.role === "owner" && members.filter((member) => member.role === "owner").length === 1;
   const roster = (
     <section className="card flex flex-col gap-3" aria-labelledby="people-heading">
       <h2 id="people-heading" className="text-xl font-semibold">
@@ -69,7 +73,7 @@ async function Invitations({
                   {isSelf && <span className="ml-2 text-sm text-muted">(you)</span>}
                 </span>
                 <span className="text-sm text-muted">
-                  joined {member.joinedAt.slice(0, 10)}
+                  joined {formatDay(member.joinedAt.slice(0, 10))}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-3">
@@ -83,11 +87,11 @@ async function Invitations({
                   />
                 ) : (
                   <span className="text-sm" data-testid={`role-${testKey}`}>
-                    {member.role}
+                    {ROLE_LABELS[member.role]}
                   </span>
                 )}
                 {isSelf ? (
-                  <LeaveButton orgSlug={membership.org.slug} />
+                  !isOnlyOwner && <LeaveButton orgSlug={membership.org.slug} />
                 ) : (
                   canRemoveMember(membership.role, member.role, false) && (
                     <RemoveButton
@@ -98,6 +102,11 @@ async function Invitations({
                   )
                 )}
               </div>
+              {isSelf && isOnlyOwner && (
+                <p className="w-full text-sm text-muted" data-testid="only-owner">
+                  You are the only owner. To leave or change your role, make someone else an owner first.
+                </p>
+              )}
             </li>
           );
         })}
@@ -144,11 +153,11 @@ async function Invitations({
                 <div className="flex flex-col">
                   <span className="font-medium">{invitation.email}</span>
                   <span className="text-sm text-muted">
-                    {invitation.role}
+                    {ROLE_LABELS[invitation.role]}
                     {" · "}
                     {invitation.expired
                       ? "expired"
-                      : `expires ${invitation.expiresAt.slice(0, 10)}`}
+                      : `expires ${formatDay(invitation.expiresAt.slice(0, 10))}`}
                   </span>
                 </div>
                 <RevokeButton

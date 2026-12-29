@@ -11,7 +11,7 @@ async function orgWithMember(browser: Browser, role: "member" | "admin") {
   const owner = await newSignedInUser(browser, "boss");
   const name = uniqueOrgName("Crew");
   await createOrganization(owner.page, name);
-  await expect(owner.page.getByTestId("org-role")).toHaveText("owner");
+  await expect(owner.page.getByTestId("org-role")).toHaveText("Owner");
   const orgPath = new URL(owner.page.url()).pathname;
   await owner.page.getByRole("link", { name: "Members" }).click();
 
@@ -100,7 +100,7 @@ test.describe("members", () => {
       joiner.page.getByRole("button", { name: "Create invitation" }),
     ).toHaveCount(0);
     await expect(joiner.page.getByTestId(`role-${owner.email}`)).toHaveText(
-      "owner",
+      "Owner",
     );
 
     await joiner.page
@@ -119,20 +119,12 @@ test.describe("members", () => {
   test("the only owner cannot leave, and is told why", async ({ browser }) => {
     const owner = await newSignedInUser(browser, "solo");
     await createOrganization(owner.page, uniqueOrgName("Solo"));
-    await expect(owner.page.getByTestId("org-role")).toHaveText("owner");
-    const orgPath = new URL(owner.page.url()).pathname;
+    await expect(owner.page.getByTestId("org-role")).toHaveText("Owner");
     await owner.page.getByRole("link", { name: "Members" }).click();
 
-    await owner.page
-      .getByRole("button", { name: "Leave organization" })
-      .click();
-    await expect(
-      owner.page.getByRole("alert").filter({ hasText: "at least one owner" }),
-    ).toBeVisible();
-
-    // Still an owner, still inside.
-    await owner.page.goto(orgPath);
-    await expect(owner.page.getByTestId("org-role")).toHaveText("owner");
+    // Told up front, with no button that could not work. (The server's own refusal: members.int.test.ts.)
+    await expect(owner.page.getByTestId("only-owner")).toContainText("make someone else an owner first");
+    await expect(owner.page.getByRole("button", { name: "Leave organization" })).toHaveCount(0);
     await owner.context.close();
   });
 
@@ -148,7 +140,7 @@ test.describe("members", () => {
 
     // The owner's row is read-only text for an admin: no role menu, no remove button.
     await expect(joiner.page.getByTestId(`role-${owner.email}`)).toHaveText(
-      "owner",
+      "Owner",
     );
     await expect(
       joiner.page.getByRole("button", { name: `Remove ${owner.email}` }),
@@ -170,13 +162,13 @@ test.describe("organization switcher", () => {
     const alice = await newSignedInUser(browser, "alice");
     const first = uniqueOrgName("Alpha");
     await createOrganization(alice.page, first);
-    await expect(alice.page.getByTestId("org-role")).toHaveText("owner");
+    await expect(alice.page.getByTestId("org-role")).toHaveText("Owner");
 
     // Someone else's organization must never appear.
     const bob = await newSignedInUser(browser, "bob");
     const bobsOrg = uniqueOrgName("Bobs");
     await createOrganization(bob.page, bobsOrg);
-    await expect(bob.page.getByTestId("org-role")).toHaveText("owner");
+    await expect(bob.page.getByTestId("org-role")).toHaveText("Owner");
 
     // Alice creates a second organization from the switcher.
     await alice.page

@@ -2,14 +2,15 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { getDashboard } from "@/features/dashboard/queries";
 import { contentTypeLabel, formatBytes, formatUploadedAt } from "@/features/invoices/format";
 import { canDeleteInvoice } from "@/features/invoices/permissions";
 import { getInvoicePage } from "@/features/invoices/queries";
 import { invoiceIdSchema } from "@/features/invoices/schema";
 import { getMembershipForSlug } from "@/features/organizations/queries";
-import { StatusIndicator } from "@/vendor/watermelon/StatusIndicator";
 import { UploadForm } from "./upload-form";
 import { Reveal } from "../../reveal";
+import { StateBadge } from "../state-badge";
 
 export const metadata: Metadata = { title: "Invoices" };
 
@@ -42,6 +43,10 @@ async function InvoiceList({
   const href = (page: number) => (page === 1 ? `/${orgSlug}/invoices` : `/${orgSlug}/invoices?page=${page}`);
   // A page past the end (an old bookmark after deletions) goes to the last page.
   if (list.clamped) redirect(href(list.page));
+
+  // The same states as the dashboard, from the readings of the invoices on this page.
+  const dashboard = await getDashboard(membership.org.id, list.rows);
+  const states = new Map(dashboard.rows.map((row) => [row.id, row.state]));
 
   // After a delete whose file could not be removed, the person who deleted it is told, with the reference an
   // operator needs. Only owners and admins can delete, so only they see it; the id is checked before it is shown.
@@ -83,11 +88,11 @@ async function InvoiceList({
               <thead>
                 <tr className="border-b border-line">
                   <th scope="col" className="py-2 pr-4 font-medium">File</th>
+                  <th scope="col" className="py-2 pr-4 font-medium">Status</th>
                   <th scope="col" className="py-2 pr-4 font-medium">Type</th>
                   <th scope="col" className="py-2 pr-4 font-medium">Size</th>
                   <th scope="col" className="py-2 pr-4 font-medium">Uploaded by</th>
-                  <th scope="col" className="py-2 pr-4 font-medium">Uploaded</th>
-                  <th scope="col" className="py-2 font-medium">Status</th>
+                  <th scope="col" className="py-2 font-medium">Uploaded</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -95,20 +100,20 @@ async function InvoiceList({
                   <tr key={invoice.id} className="transition-colors hover:bg-soft" data-testid="invoice-row">
                     <td className="py-2 pr-4">
                       {/* File names are untrusted text: React escapes them, so HTML in a name shows as text. */}
-                      <Link href={`/${orgSlug}/invoices/${invoice.id}`} className="font-medium text-link break-all">
+                      <Link
+                        href={`/${orgSlug}/invoices/${invoice.id}`}
+                        className="inline-block min-w-40 font-medium text-link wrap-anywhere"
+                      >
                         {invoice.fileName}
                       </Link>
+                    </td>
+                    <td className="py-2 pr-4">
+                      <StateBadge state={states.get(invoice.id) ?? "unread"} />
                     </td>
                     <td className="py-2 pr-4">{contentTypeLabel(invoice.contentType)}</td>
                     <td className="py-2 pr-4">{formatBytes(invoice.sizeBytes)}</td>
                     <td className="py-2 pr-4">{invoice.uploaderEmail ?? "Former member"}</td>
-                    <td className="py-2 pr-4">{formatUploadedAt(invoice.uploadedAt)}</td>
-                    <td className="py-2">
-                      <span className="badge inline-flex items-center gap-1.5">
-                        <StatusIndicator state="active" pulse={false} />
-                        {invoice.status}
-                      </span>
-                    </td>
+                    <td className="py-2">{formatUploadedAt(invoice.uploadedAt)}</td>
                   </tr>
                 ))}
               </tbody>

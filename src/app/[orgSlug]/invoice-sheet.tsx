@@ -1,20 +1,12 @@
 import { ArrowRight, FileText, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import type { Dashboard, InvoiceState } from "@/features/dashboard/service";
+import { STATE_LABELS, type Dashboard, type InvoiceState } from "@/features/dashboard/service";
 import { formatUploadedAt } from "@/features/invoices/format";
 import StatusMark from "@/vendor/react-bits/StatusMark";
 
 // Every invoice that needs a look is listed, so the count above can always be traced. New uploads keep a place below them.
 const SHOWN = 6;
 const LATEST_AT_LEAST = 3;
-
-const LABELS: Record<InvoiceState, string> = {
-  read: "Read",
-  needs_review: "Needs review",
-  failed: "Could not be read",
-  reading: "Being read",
-  unread: "Not read yet",
-};
 
 function StateTile({ state }: { state: InvoiceState }) {
   const look = state === "needs_review" || state === "failed";
@@ -38,13 +30,13 @@ export function InvoiceSheet({ orgSlug, total, rows }: { orgSlug: string; total:
   const others = rows.filter((row) => row.reason === null).slice(0, Math.max(LATEST_AT_LEAST, SHOWN - look.length));
   return (
     <section aria-labelledby="latest-heading" className="card copies mr-3.5 flex flex-col p-0">
-      <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
-        <h2 id="latest-heading" className="text-lg font-semibold">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-5 py-4">
+        <h2 id="latest-heading" className="text-lg font-semibold whitespace-nowrap">
           Latest uploads
         </h2>
         {total > 0 && (
-          <Link href={`/${orgSlug}/invoices`} className="inline-flex items-center gap-1 text-sm text-link">
-            See all {total}
+          <Link href={`/${orgSlug}/invoices`} className="inline-flex items-center gap-1 text-sm whitespace-nowrap text-link">
+            See all invoices ({total})
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         )}
@@ -61,12 +53,15 @@ export function InvoiceSheet({ orgSlug, total, rows }: { orgSlug: string; total:
             >
               <StateTile state={row.state} />
               <div className="min-w-0 flex-1">
-                <Link href={`/${orgSlug}/invoices/${row.id}`} className="font-medium break-all after:absolute after:inset-0">
+                <Link href={`/${orgSlug}/invoices/${row.id}`} className="font-medium wrap-anywhere after:absolute after:inset-0">
                   {row.fileName}
                 </Link>
-                <p className="text-sm text-muted">{row.reason ?? formatUploadedAt(row.uploadedAt)}</p>
+                <p className="text-sm text-muted">
+                  <span className="sm:hidden">{STATE_LABELS[row.state]}. </span>
+                  {row.reason ?? formatUploadedAt(row.uploadedAt)}
+                </p>
               </div>
-              <span className="hidden text-sm text-muted sm:block">{LABELS[row.state]}</span>
+              <span className="hidden text-sm text-muted sm:block">{STATE_LABELS[row.state]}</span>
             </li>
           ))}
         </ul>
