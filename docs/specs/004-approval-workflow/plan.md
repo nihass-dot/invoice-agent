@@ -109,13 +109,29 @@ that adds it, so the statuses get their own migration (T2).
   (`user`, `workflow`, `rules`, `system`), `actor_id uuid null`, `detail jsonb` (fixed keys only, size-capped by a
   check), `created_at`. Select for members; **no** update or delete grant for any role, plus a trigger that refuses
   them even for the table owner's `authenticated` path. Timeline reads it.
+- Decided while building T2:
+  - Every row that belongs to a run points at `(run, invoice, organization)` with one composite foreign key, so a row can
+    never mix two organizations, whoever writes it.
+  - No role can write these tables, the service role included: the bridge will go through `wf_*` functions only.
+  - `enqueue_approval_run` sets the invoice to `processing` at once, so it cannot be deleted while its run waits to start.
+  - The append-only guard has one exception: deleting the whole organization takes its rows with it. `audit_log.actor_id`
+    has no foreign key, because deleting an account would otherwise have to change a row.
+  - An audit entry's `detail` accepts ids, fixed words and true/false only. A rejection reason lives in
+    `approval_decisions`; `list_timeline` joins it as `note`.
+  - A reading that a task or a decision refers to cannot be deleted, so a decision never disappears with it.
+  - A repeat-reading request counts as lost 5 minutes after it was delivered without a new reading, so it can be made again.
+  - `src/features/invoices/repo.ts` still labels every invoice `uploaded`; T9 must pass the real status on.
+  - Reopening creates a second run with `reopened = true` (at most one per invoice, by index); the rules must send it to a
+    person.
+  - Everything that showed `uploaded` invoices (list, page, file, readings) shows every finished status. Deleting, and
+    starting a reading as a member, still need exactly `uploaded`.
 - All tables have `org_id` and RLS with a policy test (rule of the repo); `11-tenant-table-rules.test.sql` must keep
   passing.
 
 Functions (all `security definer`, `set search_path = ''`, error codes as message text, as in specs 002 and 003):
 - User-facing, `authenticated` only: `update_approval_settings`, `get_approval_settings`, `decide_approval(task,
   decision, reason, extraction_id)`, `request_reextraction(invoice)`, `reopen_invoice(invoice)`,
-  `list_approval_tasks(page)`, `list_timeline(invoice)`. The internal `enqueue_approval_run(invoice)` inserts the run,
+  `list_approval_tasks(org, page)`, `list_timeline(invoice)`. The internal `enqueue_approval_run(invoice)` inserts the run,
   the outbox row and the audit entry in one transaction. It is **not** called by the upload until the last behaviour
   task (T10): that task replaces `finish_invoice_upload` (new migration) so it calls it, which is the switch that turns
   the automatic flow on.
@@ -126,7 +142,9 @@ Functions (all `security definer`, `set search_path = ''`, error codes as messag
   guardrail tests (ADR 0007).
 
 Error codes (user-facing): `not_authenticated`, `not_found`, `forbidden`, `already_decided`, `stale_extraction`,
-`own_invoice`, `reason_required`, `missing_total`, `invalid_settings`, `not_reopenable`.
+`own_invoice`, `reason_required`, `reason_too_long`, `invalid_decision`, `missing_total`, `negative_total`,
+`invalid_settings`, `invalid_page`, `not_waiting`, `not_reopenable`, and for another reading spec 003's `run_in_progress`,
+`invoice_run_limit` and `daily_limit`. `already_decided` carries the task's status in the error detail.
 
 ## Contracts
 - Zod in `src/features/approvals/schema.ts`: decision input (`decision`, `reason`, `extraction_id`), settings input

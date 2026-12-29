@@ -22,7 +22,7 @@ Temporal SDK.
     functions the worker calls (no HTTP endpoints, no activity secret); T5 to T7 write the workflow in
     `services/bridge/src/workflows/`; deadlines are fixed once, never chained; the CI check is type checking plus a
     bundle of the workflow code.
-- [ ] **T2: Database: statuses, tables, user-facing functions**
+- [x] **T2: Database: statuses, tables, user-facing functions**
   - Two migrations: the new `invoice_status` values (alone), then `invoice_extractions.recorded_by`, `approval_settings`,
     `approval_runs`, `approval_tasks`, `approval_decisions`, `workflow_outbox`, `ledger_entries`, `audit_log`, RLS,
     grants, the append-only guards, and `update_approval_settings`, `get_approval_settings`, `decide_approval`,
@@ -38,6 +38,11 @@ Temporal SDK.
   - `wf_claim_outbox`, `wf_mark_delivered`, `wf_start_run`, `wf_start_extraction`, `wf_record_extraction`,
     `wf_fail_extraction`, `wf_evaluate_rules`, `wf_create_task`, `wf_escalate`, `wf_expire`, `wf_ledger`,
     `wf_finalize`, `wf_note`; not executable by `authenticated` or `anon`.
+  - Left for this task by T2: `wf_start_run` copies the organization's settings onto the run again, so a change made while
+    the run waited to start counts (rule 4); recording a repeat reading must set `approval_tasks.extraction_id` in the same transaction
+    (that is what makes an older reading `stale_extraction`); a run with `reopened` always needs a person; the limit of
+    100 runs started per organization and UTC day (rule 21) belongs in `wf_claim_outbox`, so that runs over it wait for the
+    next day and an upload never fails; no ledger entry for a missing or negative total. Lock the run first, then the task.
   - Done when: pgTAP covers every rule reason and boundary (one minor unit over the limit, confidence 0.899 against 0.90,
     other currency, zero total, missing total, `needs_review`, member-recorded result never auto-approved, auto-approve
     off), ledger idempotency and the sum-to-zero check, the workflow-actor extraction keeps the per-invoice and daily
