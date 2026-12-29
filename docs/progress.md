@@ -161,7 +161,12 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       Temporal SDK fallback), no product code before it.
 
 - [x] 004 T1: spike in `workflows/spike` (issue #40). Zigflow handles straight sequences but can lose a decision when a wait has
-      several deadlines, so `approve-invoice` uses the Temporal TypeScript SDK (ADR 0003, 0007 revised). Next: 004 T2.
+      several deadlines, so `approve-invoice` uses the Temporal TypeScript SDK (ADR 0003, 0007 revised).
+
+- [x] 004 T2 (issue #41): approval settings, runs, tasks, decisions, outbox, simulated ledger and audit log, with the seven
+      functions a signed-in person may call. No screen uses them yet and an upload does not start a run yet (T10). No role
+      can write these tables directly; the ledger and the audit log are append-only. pgTAP 19 to 21, mutation-checked, and
+      two decisions at the same moment were tried with two real sessions. Next: 004 T3 (issue #42).
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)

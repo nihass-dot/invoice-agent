@@ -53,7 +53,7 @@ create function pg_temp.put_object(object_name text, size bigint, mime text) ret
 $$;
 
 -- Structure and privileges ------------------------------------------------------------------
-select enum_has_labels('public', 'invoice_status', array['uploading', 'uploaded'], 'invoice_status has the expected labels');
+select enum_has_labels('public', 'invoice_status', array['uploading', 'uploaded', 'processing', 'awaiting_approval', 'approved', 'rejected', 'needs_attention'], 'invoice_status has the expected labels');
 select is(
   (select bool_or(has_function_privilege('anon', f, 'execute'))
      from unnest(array['public.create_invoice(uuid, text, text, integer, text)',

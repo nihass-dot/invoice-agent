@@ -68,7 +68,9 @@ written. No real money moves: payment is a simulated ledger (product brief).
    in the action and in the database. An approver sees only their own organization's tasks.
 9. **What a decision needs.** Approve needs a total and a currency from the extraction the approver was shown (spec
    003 keeps values read-only; correcting them is out of scope, see open question 3). Reject needs a reason of 1 to
-   500 characters, shown as plain text. A decision is made against the extraction run the approver saw; if a newer run
+   500 characters, shown as plain text; an approval may carry one too. A total of zero can be approved by a person; a
+   negative total (a credit note) can only be rejected, because the simulated ledger reserves and posts amounts to pay.
+   A decision is made against the extraction run the approver saw; if a newer run
    was recorded since, the decision is refused with "this invoice changed, look again", so nobody approves numbers
    they did not see.
 10. **Segregation of duties.** The person who uploaded an invoice cannot approve it. Exception: an `owner` may approve
@@ -84,7 +86,7 @@ written. No real money moves: payment is a simulated ledger (product brief).
     at `due_at` it is `overdue` and **escalated**: it moves to the top of every approver's queue, is highlighted for
     owners and admins in the invoice list and on the invoice page, and the timeline records it. There is no email in
     this spec, so escalation is visible in the product only. If nobody decides within `2 x sla_hours` after `due_at`,
-    the task `expired` and the invoice becomes `needs_attention` (never approved, never silently rejected). An owner or
+    the task is marked `expired` (until it is, a person's decision still counts, even a late one) and the invoice becomes `needs_attention` (never approved, never silently rejected). An owner or
     admin can then reopen it once for a new human task (open question 4).
 14. **Repeating extraction.** While an invoice awaits a human, any member may ask for another reading (still limited by
     spec 003's 3 counted runs). The new result does not restart the SLA clock. An approver who had the old reading open
@@ -94,7 +96,7 @@ written. No real money moves: payment is a simulated ledger (product brief).
 
 ### Undo (compensation)
 16. **A simulated ledger.** Money is never moved. The workflow writes entries to `ledger_entries`: a `hold` when an
-    invoice goes to a person or is auto-approved (reserving its total), a `post` when it is approved, a `release` when
+    invoice goes to a person or is auto-approved (reserving its total; no entry if the total is missing or negative), a `post` when it is approved, a `release` when
     it is rejected, expires or fails. Entries are append-only, and each carries an idempotency key
     (`invoice:<id>:run:<n>:<kind>`), so a retried step never writes twice.
 17. **Later failure undoes earlier steps.** Order of side effects after approval: `post` the ledger entry, then mark the
