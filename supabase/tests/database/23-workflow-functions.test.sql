@@ -1,6 +1,6 @@
 -- Spec 004 T3: the worker's functions: who may call them, the outbox, readings, tasks and deadlines, the ledger, the end.
 begin;
-select plan(141);
+select plan(142);
 
 -- People: o owner, p approver, m member (uploads); z owner of another organization
 create function pg_temp.u(who text) returns uuid language sql immutable as $$
@@ -314,6 +314,13 @@ select pg_temp.ledger(20, 'post');
 select pg_temp.finish(20, 'failed', 'finalize_failed');
 select is(pg_temp.balance(20), 0::bigint, 'a failed run releases what is posted by itself');
 select is(pg_temp.events(20), pg_temp.events(11), 'with the same timeline');
+
+select pg_temp.waiting(22);
+select pg_temp.read(22, 21000);
+select pg_temp.decide(22, 'approved');
+select pg_temp.ledger(22, 'post');
+select pg_temp.finish(22, 'failed', 'finalize_failed');
+select is(pg_temp.balance(22), 0::bigint, 'also when another reading had changed the total');
 
 -- A person rejects
 select pg_temp.waiting(12);
