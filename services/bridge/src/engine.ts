@@ -17,4 +17,6 @@ export interface Engine {
   /** Starting a workflow id that was started before must answer `already_started`, not start it again. */
   start(workflowId: string, input: WorkflowInput): Promise<"started" | "already_started">;
   signal(workflowId: string, signal: Signal): Promise<"delivered" | "no_workflow">;
+  /** `missing`: the engine does not know this id. `ended`: it does, and nothing more will happen. */
+  look(workflowId: string): Promise<"running" | "ended" | "missing">;
 }

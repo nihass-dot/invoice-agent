@@ -2,6 +2,7 @@
 // means the same work is delivered again a minute later, and delivering twice is harmless (see engine.ts).
 import type { Answer, Db } from "./db.ts";
 import type { Engine } from "./engine.ts";
+import { pause, TimeUp, withinTime } from "./waiting.ts";
 
 const BATCH = 10;
 // A claim lasts one minute; a delivery that takes longer would overlap with the next one.
@@ -26,26 +27,12 @@ async function deliver(work: Work, engine: Engine): Promise<string | null> {
   return reply === "delivered" ? null : "no_workflow";
 }
 
-async function withinTime(task: Promise<string | null>, ms: number): Promise<string | null> {
-  let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<string>((resolve) => {
-    timer = setTimeout(() => resolve("engine_timeout"), ms);
-  });
-  try {
-    return await Promise.race([task, late]);
-  } catch {
-    return "engine_unavailable";
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /** One round. Throws only when nothing could be claimed. */
 export async function relayOnce({ db, engine, batch = BATCH, deliveryTimeoutMs = DELIVERY_TIMEOUT_MS }: Deps): Promise<RelayReport> {
   const claimed = await db.call("wf_claim_outbox", { batch });
   const results = await Promise.all(
     claimed.map(async (work) => {
-      const error = await withinTime(deliver(work, engine), deliveryTimeoutMs);
+      const error = await withinTime(deliver(work, engine), deliveryTimeoutMs).catch((problem: unknown) => (problem instanceof TimeUp ? "engine_timeout" : "engine_unavailable"));
       try {
         await db.call("wf_mark_delivered", error ? { outbox: work.outbox_id, error } : { outbox: work.outbox_id });
       } catch {
@@ -57,18 +44,6 @@ export async function relayOnce({ db, engine, batch = BATCH, deliveryTimeoutMs =
   const delivered = results.filter(Boolean).length;
   return { claimed: claimed.length, delivered, failed: claimed.length - delivered };
 }
-
-const pause = (ms: number, signal: AbortSignal) =>
-  new Promise<void>((resolve) => {
-    if (signal.aborted) return resolve();
-    const done = () => {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", done);
-      resolve();
-    };
-    const timer = setTimeout(done, ms);
-    signal.addEventListener("abort", done);
-  });
 
 /** Runs until `signal` is aborted and finishes the round it is in. Never throws: with the database away it waits longer each time. */
 export async function runRelay(deps: Deps & { pollMs: number; signal: AbortSignal; pause?: typeof pause }): Promise<void> {

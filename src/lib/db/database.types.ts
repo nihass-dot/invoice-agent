@@ -559,6 +559,11 @@ isOneToOne: false
 "valid_extraction_problems":
 { Args: { "problems": (string)[] }; Returns: boolean
                            },
+"wf_active_runs":
+{ Args: { "after_run"?: string,"batch"?: number }; Returns: {
+              "invoice_id": string,"org_id": string,"run_id": string,"workflow_id": string
+            }[]
+                           },
 "wf_claim_outbox":
 { Args: { "batch"?: number }; Returns: {
               "attempts": number,"decision_id": string,"invoice_id": string,"kind": string,"org_id": string,"outbox_id": string,"run_id": string,"workflow_id": string

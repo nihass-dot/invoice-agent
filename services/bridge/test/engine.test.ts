@@ -30,6 +30,21 @@ describe("the engine", () => {
     expect(await createEngine(again.client).start("w", input)).toBe("already_started");
   });
 
+  it.each([
+    ["RUNNING", "running"], ["PAUSED", "running"], ["UNKNOWN", "running"],
+    ["COMPLETED", "ended"], ["FAILED", "ended"], ["CANCELLED", "ended"], ["TERMINATED", "ended"], ["TIMED_OUT", "ended"],
+  ])("says that a workflow which is %s is %s", async (name, answer) => {
+    const getHandle = vi.fn(() => ({ describe: async () => ({ status: { name } }) }));
+    expect(await createEngine({ workflow: { getHandle } } as unknown as Client).look("w")).toBe(answer);
+    expect(getHandle).toHaveBeenCalledWith("w");
+  });
+
+  it("tells a workflow that is not there from an engine that is not", async () => {
+    const failing = (error: Error) => createEngine({ workflow: { getHandle: () => ({ describe: async () => Promise.reject(error) }) } } as unknown as Client);
+    expect(await failing(new WorkflowNotFoundError("x", "w", undefined)).look("w")).toBe("missing");
+    await expect(failing(new Error("away")).look("w")).rejects.toThrow("away");
+  });
+
   it("passes a signal on with its ids only", async () => {
     const t = clientWith();
     expect(await createEngine(t.client).signal("w", { name: "decision", decisionId: uuid(9) })).toBe("delivered");

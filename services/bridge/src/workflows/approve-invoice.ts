@@ -22,11 +22,32 @@ const { readInvoice } = proxyActivities<Activities>({
   retry: { ...retry, nonRetryableErrorTypes: ["run_in_progress"] },
 });
 
+// Undoing is tried until it works, however long that takes.
+const { cleanUp } = proxyActivities<Pick<Activities, "cleanUp">>({ startToCloseTimeout: "1m", retry: { ...retry, maximumInterval: "10m" } });
+
 const isBusy = (error: unknown) =>
   error instanceof ActivityFailure && error.cause instanceof ApplicationFailure && error.cause.type === "run_in_progress";
 
 export async function approveInvoice(input: WorkflowInput): Promise<string> {
+  const progress = { approving: false };
+  try {
+    return await decideAndCarryOut(input, progress);
+  } catch (error) {
+    // Cancelled by hand: ends at once (no new step can begin), and the reconciler cleans up. Anything else that is not a step
+    // is a mistake in here, which the engine keeps trying, so that a corrected version carries on.
+    if (!(error instanceof ActivityFailure)) throw error;
+    // The database said no to this run, for good. A fault of the bridge itself, like a wrong key, does not get here.
+    return await cleanUp({ runId: input.runId, invoiceId: input.invoiceId }, progress.approving ? "finalize_failed" : "internal_error");
+  }
+}
+
+async function decideAndCarryOut(input: WorkflowInput, progress: { approving: boolean }): Promise<string> {
   const ref = { runId: input.runId, invoiceId: input.invoiceId };
+  const approve = async () => {
+    progress.approving = true;
+    await steps.post(ref);
+    return steps.finish(ref, "approved");
+  };
   let told = true; // look once without being told: a workflow started again may have missed the signal
   const requests: string[] = [];
   const known = new Set<string>();
@@ -69,10 +90,7 @@ export async function approveInvoice(input: WorkflowInput): Promise<string> {
 
   const { decision } = await steps.evaluateRules(ref);
   await steps.hold(ref);
-  if (decision === "auto_approve") {
-    await steps.post(ref);
-    return steps.finish(ref, "approved");
-  }
+  if (decision === "auto_approve") return approve();
 
   // A shorter clock in tests and demos only. The database keeps the times, so the page and this wait agree on them.
   const scale = input.timeScale ?? 1;
@@ -98,10 +116,7 @@ export async function approveInvoice(input: WorkflowInput): Promise<string> {
     }
     told = false;
     const { task_status: answer } = await steps.runState(ref);
-    if (answer === "approved") {
-      await steps.post(ref);
-      return steps.finish(ref, "approved");
-    }
+    if (answer === "approved") return approve();
     if (answer === "rejected" || answer === "expired") {
       await steps.release(ref);
       return steps.finish(ref, answer);

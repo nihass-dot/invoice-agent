@@ -1,4 +1,4 @@
-// Runs the workflow and its steps, and the relay beside them, until it is told to stop.
+// Runs the workflow and its steps, and the relay and the reconciler beside them, until it is told to stop.
 import { fileURLToPath } from "node:url";
 import { ApplicationFailure } from "@temporalio/activity";
 import { Client, Connection } from "@temporalio/client";
@@ -8,6 +8,7 @@ import { createAgentClient } from "./agent.ts";
 import type { Config } from "./config.ts";
 import { createDb } from "./db.ts";
 import { StepError } from "./errors.ts";
+import { runReconciler } from "./reconcile.ts";
 import { runRelay } from "./relay.ts";
 import { createEngine, TASK_QUEUE } from "./temporal.ts";
 
@@ -57,25 +58,30 @@ export async function runBridge(config: Config, signal: AbortSignal, ready: () =
     const native = await NativeConnection.connect({ address });
     try {
       const db = createDb(config.supabase);
+      const activities = createActivities({ db, agent: createAgentClient(config.agent) });
       const worker = await Worker.create({
         connection: native,
         namespace,
         identity,
         taskQueue: TASK_QUEUE,
         workflowsPath: fileURLToPath(new URL("./workflows/approve-invoice.ts", import.meta.url)),
-        activities: guarded(createActivities({ db, agent: createAgentClient(config.agent) })),
+        activities: guarded(activities),
         shutdownGraceTime: "10s",
       });
       ready();
       // Whichever ends first takes the other with it.
       const stop = new AbortController();
       const stopping = AbortSignal.any([signal, stop.signal]);
-      const relay = runRelay({ db, engine: createEngine(new Client({ connection, namespace, identity }), config.timeScale), pollMs: config.pollMs, signal: stopping });
+      const engine = createEngine(new Client({ connection, namespace, identity }), config.timeScale);
+      const beside = Promise.all([
+        runRelay({ db, engine, pollMs: config.pollMs, signal: stopping }),
+        runReconciler({ db, engine, cleanUp: activities.cleanUp, everyMs: config.reconcileMs, signal: stopping }),
+      ]);
       try {
-        await worker.runUntil(relay);
+        await worker.runUntil(beside);
       } finally {
         stop.abort();
-        await relay;
+        await beside;
       }
     } finally {
       await native.close();

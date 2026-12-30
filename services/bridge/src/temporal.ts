@@ -5,6 +5,8 @@ import type { Engine } from "./engine.ts";
 export const TASK_QUEUE = "approvals";
 export const WORKFLOW = "approveInvoice";
 
+const ENDED = new Set(["COMPLETED", "FAILED", "CANCELLED", "TERMINATED", "TIMED_OUT"]);
+
 export function createEngine(client: Client, timeScale = 1): Engine {
   return {
     async start(workflowId, input) {
@@ -29,6 +31,16 @@ export function createEngine(client: Client, timeScale = 1): Engine {
         return "delivered";
       } catch (error) {
         if (error instanceof WorkflowNotFoundError) return "no_workflow";
+        throw error;
+      }
+    },
+    async look(workflowId) {
+      try {
+        const { status } = await client.workflow.getHandle(workflowId).describe();
+        // Anything else (paused, or a word this version does not know) is left alone.
+        return ENDED.has(status.name) ? "ended" : "running";
+      } catch (error) {
+        if (error instanceof WorkflowNotFoundError) return "missing";
         throw error;
       }
     },

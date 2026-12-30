@@ -79,15 +79,7 @@ Temporal SDK.
   - Done when: engine tests with short timers cover approval before and after `overdue`, expiry (never an approval),
     escalation stamped once, a repeat reading not restarting the clock, and the approver's older reading refused
     (`stale_extraction`). Guardrail: the time scale is refused when `NODE_ENV` is production.
-- [ ] **T7: Workflow, part 3: compensation and resilience**
-  - Left for this task by T6: a deadline step (`noteDueSoon`, `escalate`, `expire`) that fails for good fails the workflow too. A
-    repeated reading that fails does not: the person still has the earlier one. Restarting the
-    worker in the middle of a wait is still to be tested; the deadlines come from the task's row, so they should not move.
-  - Left for this task by T5: a step that fails for good fails the workflow and leaves its run `running`. Until this task is done,
-    do not start the bridge against real data.
-  - Left for this task by T3: a function that lists active runs (the bridge cannot read the tables), covering delivered but
-    not started, `running` and `awaiting_human`; and read `wf_run_state` before compensating, because a finalize whose answer
-    was lost has already finished the run (`release` then says `already_finished`, which is an answer, not a failure).
+- [x] **T7: Workflow, part 3: compensation and resilience**
   - Compensation on a permanent finalize failure, the reconciler for `running` runs with no workflow, restart handling.
   - Done when: engine tests kill and restart the worker mid-timer and mid-wait and the deadlines fire once at the original
     times; stop the engine during enqueue and the run starts after it is back; a forced finalize failure leaves a

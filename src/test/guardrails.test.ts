@@ -322,7 +322,7 @@ describe("project guardrails", () => {
         "services/bridge/src/config.ts",
         "services/bridge/test/config.test.ts",
         "services/bridge/test/local.ts",
-        "services/bridge/test/workflow.int.test.ts",
+        "services/bridge/test/flow.ts",
         "src/test/guardrails.test.ts",
         ".github/workflows/cleanup.yml",
         ".github/workflows/ci.yml",

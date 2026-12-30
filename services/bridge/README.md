@@ -3,21 +3,22 @@
 Connects the database to the workflow engine (spec 004, ADR 0007). The web app only writes rows; this service carries them
 to Temporal and does the workflow's steps. It is the one long-running program that holds the Supabase service-role key.
 
-**State: task T6.** A run is started, read, checked by the rules, and approved automatically or by a person, or rejected.
+**State: task T7.** A run is started, read, checked by the rules, and approved automatically or by a person, or rejected.
 A person who does not answer is reminded, then the invoice is overdue, then expired, never approved.
-The clean-up after a failure comes with T7. Until then do not run it against real data.
+A run that cannot go on is undone and needs attention. An upload does not queue a run until task T10.
 
 | File | What it does |
 |---|---|
 | `src/config.ts` | The settings. The only file that reads the environment. |
-| `src/db.ts` | The only file that uses the key. Calls the 14 `wf_*` functions on its list, fetches one invoice file by its ids, refuses anything else. |
+| `src/db.ts` | The only file that uses the key. Calls the 15 `wf_*` functions on its list, fetches one invoice file by its ids, refuses anything else. |
 | `src/relay.ts` | Outbox to engine: claim, deliver, mark. A crash in between means a second, harmless delivery. |
 | `src/engine.ts`, `src/temporal.ts` | What the relay needs from an engine, and Temporal doing it. |
 | `src/workflows/` | The workflow: only order and waiting. Runs in Temporal's sandbox. |
-| `src/worker.ts`, `src/main.ts` | Runs the workflow, the steps and the relay together. |
+| `src/worker.ts`, `src/main.ts` | Runs the workflow, the steps, the relay and the reconciler together. |
 | `src/activities.ts` | The workflow's steps, as functions that take ids only. |
 | `src/agent.ts`, `src/answer.ts` | Calls the agent service and checks its answer. Copies of the web app's until T10. |
-| `src/reconcile.ts` | Placeholder until T7. |
+| `src/reconcile.ts` | Finds runs whose workflow is gone: starts it again, or ends the run if the workflow was stopped. |
+| `src/waiting.ts` | A pause that can be cut short, and a time limit. |
 
 ## Rules
 - Nothing is logged: no bodies, no invoice text, no keys. It says when it starts, runs and stops, and names settings, never values.
@@ -35,6 +36,7 @@ The clean-up after a failure comes with T7. Until then do not run it against rea
 | `TEMPORAL_ADDRESS` | Host and port, for example `127.0.0.1:7233`. Keep it on a private network |
 | `TEMPORAL_NAMESPACE` | Default `default` |
 | `BRIDGE_POLL_MS` | How often to look for work, 100 to 60000. Default 1000 |
+| `BRIDGE_RECONCILE_MS` | How often to look for runs without a workflow, 100 to 3600000. Default 300000 (5 minutes) |
 | `WORKFLOW_TIME_SCALE` | For tests and demos: 0.01 makes the workflow's waits 100 times shorter. Refused when `NODE_ENV` is `production` |
 
 ## Work on it
@@ -51,8 +53,8 @@ The integration tests use the real database functions and storage, a Temporal se
 provider. They start the last two themselves. Needed: the local stack (`npm run db:start` in the repository's root), the
 [Temporal CLI](https://github.com/temporalio/cli/releases) 1.11 on the PATH, and the agent's virtualenv
 (`services/agents/README.md`). Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` for that terminal only, then run
-`npm run test:integration` (about two minutes). They refuse any address that is not this computer. They also take any other work
-waiting in the local outbox.
+`npm run test:integration` (about five minutes). They refuse any address that is not this computer. They also take any other work
+waiting in the local outbox, and end or restart any other open run in the local database.
 
 To run it by hand: `temporal server start-dev`, start the agent service, set the settings above, `npm start`. Ctrl+C stops it
 after the work in hand. It reads no `.env` file: set the settings in that terminal. It will sit idle, because an upload does not

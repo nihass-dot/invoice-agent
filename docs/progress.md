@@ -184,7 +184,12 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 
 - [x] 004 T6 (issue #45): the approval workflow, part 2: a waiting invoice is marked due soon at half its time, overdue and
       escalated at its deadline, and expired after twice that time more, never approved. Another reading can be asked for
-      meanwhile without moving the clock. Next: 004 T7 (issue #46).
+      meanwhile without moving the clock.
+
+- [x] 004 T7 (issue #46): the approval workflow, part 3: a step that will never work undoes the run (`needs_attention`, nothing left
+      in the ledger). A reconciler finds runs whose workflow is gone: lost by the engine, started again; stopped, ended. Stopping
+      the bridge and the engine in the middle of a wait loses, moves and doubles nothing (tested). One new database function:
+      a hosted database needs `npx supabase db push`. Next: 004 T8 (issue #47).
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)

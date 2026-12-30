@@ -135,8 +135,26 @@ export function createActivities({ db, agent }: { db: Db; agent: AgentClient }) 
     expire: (ref: RunRef) => db.call("wf_expire", ids(ref)),
 
     finish: (ref: RunRef, ending: "approved" | "rejected" | "expired") => db.call("wf_finalize", { ...ids(ref), ending }),
-    /** One call: the database also closes the task and a running reading, and releases what is in the ledger. */
-    fail: (ref: RunRef, why: "finalize_failed" | "internal_error") => db.call("wf_finalize", { ...ids(ref), ending: "failed", why }),
+    /**
+     * Undoes a run that cannot go on. `failed` is one call: the database also closes the task and a running reading, and gives
+     * back what is in the ledger. Whatever goes wrong here is worth another try, or the run would stay open for ever.
+     */
+    cleanUp: async (ref: RunRef, why: "finalize_failed" | "internal_error") => {
+      const run = ids(ref);
+      try {
+        const { outcome, task_status: task } = await db.call("wf_run_state", run);
+        if (outcome) return outcome; // it had ended, and only the answer got lost
+        if (task === "rejected") {
+          // A person's no is final, so it is carried out.
+          await db.call("wf_ledger", { ...run, entry_kind: "release" });
+          return await db.call("wf_finalize", { ...run, ending: "rejected" });
+        }
+        return await db.call("wf_finalize", { ...run, ending: "failed", why });
+      } catch (error) {
+        const code = error instanceof StepError ? error.code : "internal_error";
+        throw new StepError(code, code !== "not_found"); // the run was deleted, with its organization
+      }
+    },
   };
 }
 

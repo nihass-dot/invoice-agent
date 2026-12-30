@@ -71,8 +71,8 @@ Input: `{ run_id, org_id, invoice_id }` (ids and numbers only, never text from a
 8. Approved: `post` ledger entry → `wf_finalize(approved)`. If `wf_finalize` fails permanently: `release`
    (compensation), `wf_finalize(needs_attention, finalize_failed)`, audit both. Compensation retries until it succeeds.
 9. Any unexpected failure anywhere: `release` if a hold exists and `needs_attention` with `internal_error`; the run is
-   never left `running` without a workflow behind it (a reconciler in the bridge lists `running` runs whose workflow
-   no longer exists and ends them the same way; T7).
+   never left `running` without a workflow behind it (a reconciler in the bridge looks for active runs whose workflow has
+   stopped and ends them the same way, and starts one again that the engine does not know; T7).
 
 Determinism: workflow code reads no clock or randomness of its own; durations come from the input. For tests the bridge
 multiplies `sla_hours × 3600` by `WORKFLOW_TIME_SCALE`, which is accepted only when `NODE_ENV` is not production (a
@@ -164,6 +164,19 @@ that adds it, so the statuses get their own migration (T2).
     request's id, so a request delivered twice is read once. If it fails, nothing changes for the person.
   - The hold is not changed by a repeated reading. The `post` takes its place with the amount the person approved.
   - `WORKFLOW_TIME_SCALE` shortens the organization's time when the task is made, so the row and the engine agree.
+- Decided while building T7:
+  - Undoing is one step, `cleanUp`, used by the workflow and by the reconciler. It looks at the run first: one that has ended is
+    left alone, a rejection is carried out, anything else ends as `failed`. It is tried until it works, at most 10 minutes apart,
+    also after an answer that says "never": otherwise the run would stay open. The one exception is a run that was deleted.
+  - Only a refusal by the database about this run undoes it. A fault of the bridge itself (a wrong key, a missing migration, an answer
+    of the wrong shape) is waited out like an outage, or a few minutes of it would overturn approvals people have made.
+  - `finalize_failed` stands for an approval that could not be posted or finished; every other step gives `internal_error`.
+  - `wf_active_runs` lists the runs whose start was delivered and that have not ended, in pages. The reconciler looks every 5
+    minutes (`BRIDGE_RECONCILE_MS`).
+  - A workflow the engine does not know is started again, not ended (the first plan was to end it): losing the engine's data,
+    or an address of another engine, must not fail every open invoice. A workflow that has stopped has used up its id, so its run is ended.
+  - A workflow cancelled or terminated by hand ends its run as `failed`, in the reconciler's next round.
+  - A mistake in the workflow's own code does not end a run: the engine keeps trying, and a corrected version carries on.
 - All tables have `org_id` and RLS with a policy test (rule of the repo); `11-tenant-table-rules.test.sql` must keep
   passing.
 
@@ -177,7 +190,7 @@ Functions (all `security definer`, `set search_path = ''`, error codes as messag
 - Bridge-only `wf_*` (`revoke ... from public, authenticated, anon`; the service role keeps access): `wf_claim_outbox`,
   `wf_mark_delivered`, `wf_start_run`, `wf_run_state`, `wf_start_extraction`, `wf_record_extraction`, `wf_fail_extraction`,
   `wf_evaluate_rules`, `wf_create_task`, `wf_escalate`, `wf_expire`, `wf_ledger`, `wf_finalize`, `wf_note` (audit, fixed
-  events only). The database cannot narrow the service role, so the allowlist is enforced in the bridge's code and by
+  events only), `wf_active_runs`. The database cannot narrow the service role, so the allowlist is enforced in the bridge's code and by
   guardrail tests (ADR 0007).
 
 Error codes (user-facing): `not_authenticated`, `not_found`, `forbidden`, `already_decided`, `stale_extraction`,
