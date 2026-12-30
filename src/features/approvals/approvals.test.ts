@@ -1,0 +1,214 @@
+import { describe, expect, it, vi } from "vitest";
+import { amountText, parseAmount, urgency } from "./format";
+import { blockMessage, DECISION_MESSAGES, RULE_REASONS, ruleReason, SETTINGS_MESSAGES } from "./messages";
+import { approvalBlock, canDecide, canEditSettings } from "./permissions";
+import { decisionSchema, settingsSchema } from "./schema";
+import { decide, getTask, listQueue, saveSettings, type ApprovalRepo, type ApprovalTask, type QueueTask } from "./service";
+
+const orgId = "11111111-1111-4111-8111-111111111111";
+const taskId = "22222222-2222-4222-8222-222222222222";
+const extractionId = "33333333-3333-4333-8333-333333333333";
+const task: ApprovalTask = {
+  id: taskId,
+  invoiceId: "44444444-4444-4444-8444-444444444444",
+  extractionId,
+  status: "pending",
+  createdAt: "2026-12-30T00:00:00Z",
+  dueAt: "2027-01-01T00:00:00Z",
+  expiresAt: "2027-01-05T00:00:00Z",
+  escalatedAt: null,
+  reasons: [],
+  decision: null,
+};
+
+function fakeRepo(over: Partial<ApprovalRepo> = {}) {
+  return {
+    listTasks: vi.fn(async () => ({ rows: [], total: 0 })),
+    findTask: vi.fn(async () => task),
+    decide: vi.fn(async () => ({ error: null })),
+    getSettings: vi.fn(),
+    saveSettings: vi.fn(async () => ({ error: null })),
+    ...over,
+  } satisfies ApprovalRepo;
+}
+
+describe("who may do what", () => {
+  it("lets approvers, admins and owners decide, and only admins and owners change settings", () => {
+    const roles = ["member", "approver", "admin", "owner"] as const;
+    expect(roles.filter(canDecide)).toEqual(["approver", "admin", "owner"]);
+    expect(roles.filter(canEditSettings)).toEqual(["admin", "owner"]);
+  });
+
+  it("says why someone can only reject", () => {
+    const base = { role: "admin", isUploader: false, totalMinor: 100, currency: "USD" } as const;
+    expect(approvalBlock(base)).toBeNull();
+    expect(approvalBlock({ ...base, totalMinor: 0 })).toBeNull(); // rule 9: a person may approve zero
+    expect(approvalBlock({ ...base, isUploader: true })).toBe("own_invoice");
+    expect(approvalBlock({ ...base, isUploader: true, role: "owner" })).toBeNull(); // rule 10
+    expect(approvalBlock({ ...base, totalMinor: null })).toBe("missing_total");
+    expect(approvalBlock({ ...base, currency: null })).toBe("missing_total");
+    expect(approvalBlock({ ...base, totalMinor: -1 })).toBe("negative_total");
+  });
+});
+
+describe("amounts", () => {
+  it("reads what people type, exactly, in the currency's own decimals", () => {
+    expect(parseAmount("500", "USD")).toBe(50_000);
+    expect(parseAmount(" 1.15 ", "USD")).toBe(115);
+    expect(parseAmount("500.5", "USD")).toBe(50_050);
+    expect(parseAmount("500", "JPY")).toBe(500);
+    expect(parseAmount("1.234", "KWD")).toBe(1_234);
+    expect(parseAmount("10000000000000", "USD")).toBe(1e15);
+  });
+
+  it("refuses anything unclear or too large", () => {
+    for (const text of ["", "-5", "1,500", "1.234", "1e3", "abc", ".5", "5.", "10000000000000.01"]) expect(parseAmount(text, "USD"), text).toBeNull();
+    expect(parseAmount("5.0", "JPY")).toBeNull();
+  });
+
+  it("writes an amount back the way it can be read again", () => {
+    for (const [minor, currency, text] of [[0, "USD", "0.00"], [5, "USD", "0.05"], [50_050, "USD", "500.50"], [500, "JPY", "500"], [1_234, "KWD", "1.234"]] as const) {
+      expect(amountText(minor, currency)).toBe(text);
+      expect(parseAmount(text, currency)).toBe(minor);
+    }
+  });
+});
+
+describe("the clock (rule 13)", () => {
+  const at = (iso: string, escalatedAt: string | null = null) => urgency({ ...task, escalatedAt }, new Date(iso));
+  it("is due soon from half time, overdue from the deadline, and overdue once escalated", () => {
+    expect(at("2026-12-30T23:59:59Z")).toBe("waiting");
+    expect(at("2026-12-31T00:00:00Z")).toBe("due_soon");
+    expect(at("2026-12-31T23:59:59Z")).toBe("due_soon");
+    expect(at("2027-01-01T00:00:00Z")).toBe("overdue");
+    expect(at("2026-12-30T01:00:00Z", "2026-12-30T00:59:00Z")).toBe("overdue");
+  });
+});
+
+describe("the decision input", () => {
+  const input = { orgId, taskId, extractionId, decision: "rejected", reason: "Wrong amount" };
+  it("needs a reason to reject, and none to approve", () => {
+    expect(decisionSchema.safeParse(input).success).toBe(true);
+    expect(decisionSchema.safeParse({ ...input, reason: "  \r\n " }).error?.issues[0].message).toBe("reason_required");
+    expect(decisionSchema.safeParse({ ...input, decision: "approved", reason: "" }).success).toBe(true);
+  });
+
+  it("counts characters like the database: 500 emoji or line breaks fit, 501 do not", () => {
+    expect(decisionSchema.safeParse({ ...input, reason: "😀".repeat(500) }).success).toBe(true);
+    expect(decisionSchema.safeParse({ ...input, reason: `a${"\r\n".repeat(498)}b` }).success).toBe(true);
+    expect(decisionSchema.safeParse({ ...input, reason: "a".repeat(501) }).error?.issues[0].message).toBe("reason_too_long");
+  });
+
+  it("takes an empty reading id as none, and refuses other words", () => {
+    expect(decisionSchema.parse({ ...input, extractionId: "" }).extractionId).toBeNull();
+    for (const bad of [{ extractionId: "x" }, { taskId: "x" }, { decision: "expired" }, { reason: null }]) {
+      expect(decisionSchema.safeParse({ ...input, ...bad }).success).toBe(false);
+    }
+  });
+});
+
+describe("the settings input", () => {
+  const form = { enabled: true, maxAmount: "500.50", currency: " eur ", minConfidence: "90", slaHours: "48" };
+  it("turns what was typed into what is stored", () => {
+    expect(settingsSchema.parse(form)).toEqual({ enabled: true, maxMinor: 50_050, currency: "EUR", minConfidence: 0.9, slaHours: 48 });
+  });
+
+  it("keeps every number inside its range", () => {
+    const ok = (over: object) => settingsSchema.safeParse({ ...form, ...over }).success;
+    expect([ok({ minConfidence: "50" }), ok({ minConfidence: "100" }), ok({ slaHours: "1" }), ok({ slaHours: "168" })]).toEqual([true, true, true, true]);
+    for (const bad of [{ minConfidence: "49" }, { minConfidence: "101" }, { minConfidence: "90.5" }, { slaHours: "0" }, { slaHours: "169" }, { slaHours: "" }, { currency: "ZZZ" }, { currency: "US" }, { maxAmount: "1,000" }]) {
+      expect(ok(bad), JSON.stringify(bad)).toBe(false);
+    }
+  });
+});
+
+describe("deciding", () => {
+  const input = { orgId, taskId, extractionId, decision: "approved", reason: "" };
+
+  it("records the decision against the reading that was shown", async () => {
+    const repo = fakeRepo();
+    expect(await decide(input, "approver", { repo })).toEqual({ ok: true, decision: "approved" });
+    expect(repo.decide).toHaveBeenCalledWith({ ...input });
+  });
+
+  it("stops a member, bad input and another organization's task before the database is asked to record", async () => {
+    const repo = fakeRepo({ findTask: vi.fn(async () => null) });
+    expect(await decide(input, "member", { repo })).toEqual({ ok: false, reason: "forbidden" });
+    expect(await decide({ ...input, taskId: "x" }, "owner", { repo })).toEqual({ ok: false, reason: "invalid_input" });
+    expect(await decide({ ...input, decision: "rejected" }, "owner", { repo })).toEqual({ ok: false, reason: "reason_required" });
+    expect(repo.findTask).not.toHaveBeenCalled();
+    expect(await decide(input, "owner", { repo })).toEqual({ ok: false, reason: "not_found" });
+    expect(repo.decide).not.toHaveBeenCalled();
+  });
+
+  it("passes every refusal of the database on, and never throws", async () => {
+    const refusal = async (message: string, detail?: string) => {
+      const result = await decide(input, "owner", { repo: fakeRepo({ decide: async () => ({ error: { message, detail } }) }) });
+      return result.ok ? "ok" : result.reason;
+    };
+    for (const code of ["forbidden", "not_found", "stale_extraction", "own_invoice", "reason_required", "reason_too_long", "missing_total", "negative_total"]) {
+      expect(await refusal(code)).toBe(code);
+    }
+    for (const status of ["approved", "rejected", "expired"]) expect(await refusal("already_decided", status)).toBe(`already_${status}`);
+    expect(await refusal("already_decided")).toBe("already_decided");
+    expect(await refusal("not_authenticated")).toBe("forbidden");
+    expect(await refusal("connection lost")).toBe("unavailable");
+    const down = fakeRepo({ decide: async () => Promise.reject(new Error("down")) });
+    expect(await decide(input, "owner", { repo: down })).toEqual({ ok: false, reason: "unavailable" });
+  });
+});
+
+describe("the queue and the task", () => {
+  const row = { taskId } as QueueTask;
+  it("shows the last page for a page past the end, and page 1 for nonsense", async () => {
+    const listTasks = vi.fn(async (_org: string, page: number) => (page <= 2 ? { rows: [row], total: 26 } : { rows: [], total: 0 }));
+    expect(await listQueue({ orgId, page: "9" }, { repo: fakeRepo({ listTasks }) })).toMatchObject({ page: 2, totalPages: 2, clamped: true, total: 26 });
+    expect(await listQueue({ orgId, page: "abc" }, { repo: fakeRepo({ listTasks }) })).toMatchObject({ page: 1, clamped: false });
+  });
+
+  it("does not ask the database about an id that is not one", async () => {
+    const repo = fakeRepo();
+    expect(await getTask({ orgId, taskId: "../x" }, { repo })).toBeNull();
+    expect(repo.findTask).not.toHaveBeenCalled();
+  });
+});
+
+describe("saving settings", () => {
+  const form = { enabled: false, maxAmount: "0", currency: "USD", minConfidence: "90", slaHours: "48" };
+  it("saves for admins and owners only", async () => {
+    const repo = fakeRepo();
+    expect(await saveSettings({ orgId, form }, "approver", { repo })).toEqual({ ok: false, reason: "forbidden" });
+    expect(await saveSettings({ orgId, form }, "member", { repo })).toEqual({ ok: false, reason: "forbidden" });
+    expect(repo.saveSettings).not.toHaveBeenCalled();
+    expect(await saveSettings({ orgId, form }, "admin", { repo })).toEqual({ ok: true });
+  });
+
+  it("names every field that is wrong, and reports what the database said", async () => {
+    const wrong = await saveSettings({ orgId, form: { ...form, slaHours: "0", currency: "nope" } }, "owner", { repo: fakeRepo() });
+    expect(wrong).toMatchObject({ ok: false, reason: "invalid", fields: { slaHours: expect.any(String), currency: expect.any(String) } });
+    const amount = await saveSettings({ orgId, form: { ...form, maxAmount: "-1" } }, "owner", { repo: fakeRepo() });
+    expect(amount).toMatchObject({ ok: false, fields: { maxAmount: expect.any(String) } });
+    const answer = async (message: string) => saveSettings({ orgId, form }, "owner", { repo: fakeRepo({ saveSettings: async () => ({ error: { message } }) }) });
+    expect(await answer("forbidden")).toEqual({ ok: false, reason: "forbidden" });
+    expect(await answer("boom")).toEqual({ ok: false, reason: "unavailable" });
+  });
+});
+
+describe("messages", () => {
+  it("are plain words, each different, and never show a code", () => {
+    const decisions = Object.values(DECISION_MESSAGES);
+    expect(new Set(decisions).size).toBe(decisions.length);
+    for (const message of [...decisions, ...Object.values(SETTINGS_MESSAGES), ...Object.values(RULE_REASONS)]) {
+      expect(message.length).toBeGreaterThan(15);
+      expect(message).not.toMatch(/[_<>{}]/);
+    }
+    expect(DECISION_MESSAGES.stale_extraction).toMatch(/invoice changed/);
+    expect(blockMessage("own_invoice")).toMatch(/someone else has to approve/);
+  });
+
+  it("explain all 13 rule reasons, and never show an unknown one as stored", () => {
+    expect(Object.keys(RULE_REASONS)).toHaveLength(13);
+    expect(ruleReason("above_limit")).toMatch(/above the limit/);
+    for (const odd of ["<b>x</b>", "constructor", "__proto__"]) expect(ruleReason(odd)).toMatch(/needs a person/);
+  });
+});

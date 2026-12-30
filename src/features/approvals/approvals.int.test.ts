@@ -1,0 +1,162 @@
+import { randomUUID } from "node:crypto";
+import { beforeAll, describe, expect, it } from "vitest";
+import { createInvoiceRepo } from "@/features/invoices/repo";
+import { uploadInvoice } from "@/features/invoices/service";
+import { createMemberRepo } from "@/features/members/repo";
+import type { OrgRole } from "@/features/organizations/service";
+import { ageTask, readAgain, waitForPerson, type WorkflowReading } from "@/test/database";
+import { addMember, createOrgFixture, type OrgFixture } from "@/test/fixtures";
+import { createTestUser, type TestUser } from "@/test/integration";
+import { uniquePdf } from "@/test/samples";
+import { createApprovalRepo } from "./repo";
+import { decide, getSettings, getTask, listQueue, saveSettings } from "./service";
+
+// Spec 004 T8: the web side against the real local Supabase, as real signed-in people.
+// Run `npm run db:start` first, then `npm run test:integration`.
+
+let f: OrgFixture;
+beforeAll(async () => {
+  f = await createOrgFixture("approvals");
+});
+
+const deps = (user: TestUser) => ({ repo: createApprovalRepo(user.client) });
+
+/** An invoice waiting for a person, uploaded by `by`. */
+async function waiting(by: TestUser, reading?: WorkflowReading | "unreadable") {
+  const uploaded = await uploadInvoice({ orgId: f.orgId, file: { bytes: uniquePdf(), name: "bill.pdf" } }, { repo: createInvoiceRepo(by.client) });
+  if (!uploaded.ok) throw new Error(`Could not upload: ${uploaded.reason}`);
+  const taskId = await waitForPerson(uploaded.invoiceId, reading);
+  return { invoiceId: uploaded.invoiceId, taskId };
+}
+
+async function press(user: TestUser, role: OrgRole, taskId: string, decision: "approved" | "rejected", over: { reason?: string; extractionId?: string } = {}) {
+  const task = await getTask({ orgId: f.orgId, taskId }, deps(user));
+  return decide(
+    { orgId: f.orgId, taskId, extractionId: over.extractionId ?? task?.extractionId ?? "", decision, reason: over.reason ?? "" },
+    role,
+    deps(user),
+  );
+}
+
+describe("deciding, by role", () => {
+  it("lets an approver, an admin and an owner approve", async () => {
+    for (const [user, role] of [[f.approver, "approver"], [f.admin, "admin"], [f.owner, "owner"]] as const) {
+      const { taskId } = await waiting(f.member);
+      expect(await press(user, role, taskId, "approved")).toEqual({ ok: true, decision: "approved" });
+      expect(await getTask({ orgId: f.orgId, taskId }, deps(user))).toMatchObject({ status: "approved", reasons: ["auto_disabled", "above_limit"], decision: { reason: null, selfApproved: false } });
+    }
+  });
+
+  it("refuses a member, here and in the database when the role check is bypassed", async () => {
+    const { taskId } = await waiting(f.member);
+    expect(await press(f.member, "member", taskId, "rejected", { reason: "No" })).toEqual({ ok: false, reason: "forbidden" });
+    expect(await press(f.member, "owner", taskId, "rejected", { reason: "No" })).toEqual({ ok: false, reason: "forbidden" });
+    await expect(listQueue({ orgId: f.orgId, page: 1 }, deps(f.member))).rejects.toThrow(/forbidden/);
+  });
+
+  it("shows another organization nothing", async () => {
+    const { taskId } = await waiting(f.member);
+    expect(await getTask({ orgId: f.orgId, taskId }, deps(f.stranger))).toBeNull();
+    expect(await press(f.stranger, "owner", taskId, "approved")).toEqual({ ok: false, reason: "not_found" });
+    // Their own organization's page with this task's id, and the function called directly.
+    expect(await getTask({ orgId: f.strangerOrgId, taskId }, deps(f.stranger))).toBeNull();
+    const direct = await createApprovalRepo(f.stranger.client).decide({ orgId: f.strangerOrgId, taskId, extractionId: null, decision: "rejected", reason: "No" });
+    expect(direct.error?.message).toBe("not_found");
+    await expect(listQueue({ orgId: f.orgId, page: 1 }, deps(f.stranger))).rejects.toThrow(/forbidden/);
+  });
+
+  it("refuses someone who was removed while the page was open", async () => {
+    const leaver = await createTestUser("approvals-leaver");
+    await addMember(f.owner, f.orgId, leaver, "approver");
+    const { taskId } = await waiting(f.member);
+    const extractionId = (await getTask({ orgId: f.orgId, taskId }, deps(leaver)))!.extractionId!;
+    expect(await createMemberRepo(f.owner.client).remove(f.orgId, leaver.userId)).toMatchObject({ removed: true });
+    expect(await press(leaver, "approver", taskId, "approved", { extractionId })).toEqual({ ok: false, reason: "not_found" });
+    expect(await getTask({ orgId: f.orgId, taskId }, deps(f.owner))).toMatchObject({ status: "pending" });
+  });
+});
+
+describe("what a decision needs", () => {
+  it("lets nobody but an owner approve their own upload; everyone may reject it", async () => {
+    const own = await waiting(f.approver);
+    expect(await press(f.approver, "approver", own.taskId, "approved")).toEqual({ ok: false, reason: "own_invoice" });
+    expect(await press(f.approver, "approver", own.taskId, "rejected", { reason: "Uploaded twice" })).toEqual({ ok: true, decision: "rejected" });
+
+    const owners = await waiting(f.owner);
+    expect(await press(f.owner, "owner", owners.taskId, "approved")).toEqual({ ok: true, decision: "approved" });
+    expect(await getTask({ orgId: f.orgId, taskId: owners.taskId }, deps(f.owner))).toMatchObject({ decision: { selfApproved: true } });
+  });
+
+  it("keeps the first of two decisions, also when both arrive at once", async () => {
+    const { taskId } = await waiting(f.member);
+    const both = await Promise.all([press(f.approver, "approver", taskId, "approved"), press(f.admin, "admin", taskId, "rejected", { reason: "Too high" })]);
+    const winner = both.find((result) => result.ok);
+    expect(both.filter((result) => result.ok)).toHaveLength(1);
+    const status = winner?.ok ? winner.decision : "none";
+    expect(both.find((result) => !result.ok)).toEqual({ ok: false, reason: `already_${status}` });
+    expect(await press(f.owner, "owner", taskId, "approved")).toEqual({ ok: false, reason: `already_${status}` });
+    expect(await getTask({ orgId: f.orgId, taskId }, deps(f.owner))).toMatchObject({ status });
+  });
+
+  it("refuses a decision on a reading that was replaced, then takes one on the new reading", async () => {
+    const { invoiceId, taskId } = await waiting(f.member);
+    const seen = (await getTask({ orgId: f.orgId, taskId }, deps(f.approver)))!.extractionId!;
+    await readAgain(invoiceId, { total: 99_000 });
+    expect(await press(f.approver, "approver", taskId, "approved", { extractionId: seen })).toEqual({ ok: false, reason: "stale_extraction" });
+    expect(await press(f.approver, "approver", taskId, "approved")).toEqual({ ok: true, decision: "approved" });
+  });
+
+  it("only rejects an invoice without a total, with a negative one, or that nobody could read; zero can be approved", async () => {
+    for (const [reading, reason] of [[{ total: null }, "missing_total"], [{ currency: null }, "missing_total"], [{ total: -500 }, "negative_total"], ["unreadable", "missing_total"]] as const) {
+      const { taskId } = await waiting(f.member, reading);
+      expect(await press(f.approver, "approver", taskId, "approved")).toEqual({ ok: false, reason });
+      expect(await press(f.approver, "approver", taskId, "rejected", { reason: "Cannot pay this" })).toEqual({ ok: true, decision: "rejected" });
+    }
+    const zero = await waiting(f.member, { total: 0 });
+    expect(await press(f.approver, "approver", zero.taskId, "approved")).toEqual({ ok: true, decision: "approved" });
+  });
+
+  it("stores the reason as typed, and takes 500 characters whatever they are", async () => {
+    const { taskId } = await waiting(f.member);
+    const reason = "<b>é😀</b>".padEnd(501, "x"); // 500 characters: the emoji is two units
+    expect(await press(f.approver, "approver", taskId, "rejected", { reason })).toEqual({ ok: true, decision: "rejected" });
+    expect((await getTask({ orgId: f.orgId, taskId }, deps(f.member)))?.decision?.reason).toBe(reason);
+  });
+});
+
+describe("the queue", () => {
+  it("lists only what waits, the earliest deadline first, with who uploaded it", async () => {
+    const later = await waiting(f.member, { vendor: "Later" });
+    const overdue = await waiting(f.approver, { vendor: "Overdue" });
+    const decided = await waiting(f.member);
+    await ageTask(overdue.taskId, 49);
+    await press(f.approver, "approver", decided.taskId, "approved");
+
+    const { rows, total } = await listQueue({ orgId: f.orgId, page: 1 }, deps(f.approver));
+    const ids = rows.map((row) => row.taskId);
+    expect(total).toBe(rows.length);
+    expect(ids[0]).toBe(overdue.taskId);
+    expect(ids).toContain(later.taskId);
+    expect(ids).not.toContain(decided.taskId);
+    expect(rows[0]).toMatchObject({ vendorName: "Overdue", totalMinor: 20_000, currency: "USD", uploaderEmail: f.approver.email });
+  });
+
+  it("answers an unknown task like another organization's", async () => {
+    expect(await getTask({ orgId: f.orgId, taskId: randomUUID() }, deps(f.owner))).toBeNull();
+  });
+});
+
+describe("settings", () => {
+  const form = { enabled: true, maxAmount: "500.50", currency: "EUR", minConfidence: "95", slaHours: "24" };
+  it("start with the defaults, and are changed by admins and owners only", async () => {
+    expect(await getSettings({ orgId: f.strangerOrgId }, deps(f.stranger))).toEqual({ enabled: false, maxMinor: 0, currency: "USD", minConfidence: 0.9, slaHours: 48 });
+    for (const [user, role] of [[f.approver, "approver"], [f.member, "member"], [f.stranger, "owner"]] as const) {
+      expect(await saveSettings({ orgId: f.orgId, form }, role, deps(user))).toEqual({ ok: false, reason: "forbidden" });
+      // The database refuses too, when the role is not what the person claims.
+      expect(await saveSettings({ orgId: f.orgId, form }, "owner", deps(user))).toEqual({ ok: false, reason: "forbidden" });
+    }
+    expect(await saveSettings({ orgId: f.orgId, form }, "admin", deps(f.admin))).toEqual({ ok: true });
+    expect(await getSettings({ orgId: f.orgId }, deps(f.member))).toEqual({ enabled: true, maxMinor: 50_050, currency: "EUR", minConfidence: 0.95, slaHours: 24 });
+    await expect(getSettings({ orgId: f.orgId }, deps(f.stranger))).rejects.toThrow(/forbidden/);
+  });
+});

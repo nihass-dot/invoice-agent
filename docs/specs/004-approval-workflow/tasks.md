@@ -85,7 +85,7 @@ Temporal SDK.
     times; stop the engine during enqueue and the run starts after it is back; a forced finalize failure leaves a
     `release`, `needs_attention` and a zero sum; the reconciler ends an orphan; a hostile invoice sample never changes any
     rule input. Mutation-check: compensation skipped, compensation not idempotent, a timer restarted after a restart.
-- [ ] **T8: Web: settings, approver queue, task page, decisions**
+- [x] **T8: Web: settings, approver queue, task page, decisions**
   - `src/features/approvals/`, `settings/approvals`, `approvals` and the task page; actions with Zod and role checks (and
     RLS behind them); every message in plain words; keyboard and screen-reader behaviour like spec 003's panel.
   - Done when: unit tests for schema, service, messages; integration tests for each role, the uploader rule, a second

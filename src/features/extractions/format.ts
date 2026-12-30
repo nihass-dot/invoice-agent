@@ -15,6 +15,11 @@ export function latestResult<Run extends Pick<ExtractionRun, "status">>(runs: Ru
   return runs.find((run) => run.status === "succeeded" || run.status === "needs_review");
 }
 
+/** How many decimals a currency has (yen none, dinar three). Throws for text that is not a currency code. */
+export function currencyDigits(currency: string): number {
+  return new Intl.NumberFormat("en-GB", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+}
+
 /**
  * An amount held in the currency's smallest unit, as people write it ("€1,234.56"). The number of decimals comes from
  * the currency (yen has none, dinar has three). Without a currency the amount is shown as it is stored, and says so:
@@ -25,8 +30,7 @@ export function formatMoney(minor: number | null, currency: string | null): stri
   if (currency === null || !/^[A-Z]{3}$/.test(currency)) return `${minor} (currency unknown, smallest unit)`;
   try {
     const format = new Intl.NumberFormat("en-GB", { style: "currency", currency });
-    const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-    return format.format(minor / 10 ** digits).replace(/\u00a0/g, " ");
+    return format.format(minor / 10 ** currencyDigits(currency)).replace(/\u00a0/g, " ");
   } catch {
     return `${minor} ${currency} (smallest unit)`;
   }
