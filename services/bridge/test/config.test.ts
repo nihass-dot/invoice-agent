@@ -7,6 +7,7 @@ const good = {
   SUPABASE_SERVICE_ROLE_KEY: "key-value-1",
   AGENT_SERVICE_URL: "http://127.0.0.1:8001",
   AGENT_SERVICE_TOKEN: "t".repeat(32),
+  TEMPORAL_ADDRESS: "127.0.0.1:7233",
 };
 
 describe("settings", () => {
@@ -16,7 +17,9 @@ describe("settings", () => {
       config: {
         supabase: { url: good.SUPABASE_URL, serviceRoleKey: good.SUPABASE_SERVICE_ROLE_KEY },
         agent: { url: good.AGENT_SERVICE_URL, token: good.AGENT_SERVICE_TOKEN },
+        temporal: { address: good.TEMPORAL_ADDRESS, namespace: "default" },
         pollMs: 1000,
+        timeScale: 1,
       },
     });
   });
@@ -34,16 +37,34 @@ describe("settings", () => {
     ["AGENT_SERVICE_TOKEN", `${"t".repeat(40)} x`],
     ["BRIDGE_POLL_MS", "5"],
     ["BRIDGE_POLL_MS", "soon"],
+    ["TEMPORAL_ADDRESS", "http://host:7233"],
+    ["TEMPORAL_ADDRESS", ""],
+    ["WORKFLOW_TIME_SCALE", "0"],
+    ["WORKFLOW_TIME_SCALE", "2"],
   ])("names %s when it is %j, and no value", (name, value) => {
     expect(readConfig({ ...good, [name]: value })).toEqual({ ok: false, problems: [name] });
   });
 
+  it("refuses shorter waits in production, and only there", () => {
+    const scaled = { ...good, WORKFLOW_TIME_SCALE: "0.01" };
+    expect(readConfig(scaled)).toMatchObject({ ok: true, config: { timeScale: 0.01 } });
+    expect(readConfig({ ...scaled, NODE_ENV: "production" })).toEqual({ ok: false, problems: ["WORKFLOW_TIME_SCALE"] });
+    expect(readConfig({ ...good, NODE_ENV: "production" })).toMatchObject({ ok: true });
+  });
+
+  it("the start command ends, with an error code, when there is no engine", () => {
+    const run = spawnSync(process.execPath, ["src/main.ts"], { env: { PATH: process.env.PATH, ...good, TEMPORAL_ADDRESS: "127.0.0.1:9" }, encoding: "utf8", timeout: 30_000 });
+    expect(run.status).toBe(1);
+    expect(run.stdout).toBe("bridge: starting\nbridge: stopped: could not start, or broke down. Is the workflow engine running?\n");
+    expect(run.stderr).toBe("");
+  }, 35_000);
+
   it("the command prints names only, and says so with its exit code", () => {
-    const run = (env: Record<string, string>) => spawnSync(process.execPath, ["src/main.ts"], { env: { PATH: process.env.PATH, ...env }, encoding: "utf8" });
+    const run = (env: Record<string, string>) => spawnSync(process.execPath, ["src/main.ts", "--check"], { env: { PATH: process.env.PATH, ...env }, encoding: "utf8" });
     const bad = run({ ...good, AGENT_SERVICE_TOKEN: "short-secret" });
     expect(bad.status).toBe(2);
     expect(bad.stdout).toBe("bridge: missing or invalid settings: AGENT_SERVICE_TOKEN\n");
-    const fine = execFileSync(process.execPath, ["src/main.ts"], { env: { PATH: process.env.PATH, ...good }, encoding: "utf8" });
+    const fine = execFileSync(process.execPath, ["src/main.ts", "--check"], { env: { PATH: process.env.PATH, ...good }, encoding: "utf8" });
     for (const value of Object.values(good)) expect(fine).not.toContain(value);
-  });
+  }, 35_000);
 });

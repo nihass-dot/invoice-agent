@@ -44,6 +44,25 @@ def test_the_negative_marker_gives_a_negative_total() -> None:
     assert fields["total_minor"] == -500
 
 
+@pytest.mark.parametrize(
+    ("marker", "field"),
+    [("no_vendor", "vendor_name"), ("no_total", "total_minor"), ("no_currency", "currency")],
+)
+def test_the_empty_markers_leave_one_field_out(marker: str, field: str) -> None:
+    answer = answer_for(f"% fake:{marker}")
+    fields, confidence = answer["fields"], answer["confidence"]
+    assert isinstance(fields, dict)
+    assert isinstance(confidence, dict)
+    assert [name for name, value in fields.items() if value is None] == [field]
+    assert field not in confidence
+
+
+def test_the_zero_marker_gives_a_total_of_zero() -> None:
+    fields = answer_for("% fake:zero")["fields"]
+    assert isinstance(fields, dict)
+    assert fields["total_minor"] == 0
+
+
 @pytest.mark.parametrize(("marker", "code"), [("unavailable", "provider_unavailable"), ("quota", "provider_quota")])
 def test_the_failure_markers_raise_a_provider_error(marker: str, code: str) -> None:
     with pytest.raises(ProviderError) as caught:
