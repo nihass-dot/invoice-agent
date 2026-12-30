@@ -63,6 +63,7 @@ Temporal SDK.
     `StepError.retryable` decides whether Temporal retries a step. A reading that failed with `tryAgain` gets a new step name,
     at most 3 in all; one refused as `run_in_progress` is retried for up to 5 minutes, then `noteBusy`. Signals can arrive twice:
     a decision is looked up with `runState`, a repeat request is recognised by its `requestId`.
+    Give `readInvoice` a time limit above its worst case: 45 s for the agent and 10 s for each of up to 5 other calls.
   - A CI job that installs the Temporal CLI and runs `temporal server start-dev`; the real relay and worker against it;
     `approve-invoice` up to the rules, the hold, the auto-approval, and a person's rejection (a signal for now).
   - Done when: engine tests (real Temporal, real local Supabase, real agent with the fake provider) cover auto approval

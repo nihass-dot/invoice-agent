@@ -45,9 +45,9 @@ describe("reading an invoice", () => {
     expect([t.extract.mock.calls.length, t.downloads.length]).toEqual([0, 0]);
   });
 
-  it("repeated after it failed, does not read again either", async () => {
+  it("repeated after it failed, does not read again either, but lets the workflow try another step", async () => {
     const t = setup(ok(), { wf_start_extraction: started("failed") });
-    expect(await t.steps.readInvoice(REF, "first:1")).toEqual({ outcome: "failed", code: "failed_before", tryAgain: false });
+    expect(await t.steps.readInvoice(REF, "first:1")).toEqual({ outcome: "failed", code: "failed_before", tryAgain: true });
     expect(t.extract).not.toHaveBeenCalled();
   });
 
@@ -99,6 +99,20 @@ describe("reading an invoice", () => {
     expect(refused.names().at(-1)).toBe("wf_fail_extraction");
     const late = setup(ok(), { wf_record_extraction: refuse("already_finished") });
     expect(await late.steps.readInvoice(REF, "first:1")).toEqual({ outcome: "failed", code: "timed_out", tryAgain: false });
+    expect(late.calls.at(-1)).toMatchObject({ name: "wf_fail_extraction", args: { code: "timed_out" } }); // or it stays "running"
+  });
+
+  it.each(["succeeded", "needs_review"])("gives the stored result (%s) when another try of the step was faster", async (stored) => {
+    for (const reply of [ok(), { ok: false, code: "provider_unavailable" } as const]) {
+      const answers = ["running", stored];
+      const t = setup(reply, {
+        wf_start_extraction: () => started(answers.shift())(),
+        wf_record_extraction: refuse("already_finished"),
+        wf_fail_extraction: refuse("already_finished"),
+      });
+      expect(await t.steps.readInvoice(REF, "first:1")).toEqual({ outcome: stored });
+      expect(t.extract).toHaveBeenCalledTimes(1);
+    }
   });
 });
 

@@ -85,13 +85,16 @@ export interface Db {
 /** The database says "not now" with these; the same call can work later. */
 const TRY_LATER = new Set(["run_in_progress", "not_due"]);
 
-function asStepError(error: { code?: string; message?: string }): StepError {
+function asStepError(error: { code?: string; message?: string }, status: number): StepError {
   if (error.code === "P0001" && /^[a-z][a-z_]{0,49}$/.test(error.message ?? "")) {
     return new StepError(error.message!, TRY_LATER.has(error.message!));
   }
+  // No answer (0), too many requests, or trouble on its side: restarts, full pools and deadlocks pass.
+  if (status < 400 || status >= 500 || status === 408 || status === 429) return new StepError("unavailable", true);
   // A wrong key, a missing function or a missing right: trying again does not help.
-  if (/^(PGRST|42)/.test(error.code ?? "")) return new StepError("misconfigured", false);
-  return new StepError("unavailable", true);
+  if (status === 401 || status === 403 || /^(PGRST|42)/.test(error.code ?? "")) return new StepError("misconfigured", false);
+  // It understood and said no, in words this service does not know. The same call would get the same answer.
+  return new StepError("refused", false);
 }
 
 export function createDb(config: { url: string; serviceRoleKey: string; fetch?: typeof fetch; timeoutMs?: number }): Db {
@@ -107,13 +110,13 @@ export function createDb(config: { url: string; serviceRoleKey: string; fetch?: 
   return {
     async call(name, args) {
       if (!Object.hasOwn(FUNCTIONS, name)) throw new StepError("not_allowed", false);
-      let reply: { data: unknown; error: { code?: string; message?: string } | null };
+      let reply: { data: unknown; error: { code?: string; message?: string } | null; status: number };
       try {
         reply = await supabase.rpc(name, args as never);
       } catch {
         throw new StepError("unavailable", true);
       }
-      if (reply.error) throw asStepError(reply.error);
+      if (reply.error) throw asStepError(reply.error, reply.status);
       const answer = FUNCTIONS[name].safeParse(reply.data);
       if (!answer.success) throw new StepError("unexpected_answer", false);
       return answer.data as never;
@@ -121,14 +124,18 @@ export function createDb(config: { url: string; serviceRoleKey: string; fetch?: 
 
     async downloadInvoice({ orgId, invoiceId }) {
       if (!id.safeParse(orgId).success || !id.safeParse(invoiceId).success) throw new StepError("not_allowed", false);
+      let refusal: { statusCode?: string; message?: string };
       try {
         const { data, error } = await supabase.storage.from(BUCKET).download(`${orgId}/${invoiceId}`);
         if (!error) return new Uint8Array(await data.arrayBuffer());
-        const status = Number((error as { status?: unknown }).status);
-        if (status === 400 || status === 404) return null; // how the Storage API says "no such file"
+        refusal = error;
       } catch {
-        // Reported below, like every other failure to reach it.
+        throw new StepError("unavailable", true);
       }
+      // The Storage API answers 400 to nearly everything and puts the real status in the body. A missing bucket is a 404
+      // there too, so only its words for a missing file count as one.
+      if (refusal.statusCode === "404" && refusal.message === "Object not found") return null;
+      if (["401", "403", "404"].includes(refusal.statusCode ?? "")) throw new StepError("misconfigured", false);
       throw new StepError("unavailable", true);
     },
   };

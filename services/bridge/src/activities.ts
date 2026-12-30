@@ -50,11 +50,19 @@ export function createActivities({ db, agent }: { db: Db; agent: AgentClient }) 
       }
       const { extraction_id: extraction, extraction_status: status } = reading;
       if (status === "succeeded" || status === "needs_review") return { outcome: status };
-      // Failed in an earlier try of this same step. Why is not told here, so it is not tried again: a person looks.
-      if (status === "failed") return failed("failed_before");
+      // Failed in an earlier try of this same step whose answer got lost. Why is not told here. It may have been the
+      // provider, so another step is worth it: the workflow allows 3 in all, and the database limits them as well.
+      if (status === "failed") return { outcome: "failed", code: "failed_before", tryAgain: true };
 
       const fail = async (code: StoredErrorCode, detail: string): Promise<Reading> => {
-        await db.call("wf_fail_extraction", { ...run, extraction, code, detail });
+        try {
+          await db.call("wf_fail_extraction", { ...run, extraction, code, detail });
+        } catch (error) {
+          if (!(error instanceof StepError) || error.code !== "already_finished") throw error;
+          // Another try of this step was still going and stored a result. That one counts.
+          const { extraction_status: stored } = await db.call("wf_start_extraction", { ...run, step });
+          if (stored === "succeeded" || stored === "needs_review") return { outcome: stored };
+        }
         return failed(code);
       };
 
@@ -101,7 +109,7 @@ export function createActivities({ db, agent }: { db: Db; agent: AgentClient }) 
         });
       } catch (error) {
         if (error instanceof StepError && error.code === "invalid_result") return fail("invalid_answer", "invalid_result");
-        if (error instanceof StepError && error.code === "already_finished") return failed("timed_out");
+        if (error instanceof StepError && error.code === "already_finished") return fail("timed_out", "late");
         throw error;
       }
       return { outcome: problems.length > 0 ? "needs_review" : "succeeded" };

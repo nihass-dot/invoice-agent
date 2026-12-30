@@ -21,6 +21,10 @@ describe("settings", () => {
     });
   });
 
+  it("treats a blank line in an env file as not set", () => {
+    expect(readConfig({ ...good, BRIDGE_POLL_MS: "" })).toMatchObject({ ok: true, config: { pollMs: 1000 } });
+  });
+
   it.each([
     ["SUPABASE_URL", "ftp://host"],
     ["SUPABASE_URL", "http://user:secret@host"],

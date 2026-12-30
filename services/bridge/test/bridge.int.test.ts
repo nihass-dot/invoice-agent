@@ -101,4 +101,12 @@ describe("the bridge and the real database", () => {
     await expect(steps.startRun(mixed)).rejects.toMatchObject({ code: "not_found", retryable: false });
     await expect(steps.fail(mixed, "internal_error")).rejects.toMatchObject({ code: "not_found" });
   });
+
+  it("tells a wrong key from a missing file and from an outage", async () => {
+    const wrong = createDb({ url, serviceRoleKey: "wrong" });
+    await expect(wrong.call("wf_run_state", { run: ref.runId, invoice })).rejects.toMatchObject({ code: "misconfigured", retryable: false });
+    expect(await db.downloadInvoice({ orgId: org, invoiceId: other })).toBeNull();
+    const nobody = createDb({ url: "http://127.0.0.1:9", serviceRoleKey: key });
+    await expect(nobody.call("wf_run_state", { run: ref.runId, invoice })).rejects.toMatchObject({ code: "unavailable", retryable: true });
+  });
 });

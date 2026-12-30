@@ -58,7 +58,14 @@ describe("a call", () => {
     [refusal("already_finished"), "already_finished", false],
     [refusal("not_due"), "not_due", true],
     [refusal("run_in_progress"), "run_in_progress", true],
-    [refusal("Some text about Acme Ltd"), "unavailable", true],
+    [refusal("Some text about Acme Ltd"), "refused", false],
+    [refusal("null value in column", "23502", 400), "refused", false],
+    [refusal("duplicate key value", "23505", 409), "refused", false],
+    [json({ message: "Invalid API key" }, 401), "misconfigured", false],
+    [json({ message: "Slow down" }, 429), "unavailable", true],
+    [refusal("Could not connect with the database", "PGRST001", 503), "unavailable", true],
+    [refusal("Could not query the database for the schema cache", "PGRST002", 503), "unavailable", true],
+    [refusal("Timed out acquiring connection from connection pool", "PGRST003", 504), "unavailable", true],
     [refusal("permission denied for function wf_ledger", "42501", 403), "misconfigured", false],
     [refusal("Could not find the function", "PGRST202", 404), "misconfigured", false],
     [refusal("deadlock detected", "40P01", 500), "unavailable", true],
@@ -106,6 +113,15 @@ describe("the one file", () => {
   it("is null when missing, and unavailable when storage is down", async () => {
     const missing = dbWith(() => json({ statusCode: "404", error: "not_found", message: "Object not found" }, 400));
     expect(await missing.db.downloadInvoice({ orgId: ORG, invoiceId: READING })).toBeNull();
+    for (const body of [
+      { statusCode: "404", error: "Bucket not found", message: "Bucket not found" },
+      { statusCode: "403", error: "Unauthorized", message: "jwt expired" },
+    ]) {
+      const wrong = dbWith(() => json(body, 400));
+      expect(await failure(wrong.db.downloadInvoice({ orgId: ORG, invoiceId: READING }))).toMatchObject({ code: "misconfigured", retryable: false });
+    }
+    const behind = dbWith(() => json({ statusCode: "500", error: "Internal", message: "x" }, 400));
+    expect(await failure(behind.db.downloadInvoice({ orgId: ORG, invoiceId: READING }))).toMatchObject({ code: "unavailable", retryable: true });
     const down = dbWith(() => json({ message: "x" }, 503));
     expect(await failure(down.db.downloadInvoice({ orgId: ORG, invoiceId: READING }))).toMatchObject({ code: "unavailable", retryable: true });
     const away = dbWith(() => Promise.reject(new TypeError("fetch failed")));

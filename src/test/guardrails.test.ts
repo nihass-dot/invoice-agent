@@ -359,7 +359,8 @@ describe("project guardrails", () => {
   // Spec 004 T4: the bridge is the only long-running program with the service-role key (ADR 0007).
   describe("the bridge service (spec 004)", () => {
     const SRC = join(process.cwd(), "services", "bridge", "src");
-    const files = readdirSync(SRC).filter((name) => name.endsWith(".ts"));
+    // Subfolders too: the workflow of task T5 goes into src/workflows/.
+    const files = walk(SRC).map((file) => relative(SRC, file).split(sep).join("/")).filter((name) => name.endsWith(".ts"));
     const code = (name: string) => stripComments(readFileSync(join(SRC, name), "utf8"));
     const using = (pattern: RegExp) => files.filter((name) => pattern.test(code(name))).sort();
 
