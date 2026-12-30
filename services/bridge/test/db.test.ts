@@ -23,7 +23,7 @@ const failure = async (promise: Promise<unknown>) => {
 describe("the allowlist", () => {
   it("is exactly the worker's functions", () => {
     expect([...FUNCTION_NAMES].sort()).toEqual([
-      "wf_claim_outbox", "wf_create_task", "wf_escalate", "wf_evaluate_rules", "wf_expire", "wf_fail_extraction", "wf_finalize",
+      "wf_active_runs", "wf_claim_outbox", "wf_create_task", "wf_escalate", "wf_evaluate_rules", "wf_expire", "wf_fail_extraction", "wf_finalize",
       "wf_ledger", "wf_mark_delivered", "wf_note", "wf_record_extraction", "wf_run_state", "wf_start_extraction", "wf_start_run",
     ]);
   });
@@ -61,13 +61,13 @@ describe("a call", () => {
     [refusal("Some text about Acme Ltd"), "refused", false],
     [refusal("null value in column", "23502", 400), "refused", false],
     [refusal("duplicate key value", "23505", 409), "refused", false],
-    [json({ message: "Invalid API key" }, 401), "misconfigured", false],
+    [json({ message: "Invalid API key" }, 401), "misconfigured", true],
     [json({ message: "Slow down" }, 429), "unavailable", true],
     [refusal("Could not connect with the database", "PGRST001", 503), "unavailable", true],
     [refusal("Could not query the database for the schema cache", "PGRST002", 503), "unavailable", true],
     [refusal("Timed out acquiring connection from connection pool", "PGRST003", 504), "unavailable", true],
-    [refusal("permission denied for function wf_ledger", "42501", 403), "misconfigured", false],
-    [refusal("Could not find the function", "PGRST202", 404), "misconfigured", false],
+    [refusal("permission denied for function wf_ledger", "42501", 403), "misconfigured", true],
+    [refusal("Could not find the function", "PGRST202", 404), "misconfigured", true],
     [refusal("deadlock detected", "40P01", 500), "unavailable", true],
     [new Response("<html>bad gateway</html>", { status: 502 }), "unavailable", true],
   ])("turns a refusal into a fixed word (%#: %s)", async (response, code, retryable) => {
@@ -91,7 +91,7 @@ describe("a call", () => {
     ["wf_evaluate_rules", [{ decision: "needs_human", reasons: ["Text from an invoice"] }]],
   ] as const)("refuses an answer of the wrong shape from %s", async (name, body) => {
     const { db } = dbWith(() => json(body));
-    expect(await failure(db.call(name, ids as never))).toMatchObject({ code: "unexpected_answer", retryable: false });
+    expect(await failure(db.call(name, ids as never))).toMatchObject({ code: "unexpected_answer", retryable: true });
   });
 });
 
@@ -118,7 +118,7 @@ describe("the one file", () => {
       { statusCode: "403", error: "Unauthorized", message: "jwt expired" },
     ]) {
       const wrong = dbWith(() => json(body, 400));
-      expect(await failure(wrong.db.downloadInvoice({ orgId: ORG, invoiceId: READING }))).toMatchObject({ code: "misconfigured", retryable: false });
+      expect(await failure(wrong.db.downloadInvoice({ orgId: ORG, invoiceId: READING }))).toMatchObject({ code: "misconfigured", retryable: true });
     }
     const behind = dbWith(() => json({ statusCode: "500", error: "Internal", message: "x" }, 400));
     expect(await failure(behind.db.downloadInvoice({ orgId: ORG, invoiceId: READING }))).toMatchObject({ code: "unavailable", retryable: true });

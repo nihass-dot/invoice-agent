@@ -32,6 +32,7 @@ const FUNCTIONS = {
     }),
   ),
   wf_mark_delivered: nothing,
+  wf_active_runs: z.array(z.object({ run_id: id, org_id: id, invoice_id: id, workflow_id: z.string().min(1) })),
   wf_start_run: oneRow(z.object({ run_status: runStatus, sla_seconds: z.number().int().positive() })),
   wf_run_state: oneRow(
     z.object({
@@ -91,8 +92,9 @@ function asStepError(error: { code?: string; message?: string }, status: number)
   }
   // No answer (0), too many requests, or trouble on its side: restarts, full pools and deadlocks pass.
   if (status < 400 || status >= 500 || status === 408 || status === 429) return new StepError("unavailable", true);
-  // A wrong key, a missing function or a missing right: trying again does not help.
-  if (status === 401 || status === 403 || /^(PGRST|42)/.test(error.code ?? "")) return new StepError("misconfigured", false);
+  // A wrong key, a missing function or a missing right says nothing about the run. It is waited out like an outage until
+  // somebody corrects it: giving up would undo every run that meets it, approved ones included.
+  if (status === 401 || status === 403 || /^(PGRST|42)/.test(error.code ?? "")) return new StepError("misconfigured", true);
   // It understood and said no, in words this service does not know. The same call would get the same answer.
   return new StepError("refused", false);
 }
@@ -118,7 +120,7 @@ export function createDb(config: { url: string; serviceRoleKey: string; fetch?: 
       }
       if (reply.error) throw asStepError(reply.error, reply.status);
       const answer = FUNCTIONS[name].safeParse(reply.data);
-      if (!answer.success) throw new StepError("unexpected_answer", false);
+      if (!answer.success) throw new StepError("unexpected_answer", true); // the bridge and the database are not the same version
       return answer.data as never;
     },
 
@@ -135,7 +137,7 @@ export function createDb(config: { url: string; serviceRoleKey: string; fetch?: 
       // The Storage API answers 400 to nearly everything and puts the real status in the body. A missing bucket is a 404
       // there too, so only its words for a missing file count as one.
       if (refusal.statusCode === "404" && refusal.message === "Object not found") return null;
-      if (["401", "403", "404"].includes(refusal.statusCode ?? "")) throw new StepError("misconfigured", false);
+      if (["401", "403", "404"].includes(refusal.statusCode ?? "")) throw new StepError("misconfigured", true);
       throw new StepError("unavailable", true);
     },
   };

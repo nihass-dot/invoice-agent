@@ -15,6 +15,7 @@ const schema = z.object({
   // The agent refuses a shorter secret at startup, so a shorter one could never work.
   AGENT_SERVICE_TOKEN: z.string().min(32).regex(/^[\x21-\x7e]+$/),
   BRIDGE_POLL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
+  BRIDGE_RECONCILE_MS: z.coerce.number().int().min(100).max(3_600_000).default(300_000),
   // Not on the internet: the bridge and Temporal share a private network. Its history holds ids and fixed words only.
   TEMPORAL_ADDRESS: z.string().regex(/^[a-z0-9.-]+:\d{1,5}$/i),
   TEMPORAL_NAMESPACE: z.string().regex(/^[a-z0-9._-]+$/i).default("default"),
@@ -28,6 +29,7 @@ export type Config = {
   agent: { url: string; token: string };
   temporal: { address: string; namespace: string };
   pollMs: number;
+  reconcileMs: number;
   timeScale: number;
 };
 
@@ -46,6 +48,7 @@ export function readConfig(
       agent: { url: env.AGENT_SERVICE_URL, token: env.AGENT_SERVICE_TOKEN },
       temporal: { address: env.TEMPORAL_ADDRESS, namespace: env.TEMPORAL_NAMESPACE },
       pollMs: env.BRIDGE_POLL_MS,
+      reconcileMs: env.BRIDGE_RECONCILE_MS,
       timeScale: env.WORKFLOW_TIME_SCALE,
     },
   };

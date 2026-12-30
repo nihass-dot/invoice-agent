@@ -19,6 +19,7 @@ describe("settings", () => {
         agent: { url: good.AGENT_SERVICE_URL, token: good.AGENT_SERVICE_TOKEN },
         temporal: { address: good.TEMPORAL_ADDRESS, namespace: "default" },
         pollMs: 1000,
+        reconcileMs: 300_000,
         timeScale: 1,
       },
     });
@@ -37,6 +38,7 @@ describe("settings", () => {
     ["AGENT_SERVICE_TOKEN", `${"t".repeat(40)} x`],
     ["BRIDGE_POLL_MS", "5"],
     ["BRIDGE_POLL_MS", "soon"],
+    ["BRIDGE_RECONCILE_MS", "0"],
     ["TEMPORAL_ADDRESS", "http://host:7233"],
     ["TEMPORAL_ADDRESS", ""],
     ["WORKFLOW_TIME_SCALE", "0"],

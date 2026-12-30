@@ -57,6 +57,8 @@ async function run(command: string, args: string[], options: Options, ready: () 
   child.stderr.on("data", (chunk: Buffer) => (output = (output + chunk.toString()).slice(-2000)));
   child.once("error", (error) => ((gone = true), (output += error.message)));
   child.once("exit", () => (gone = true));
+  /** Like a crash: no chance to finish anything. */
+  const kill = () => new Promise<void>((resolve) => (gone ? resolve() : (child.once("exit", () => resolve()), child.kill("SIGKILL"))));
   const stop = () =>
     new Promise<void>((resolve) => {
       if (gone) return resolve();
@@ -69,14 +71,17 @@ async function run(command: string, args: string[], options: Options, ready: () 
     if (gone) throw new Error(`${command} ended while starting:\n${output}`);
     return ready().catch(() => false);
   }, startsWithin);
-  return stop;
+  return { stop, kill };
 }
 
-export async function startTemporal(ready: (address: string) => Promise<boolean>) {
-  const port = await freePort();
-  const address = `127.0.0.1:${port}`;
-  const args = ["server", "start-dev", "--ip", "127.0.0.1", "--port", String(port), "--headless", "--log-level", "error"];
-  return { address, stop: await run("temporal", args, {}, () => ready(address)) };
+/** `data`: a file to keep everything in, so that a second start (at the same `port`) goes on where the first one stopped. */
+export async function startTemporal(ready: (address: string) => Promise<boolean>, { data, port }: { data?: string; port?: number } = {}) {
+  const at = port ?? (await freePort());
+  const address = `127.0.0.1:${at}`;
+  const args = ["server", "start-dev", "--ip", "127.0.0.1", "--port", String(at), "--headless", "--log-level", "error"];
+  // It does not take backslashes.
+  if (data) args.push("--db-filename", data.replaceAll("\\", "/"));
+  return { address, port: at, ...(await run("temporal", args, {}, () => ready(address))) };
 }
 
 /** The bridge as it runs for real: its own process, with its settings in the environment. */
@@ -84,7 +89,7 @@ export async function startBridge(env: Record<string, string>) {
   const said: string[] = [];
   const cwd = fileURLToPath(new URL("..", import.meta.url));
   const heard = (text: string) => void said.push(...text.split("\n").filter(Boolean));
-  return { said, stop: await run(process.execPath, ["src/main.ts"], { cwd, env, heard }, async () => said.includes("bridge: running"), 60_000) };
+  return { said, ...(await run(process.execPath, ["src/main.ts"], { cwd, env, heard }, async () => said.includes("bridge: running"), 60_000)) };
 }
 
 /** The real agent service with the fake provider. A comment line in a PDF picks its answer (services/agents/README.md). */
@@ -95,7 +100,7 @@ export async function startAgent() {
   const agent = { url: `http://127.0.0.1:${port}`, token: "t".repeat(40) };
   const env = { AGENT_SERVICE_TOKEN: agent.token, EXTRACTION_PROVIDER: "fake", EXTRACTION_FAKE_MARKERS: "1" };
   const args = ["-m", "uvicorn", "--factory", "agent_service.main:create_app", "--host", "127.0.0.1", "--port", String(port)];
-  const stop = await run(process.env.AGENT_PYTHON ?? own ?? "python3", args, { cwd, env }, async () => (await fetch(`${agent.url}/healthz`)).ok);
+  const { stop } = await run(process.env.AGENT_PYTHON ?? own ?? "python3", args, { cwd, env }, async () => (await fetch(`${agent.url}/healthz`)).ok);
   return { ...agent, stop };
 }
 

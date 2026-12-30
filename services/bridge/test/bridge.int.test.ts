@@ -84,7 +84,7 @@ describe("the bridge and the real database", () => {
     await expect(steps.expire(run)).rejects.toMatchObject({ code: "not_due", retryable: true });
     await expect(steps.noteDueSoon(run)).rejects.toMatchObject({ code: "not_due", retryable: true });
     await twice(async () => await steps.noteBusy(run));
-    await twice(async () => expect(await steps.fail(run, "internal_error")).toBe("failed"));
+    await twice(async () => expect(await steps.cleanUp(run, "internal_error")).toBe("failed"));
     expect(await steps.runState(run)).toMatchObject({ run_status: "needs_attention", task_status: "expired" });
     expect(events(run.runId)).toBe("run_queued run_started extraction_started extraction_failed rules_decided task_created extraction_failed run_failed");
   });
@@ -92,12 +92,12 @@ describe("the bridge and the real database", () => {
   it("is refused by the database when a run and an invoice do not belong together", async () => {
     const mixed = { runId: ref.runId, invoiceId: other };
     await expect(steps.startRun(mixed)).rejects.toMatchObject({ code: "not_found", retryable: false });
-    await expect(steps.fail(mixed, "internal_error")).rejects.toMatchObject({ code: "not_found" });
+    await expect(steps.cleanUp(mixed, "internal_error")).rejects.toMatchObject({ code: "not_found" });
   });
 
   it("tells a wrong key from a missing file and from an outage", async () => {
     const wrong = createDb({ url, serviceRoleKey: "wrong" });
-    await expect(wrong.call("wf_run_state", { run: ref.runId, invoice })).rejects.toMatchObject({ code: "misconfigured", retryable: false });
+    await expect(wrong.call("wf_run_state", { run: ref.runId, invoice })).rejects.toMatchObject({ code: "misconfigured", retryable: true });
     expect(await db.downloadInvoice({ orgId: org, invoiceId: other })).toBeNull();
     const nobody = createDb({ url: "http://127.0.0.1:9", serviceRoleKey: key });
     await expect(nobody.call("wf_run_state", { run: ref.runId, invoice })).rejects.toMatchObject({ code: "unavailable", retryable: true });

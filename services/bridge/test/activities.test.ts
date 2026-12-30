@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createActivities } from "../src/activities.ts";
 import type { AgentClient, AgentResult } from "../src/agent.ts";
 import { StepError } from "../src/errors.ts";
-import { reconcileOnce } from "../src/reconcile.ts";
 import { fakeDb, goodAnswer, INVOICE, ORG, READING, REF, RUN, uuid } from "./helpers.ts";
 
 const ids = { run: RUN, invoice: INVOICE };
@@ -140,7 +139,6 @@ describe("the other steps", () => {
     ["escalate", (s: Steps) => s.escalate(REF), "wf_escalate", {}, "pending"],
     ["expire", (s: Steps) => s.expire(REF), "wf_expire", {}, "expired"],
     ["finish", (s: Steps) => s.finish(REF, "approved"), "wf_finalize", { ending: "approved" }, "approved"],
-    ["fail", (s: Steps) => s.fail(REF, "finalize_failed"), "wf_finalize", { ending: "failed", why: "finalize_failed" }, "approved"],
   ] as const)("%s is one call with the run's ids", async (_name, step, fn, more, result) => {
     const t = setup(ok(), all);
     expect(await step(t.steps)).toEqual(result);
@@ -156,8 +154,34 @@ describe("the other steps", () => {
     expect(t.calls).toEqual([]);
   });
 
-  it("the reconciler says that it checks nothing yet", async () => {
-    expect(await reconcileOnce()).toEqual({ checked: 0, ended: 0 });
+});
+
+describe("cleaning up", () => {
+  const state = (outcome: string | null, task_status: string | null) => () => ({ outcome, task_status });
+  const books = { wf_ledger: () => uuid(6), wf_finalize: ({ ending }: Record<string, unknown>) => ending };
+
+  it.each([null, "pending", "approved", "expired"])("ends the run as failed, in one call, when the task is %s", async (task) => {
+    const t = setup(ok(), { ...books, wf_run_state: state(null, task) });
+    expect(await t.steps.cleanUp(REF, "finalize_failed")).toBe("failed");
+    expect(t.calls.slice(1)).toEqual([{ name: "wf_finalize", args: { ...ids, ending: "failed", why: "finalize_failed" } }]);
+  });
+
+  it("carries out a rejection instead", async () => {
+    const t = setup(ok(), { ...books, wf_run_state: state(null, "rejected") });
+    expect(await t.steps.cleanUp(REF, "internal_error")).toBe("rejected");
+    expect(t.calls.slice(1)).toEqual([{ name: "wf_ledger", args: { ...ids, entry_kind: "release" } }, { name: "wf_finalize", args: { ...ids, ending: "rejected" } }]);
+  });
+
+  it("changes nothing when the run has ended", async () => {
+    const t = setup(ok(), { wf_run_state: state("approved", "approved") });
+    expect(await t.steps.cleanUp(REF, "finalize_failed")).toBe("approved");
+  });
+
+  it("is worth another try whatever went wrong, unless the run is gone", async () => {
+    for (const [code, retryable] of [["misconfigured", true], ["already_finished", true], ["unavailable", true], ["not_found", false]] as const) {
+      const t = setup(ok(), { ...books, wf_run_state: state(null, null), wf_finalize: refuse(code) });
+      await expect(t.steps.cleanUp(REF, "internal_error")).rejects.toMatchObject({ code, retryable });
+    }
   });
 });
 

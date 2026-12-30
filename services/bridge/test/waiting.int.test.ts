@@ -17,6 +17,10 @@ type Case = {
   soon: number; due: number; expires: number;
   task: Task; created: number; done: { step: string; at: number }[]; slaAsked?: number;
   reading: (step: string) => Promise<Reading>;
+  /** How many seconds ago the task was made: a workflow that was started again finds it. */
+  age?: number;
+  /** The step that says it will never work. */
+  broken?: string;
 };
 const cases = new Map<string, Case>();
 let client: Client;
@@ -29,30 +33,34 @@ const of = (ref: { runId: string }) => cases.get(ref.runId)!;
 const did = (ref: { runId: string }, step: string) => void of(ref).done.push({ step, at: Date.now() - of(ref).created });
 const at = (c: Case, seconds: number) => new Date(c.created + seconds * 1000).toISOString();
 
+const maybeBreak = (ref: { runId: string }, step: string) => {
+  if (of(ref).broken === step) throw ApplicationFailure.nonRetryable("refused", "refused");
+};
+
 const steps = {
   startRun: async () => ({ status: "running", slaSeconds: 7200 }),
   runState: async (ref) => ({ rules_decision: "needs_human", task_status: of(ref).task }) as Awaited<ReturnType<Activities["runState"]>>,
   readInvoice: (ref, step) => (did(ref, `read ${step}`), of(ref).reading(step)),
   noteBusy: async (ref) => did(ref, "busy"),
-  evaluateRules: async () => ({ decision: "needs_human", reasons: ["auto_disabled"] }),
+  evaluateRules: async (ref) => (maybeBreak(ref, "evaluateRules"), { decision: "needs_human", reasons: ["auto_disabled"] }),
   hold: async () => null,
-  post: async (ref) => (did(ref, "post"), null),
+  post: async (ref) => (maybeBreak(ref, "post"), did(ref, "post"), null),
   release: async (ref) => (did(ref, "release"), null),
   createTask: async (ref, sla) => {
     const c = of(ref);
-    c.created = Date.now();
+    c.created = Date.now() - (c.age ?? 0) * 1000;
     c.slaAsked = sla;
     return { taskId: randomUUID(), dueSoonAt: at(c, c.soon), dueAt: at(c, c.due), expiresAt: at(c, c.expires) };
   },
   noteDueSoon: async (ref) => did(ref, "due soon"),
-  escalate: async (ref) => (did(ref, "overdue"), of(ref).task),
+  escalate: async (ref) => (maybeBreak(ref, "escalate"), did(ref, "overdue"), of(ref).task),
   expire: async (ref) => {
     did(ref, "expire");
     if (of(ref).task === "pending") of(ref).task = "expired";
     return of(ref).task;
   },
-  finish: async (_ref, ending) => ending,
-  fail: async () => "failed",
+  finish: async (ref, ending) => (maybeBreak(ref, "finish"), ending),
+  cleanUp: async (ref, why) => (did(ref, `clean up: ${why}`), "failed"),
 } satisfies Activities;
 
 const never = () => new Promise<Reading>(() => {});
@@ -65,7 +73,7 @@ async function start(given: Partial<Case> = {}, timeScale?: number) {
   const handle = await client.workflow.start("approveInvoice", {
     workflowId: runId, taskQueue: QUEUE, args: [{ runId, orgId: randomUUID(), invoiceId: randomUUID(), ...(timeScale ? { timeScale } : {}) }],
   });
-  await until("the wait to begin", async () => (await handle.fetchHistory()).events?.some((event) => event.timerStartedEventAttributes));
+  if (c.broken !== "evaluateRules") await until("the wait to begin", async () => (await handle.fetchHistory()).events?.some((event) => event.timerStartedEventAttributes));
   const names = () => c.done.map(({ step }) => step);
   const answer = async (task: Task) => {
     c.task = task;
@@ -109,6 +117,15 @@ describe("the wait for a person", () => {
       expect(t.when(step), step).toBeGreaterThanOrEqual(seconds * 1000 - 50);
       expect(t.when(step), step).toBeLessThan(seconds * 1000 + 1900);
     }
+  });
+
+  it.concurrent("keeps the deadlines of a task that was there before, and carries out what is late at once and in order", async () => {
+    const t = await start({ soon: 20, due: 40, expires: 64, age: 60 });
+    expect(await t.handle.result()).toBe("expired");
+    expect(t.names()).toEqual(["due soon", "overdue", "expire", "release"]);
+    expect(t.when("overdue")).toBeLessThan(63_000);
+    expect(t.when("expire")).toBeGreaterThanOrEqual(63_950);
+    expect(t.when("expire")).toBeLessThan(67_000);
   });
 
   it.concurrent("takes an answer that came just before the end, not the end", async () => {
@@ -179,5 +196,20 @@ describe("the wait for a person", () => {
     expect([scaled.c.slaAsked, plain.c.slaAsked]).toEqual([7, undefined]);
     for (const t of [scaled, plain]) await t.answer("rejected");
     await Promise.all([scaled.handle.result(), plain.handle.result()]);
+  });
+});
+
+describe("a step that will never work", () => {
+  it.concurrent.each([
+    ["evaluateRules", "pending", ["clean up: internal_error"]],
+    ["escalate", "pending", ["due soon", "clean up: internal_error"]],
+    ["post", "approved", ["clean up: finalize_failed"]],
+    ["finish", "approved", ["post", "clean up: finalize_failed"]],
+    ["finish", "rejected", ["release", "clean up: internal_error"]],
+  ] as [string, Task, string[]][])("%s (%s): what was done is undone, and the workflow ends", async (broken, answer, done) => {
+    const t = await start({ broken, ...(broken === "escalate" ? { soon: 1, due: 2 } : {}) });
+    if (answer !== "pending") await t.answer(answer);
+    expect(await t.handle.result()).toBe("failed");
+    expect(t.names()).toEqual(done);
   });
 });

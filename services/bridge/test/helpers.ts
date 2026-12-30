@@ -72,6 +72,7 @@ export function fakeOutbox(rows: Row[]) {
 /** Starts and signals like Temporal: one workflow per id, and every signal it was sent. */
 export function fakeEngine() {
   const workflows = new Map<string, { input: unknown; signals: Signal[] }>();
+  const ended = new Set<string>();
   const engine: Engine = {
     async start(id, input) {
       if (workflows.has(id)) return "already_started";
@@ -84,6 +85,9 @@ export function fakeEngine() {
       workflow.signals.push(signal);
       return "delivered";
     },
+    async look(id) {
+      return ended.has(id) ? "ended" : workflows.has(id) ? "running" : "missing";
+    },
   };
-  return { engine, workflows };
+  return { engine, workflows, ended };
 }
