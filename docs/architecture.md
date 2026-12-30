@@ -39,7 +39,7 @@ src/features/<x>/  components, actions.ts, service.ts, repo.ts, schema.ts, tests
 src/lib/           auth, db client, env, logger, otel, errors
 workflows/         The Zigflow and SDK spike
 services/agents/   FastAPI agent services
-services/bridge/   Outbox relay and workflow steps; holds the service-role key (ADR 0007)
+services/bridge/   Outbox relay, workflow and its steps; holds the service-role key (ADR 0007)
 supabase/          migrations, seed, policy tests
 docs/              specs, ADRs, this file
 ```

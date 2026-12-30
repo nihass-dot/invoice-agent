@@ -176,7 +176,11 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - [x] 004 T4 (issue #43): `services/bridge/`, the trusted service between database and engine: settings, a wrapper that can
       call only the 14 `wf_*` functions and fetch one invoice file, the outbox relay, the workflow's steps and the agent
       client. No engine yet, so nothing runs in production. Its own CI job; integration tests against the real functions.
-      Next: 004 T5 (issue #44).
+
+- [x] 004 T5 (issue #44): the approval workflow, part 1, in `services/bridge/src/workflows/`: start, read, rules, hold, automatic
+      approval, and a person's answer. `npm start` in `services/bridge/` runs relay and worker. Tested with a real Temporal
+      server, the real database and the real agent service, in a CI job of its own. It has no deadlines (T6) and no clean-up
+      after a failure (T7) yet, so it is not switched on. Next: 004 T6 (issue #45).
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)

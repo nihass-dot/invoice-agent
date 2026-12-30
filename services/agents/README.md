@@ -79,8 +79,9 @@ quietly serve invented answers. `fake` is a deterministic answer (no model, no n
 over HTTPS (ADR 0006) and also needs `PROVIDER_API_KEY` (a key from AI Studio; it stays in the agent's environment and
 is never printed or logged) and optionally `PROVIDER_MODEL` (default `gemini-3.5-flash-lite`). The free tier lets Google
 use what you send to improve its products: use it for synthetic invoices only.
-For browser tests only, `EXTRACTION_FAKE_MARKERS=1` lets a PDF comment line (`% fake:hostile`, `% fake:negative`,
-`% fake:unavailable`, `% fake:quota`) steer the fake provider. It is off unless set to exactly `1`: an uploaded file is
+For browser and workflow tests only, `EXTRACTION_FAKE_MARKERS=1` lets a PDF comment line (`% fake:hostile`, `% fake:negative`,
+`% fake:zero`, `% fake:no_vendor`, `% fake:no_total`, `% fake:no_currency`, `% fake:unavailable`, `% fake:quota`) steer the fake
+provider. It is off unless set to exactly `1`: an uploaded file is
 attacker-controlled, so a marker must never choose a code path in a real deployment.
 Never commit the secret.
 

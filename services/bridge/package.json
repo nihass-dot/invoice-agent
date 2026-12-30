@@ -7,7 +7,8 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "check-settings": "node src/main.ts",
+    "start": "node src/main.ts",
+    "check-settings": "node src/main.ts --check",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -15,6 +16,10 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",
+    "@temporalio/activity": "^1.28.0",
+    "@temporalio/client": "^1.28.0",
+    "@temporalio/worker": "^1.28.0",
+    "@temporalio/workflow": "^1.28.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

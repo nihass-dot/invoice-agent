@@ -3,21 +3,24 @@
 Connects the database to the workflow engine (spec 004, ADR 0007). The web app only writes rows; this service carries them
 to Temporal and does the workflow's steps. It is the one long-running program that holds the Supabase service-role key.
 
-**State: task T4.** Everything except the engine: Temporal and the workflow itself come with task T5, so there is
-nothing to start yet.
+**State: task T5.** A run is started, read, checked by the rules, and approved automatically or by a person, or rejected.
+Deadlines come with T6 and the clean-up after a failure with T7. Until then do not run it against real data.
 
 | File | What it does |
 |---|---|
 | `src/config.ts` | The settings. The only file that reads the environment. |
 | `src/db.ts` | The only file that uses the key. Calls the 14 `wf_*` functions on its list, fetches one invoice file by its ids, refuses anything else. |
 | `src/relay.ts` | Outbox to engine: claim, deliver, mark. A crash in between means a second, harmless delivery. |
-| `src/engine.ts` | What the relay needs from an engine. Tests use a fake; T5 adds Temporal. |
+| `src/engine.ts`, `src/temporal.ts` | What the relay needs from an engine, and Temporal doing it. |
+| `src/workflows/` | The workflow: only order and waiting. Runs in Temporal's sandbox. |
+| `src/worker.ts`, `src/main.ts` | Runs the workflow, the steps and the relay together. |
 | `src/activities.ts` | The workflow's steps, as functions that take ids only. |
 | `src/agent.ts`, `src/answer.ts` | Calls the agent service and checks its answer. Copies of the web app's until T10. |
 | `src/reconcile.ts` | Placeholder until T7. |
 
 ## Rules
-- Nothing is logged: no bodies, no invoice text, no keys. `npm run check-settings` prints names, never values.
+- Nothing is logged: no bodies, no invoice text, no keys. It says when it starts, runs and stops, and names settings, never values.
+- The engine keeps everything a step is given or answers. So steps take ids and answer ids, numbers of seconds and fixed words.
 - No inbound port. The worker calls the steps directly.
 - A new database function needs its name and the shape of its answer in `src/db.ts`, and in the test of that list.
 - Every step can be repeated. A step throws only a `StepError`: a fixed word, and whether trying again can help.
@@ -28,7 +31,10 @@ nothing to start yet.
 | `SUPABASE_URL` | The project's address |
 | `SUPABASE_SERVICE_ROLE_KEY` | Secret. Locally: `npx supabase status -o json` |
 | `AGENT_SERVICE_URL`, `AGENT_SERVICE_TOKEN` | The agent service and its shared secret (at least 32 characters) |
+| `TEMPORAL_ADDRESS` | Host and port, for example `127.0.0.1:7233`. Keep it on a private network |
+| `TEMPORAL_NAMESPACE` | Default `default` |
 | `BRIDGE_POLL_MS` | How often to look for work, 100 to 60000. Default 1000 |
+| `WORKFLOW_TIME_SCALE` | For tests and demos: 0.01 makes the workflow's waits 100 times shorter. Refused when `NODE_ENV` is `production` |
 
 ## Work on it
 Node 22.18 or newer (it runs TypeScript directly, there is no build). In this folder:
@@ -40,7 +46,18 @@ npm run typecheck
 npm test
 ```
 
-The integration tests use the real database functions and storage. Start the local stack (`npm run db:start` in the
-repository's root), set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` for that terminal only, then run
-`npm run test:integration`. They refuse any address that is not this computer. They also take any other work waiting in the
-local outbox and hand it to a fake engine.
+The integration tests use the real database functions and storage, a Temporal server and the agent service with its fake
+provider. They start the last two themselves. Needed: the local stack (`npm run db:start` in the repository's root), the
+[Temporal CLI](https://github.com/temporalio/cli/releases) 1.11 on the PATH, and the agent's virtualenv
+(`services/agents/README.md`). Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` for that terminal only, then run
+`npm run test:integration` (about a minute). They refuse any address that is not this computer. They also take any other work
+waiting in the local outbox.
+
+To run it by hand: `temporal server start-dev`, start the agent service, set the settings above, `npm start`. Ctrl+C stops it
+after the work in hand. It reads no `.env` file: set the settings in that terminal. It will sit idle, because an upload does not
+queue a run until task T10. To queue one for an uploaded invoice in the local database:
+`docker exec supabase_db_invoice psql -U postgres -c "select public.enqueue_approval_run('<invoice id>')"`.
+
+## Dependencies
+`@temporalio/client`, `worker`, `workflow` and `activity` (MIT): the engine chosen in ADR 0003. `@supabase/supabase-js` and
+`zod`, as in the web app.

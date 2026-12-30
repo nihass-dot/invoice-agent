@@ -321,7 +321,8 @@ describe("project guardrails", () => {
         "jobs/cleanup/cleanup.int.test.ts",
         "services/bridge/src/config.ts",
         "services/bridge/test/config.test.ts",
-        "services/bridge/test/bridge.int.test.ts",
+        "services/bridge/test/local.ts",
+        "services/bridge/test/workflow.int.test.ts",
         "src/test/guardrails.test.ts",
         ".github/workflows/cleanup.yml",
         ".github/workflows/ci.yml",
@@ -382,9 +383,29 @@ describe("project guardrails", () => {
       expect(using(/\bfetch\b/)).toEqual(["agent.ts", "db.ts"]);
     });
 
-    it("logs nothing: only the settings command writes, and it has names to print, never values", () => {
+    it("logs nothing: only the start command writes, and it has fixed words and names of settings to print, never values", () => {
       expect(using(/\bconsole\b|process\.(stdout|stderr)/)).toEqual(["main.ts"]);
-      expect(code("main.ts")).not.toMatch(/settings\.config|supabase|token/i);
+      expect(code("main.ts").match(/process\.stdout/g)).toHaveLength(1); // inside `say`
+      expect(code("worker.ts").match(/\breport\([^)]*\)/g)).toEqual(['report("the workflow engine\'s client reported an error")']);
+      const said = [...code("main.ts").matchAll(/\bsay\(([^)]*)\)/g)].map((match) => match[1]);
+      expect(said.length).toBeGreaterThan(3);
+      expect(said.flatMap((words) => [...words.matchAll(/\$\{([^}]*)/g)].map((match) => match[1]))).toEqual(['settings.problems.join(", "']);
+      expect(said.filter((words) => !/^["`]/.test(words))).toEqual([]);
+      expect(code("main.ts")).not.toMatch(/catch\s*\(/); // an error may hold an address, so it is not even looked at
+    });
+
+    it("keeps the workflow to order and waiting: its steps' and its own files, and the engine's sandbox", () => {
+      const imports = files.filter((name) => name.startsWith("workflows/")).flatMap((name) => [...code(name).matchAll(/\b(?:import|export)\s+(?!type\b)[^;"]*?\bfrom\s*"([^"]+)"|\bimport\s*\(?\s*"([^"]+)"/g)].map((match) => match[1] ?? match[2]));
+      expect(new Set(imports)).toEqual(new Set(["@temporalio/workflow", "./reading.ts"]));
+    });
+
+    it("tells the engine nothing but ids: no name, amount or address in what a workflow starts with or a signal carries", () => {
+      const types = code("engine.ts").split("export interface Engine")[0].replace(/\/\*\*[^]*?\*\//g, "").replace(/\s+/g, " ").trim();
+      expect(types).toBe(
+        'export type WorkflowInput = { runId: string; orgId: string; invoiceId: string; timeScale?: number; }; ' +
+          'export type Signal = | { name: "decision"; decisionId: string } | { name: "re_extract"; requestId: string };',
+      );
+      expect(code("temporal.ts")).toContain("args: [timeScale === 1 ? input : { ...input, timeScale }]");
     });
 
     it("opens no port", () => {

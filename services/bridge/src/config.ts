@@ -15,12 +15,20 @@ const schema = z.object({
   // The agent refuses a shorter secret at startup, so a shorter one could never work.
   AGENT_SERVICE_TOKEN: z.string().min(32).regex(/^[\x21-\x7e]+$/),
   BRIDGE_POLL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
-});
+  // Not on the internet: the bridge and Temporal share a private network. Its history holds ids and fixed words only.
+  TEMPORAL_ADDRESS: z.string().regex(/^[a-z0-9.-]+:\d{1,5}$/i),
+  TEMPORAL_NAMESPACE: z.string().regex(/^[a-z0-9._-]+$/i).default("default"),
+  // Makes the workflow's waits shorter in tests and demos. Never in production: a deadline there means what it says.
+  WORKFLOW_TIME_SCALE: z.coerce.number().positive().max(1).default(1),
+  NODE_ENV: z.string().optional(),
+}).refine((env) => env.NODE_ENV !== "production" || env.WORKFLOW_TIME_SCALE === 1, { path: ["WORKFLOW_TIME_SCALE"] });
 
 export type Config = {
   supabase: { url: string; serviceRoleKey: string };
   agent: { url: string; token: string };
+  temporal: { address: string; namespace: string };
   pollMs: number;
+  timeScale: number;
 };
 
 /** The settings, or the names of the missing or invalid ones. Never their values. */
@@ -36,7 +44,9 @@ export function readConfig(
     config: {
       supabase: { url: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY },
       agent: { url: env.AGENT_SERVICE_URL, token: env.AGENT_SERVICE_TOKEN },
+      temporal: { address: env.TEMPORAL_ADDRESS, namespace: env.TEMPORAL_NAMESPACE },
       pollMs: env.BRIDGE_POLL_MS,
+      timeScale: env.WORKFLOW_TIME_SCALE,
     },
   };
 }

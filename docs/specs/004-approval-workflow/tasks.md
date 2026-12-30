@@ -58,7 +58,7 @@ Temporal SDK.
     (redelivery is harmless), every activity idempotent on repeat, nothing
     logged. Guardrails: the service key name appears only under `services/bridge/`; the agent URL and token only in the
     bridge's agent client (the web app's guardrail is updated in T10, not before).
-- [ ] **T5: Workflow, part 1: start, extract, decide, hold, auto path, reject**
+- [x] **T5: Workflow, part 1: start, extract, decide, hold, auto path, reject**
   - Left for this task by T4: the `Engine` in `services/bridge/src/engine.ts` with Temporal, and a real start command.
     `StepError.retryable` decides whether Temporal retries a step. A reading that failed with `tryAgain` gets a new step name,
     at most 3 in all; one refused as `run_in_progress` is retried for up to 5 minutes, then `noteBusy`. Signals can arrive twice:
@@ -71,12 +71,17 @@ Temporal SDK.
     duplicate start and a duplicate signal doing nothing extra. Mutation-check: skipping the rules call, an
     unconditional auto-approval, a `hold` without its key, no `release` on reject.
 - [ ] **T6: Workflow, part 2: waiting for a person, SLA timers, escalation, expiry, repeat reading**
+  - Left for this task by T5: a run waits for a person without a deadline for now, and a `re_extract` signal has no handler yet.
+    `WORKFLOW_TIME_SCALE` and its production guard exist (they shorten the waits between readings); scale the SLA with it as well.
+    `readUntilDone` takes the step's name, so a repeat reading can use the request's id.
   - The wait with `due_soon`, `overdue` plus escalation, `expired`; `re_extract` mid-wait; `WORKFLOW_TIME_SCALE` with its
     production guard.
   - Done when: engine tests with short timers cover approval before and after `overdue`, expiry (never an approval),
     escalation stamped once, a repeat reading not restarting the clock, and the approver's older reading refused
     (`stale_extraction`). Guardrail: the time scale is refused when `NODE_ENV` is production.
 - [ ] **T7: Workflow, part 3: compensation and resilience**
+  - Left for this task by T5: a step that fails for good fails the workflow and leaves its run `running`. Until this task is done,
+    do not start the bridge against real data.
   - Left for this task by T3: a function that lists active runs (the bridge cannot read the tables), covering delivered but
     not started, `running` and `awaiting_human`; and read `wf_run_state` before compensating, because a finalize whose answer
     was lost has already finished the run (`release` then says `already_finished`, which is an answer, not a failure).

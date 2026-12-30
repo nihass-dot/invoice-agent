@@ -48,8 +48,11 @@ End-to-end tests need browsers once: `npx playwright install chromium`, then `np
 agent (fake provider, port 8787, a throwaway token written in `playwright.config.ts`) and the app by itself, and gives
 the app the matching `AGENT_SERVICE_URL` and `AGENT_SERVICE_TOKEN`. If you already have `npm run dev` on port 3000 it is
 reused, and then it needs those same two values in `.env.local` for the extraction tests. The fake provider is steered
-(only when the agent is started with `EXTRACTION_FAKE_MARKERS=1`, which Playwright does) by a PDF comment line (`% fake:hostile`, `% fake:negative`, `% fake:unavailable`, `% fake:quota`) so tests can
-reach every outcome without a model.
+(only when the agent is started with `EXTRACTION_FAKE_MARKERS=1`, which Playwright does) by a PDF comment line (the list is in `services/agents/README.md`) so tests can reach every outcome without a model.
+
+### The bridge service (spec 004)
+Its own package with its own checks, and it needs Node 22.18 or newer. The tests of the whole approval workflow also need the
+[Temporal CLI](https://github.com/temporalio/cli/releases) 1.11: see `services/bridge/README.md`.
 
 Sign-in emails in local development appear in Mailpit (http://127.0.0.1:54324). The e2e tests read
 them from its API, so `npm run db:start` must be running first.
@@ -61,8 +64,9 @@ branch:
 - these status checks must pass before merging, under these exact names: `Spec and docs check`,
   `Lint, typecheck, test`, `Database tests`, `End-to-end tests`.
 
-The fifth CI check, `Agent service (Python)`, runs on every pull request but is not required yet; the repository
-owner can add it to the ruleset. A renamed CI job needs the same name changed in the ruleset, or merging is blocked.
+Three more CI checks run on every pull request but are not required yet; the repository owner can add them to the
+ruleset: `Agent service (Python)`, `Bridge service (TypeScript)` and `Approval workflow (Temporal)`. The last one holds the
+bridge's tests against the real database, so look at it before merging anything that touches the bridge or its functions. A renamed CI job needs the same name changed in the ruleset, or merging is blocked.
 Only a repository admin can change these settings.
 
 One-off failure on record: `Database tests` once failed at `Start local Supabase` because a slow runner timed out

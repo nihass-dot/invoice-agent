@@ -1,5 +1,6 @@
 import json
 import re
+from typing import Any
 
 from agent_service.inspect import PDF
 from agent_service.providers.base import ExtractionRequest, ProviderError, ProviderReply
@@ -9,6 +10,9 @@ from agent_service.providers.base import ExtractionRequest, ProviderError, Provi
 # an uploaded file is attacker-controlled, so a marker must never pick a code path outside a test run.
 _MARKER = re.compile(rb"^% fake:([a-z_]+)$", re.MULTILINE)
 HOSTILE_VENDOR = "<img src=x onerror=alert(1)><script>window.__pwned = 1</script> & \"Evil\" 'Co'"
+
+# "The model did not find it": one marker for each field an automatic approval needs (spec 004, rule 5).
+_EMPTY = {"no_vendor": "vendor_name", "no_total": "total_minor", "no_currency": "currency"}
 
 
 class FakeProvider:
@@ -31,7 +35,7 @@ class FakeProvider:
 
         vendor_name = HOSTILE_VENDOR if mode == "hostile" else "Fake Vendor Ltd"
         total_minor = -500 if mode == "negative" else 123456
-        answer = {
+        answer: dict[str, Any] = {
             "fields": {
                 "vendor_name": vendor_name,
                 "invoice_number": f"FAKE-{file.sha256[:8].upper()}",
@@ -52,6 +56,12 @@ class FakeProvider:
             },
             "overall_confidence": 0.9,
         }
+        if mode in _EMPTY:
+            name = _EMPTY[mode]
+            answer["fields"][name] = None
+            answer["confidence"].pop(name)
+        if mode == "zero":
+            answer["fields"].update(total_minor=0, tax_minor=0)
         return ProviderReply(
             text=json.dumps(answer),
             model="fake-model",

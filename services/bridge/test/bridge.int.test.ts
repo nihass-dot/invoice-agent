@@ -1,6 +1,5 @@
 // The relay and the steps against the real database functions and storage. Setting up needs rights that no key has
 // (queueing a run is internal until task T10), so it goes through psql in the local database's container.
-import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -9,12 +8,7 @@ import type { AgentClient } from "../src/agent.ts";
 import { createDb } from "../src/db.ts";
 import { relayOnce } from "../src/relay.ts";
 import { fakeEngine, goodAnswer } from "./helpers.ts";
-
-const url = process.env.SUPABASE_URL ?? "";
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
-const container = process.env.SUPABASE_DB_CONTAINER ?? "supabase_db_invoice";
-
-const sql = (text: string) => execFileSync("docker", ["exec", "-i", container, "psql", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres"], { input: text, encoding: "utf8" }).trim();
+import { key, requireLocalStack, sql, url } from "./local.ts";
 
 const file = new TextEncoder().encode(`%PDF-1.4 ${randomUUID()}`);
 const user = randomUUID();
@@ -36,8 +30,7 @@ const addInvoice = (id: string, sha: string) => `insert into public.invoices (id
 const events = (run: string) => sql(`select string_agg(event, ' ' order by id) from public.audit_log where run_id = '${run}'`);
 
 beforeAll(async () => {
-  if (!url || !key) throw new Error("Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (see README.md) to run these tests.");
-  if (!/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(`${url}/`)) throw new Error("These tests only run against the local stack.");
+  requireLocalStack();
   sql(`insert into auth.users (id, email) values ('${user}', '${user}@example.com');
     insert into public.organizations (id, name, slug, created_by) values ('${org}', 'Bridge', 'bridge-${org.slice(0, 8)}', '${user}');
     insert into public.approval_settings (org_id, auto_approve_enabled, auto_approve_max_minor) values ('${org}', true, 10000);

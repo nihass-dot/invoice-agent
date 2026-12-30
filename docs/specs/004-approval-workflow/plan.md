@@ -147,6 +147,15 @@ that adds it, so the statuses get their own migration (T2).
   - The 100 starts a day count every start delivered today or still being tried, so an outage does not add up.
   - Work for a finished run is closed as `run_finished` instead of being tried for ever.
   - The service role can no longer write `invoices` or `invoice_extractions` directly, only through functions.
+- Decided while building T5:
+  - A step is tried without an end while its failure can pass (an outage makes a run wait, it does not break it). Whether it can
+    pass is the step's own answer (`StepError.retryable`). The two waits that must end are in the workflow: 3 attempts after a
+    provider failure (10 s and 60 s apart), and 5 minutes for somebody else's reading.
+  - A workflow id is used once. If the engine has forgotten a finished workflow and it is started again, `wf_start_run` says that
+    the run is over and nothing happens. Started again in the middle of a run, it does not read the invoice again once the rules
+    have decided, and looks for a person's answer before it waits.
+  - A signal is only a reason to look: its payload is not used, and `wf_run_state` says whether there is a decision.
+  - Errors reach the engine's history as one fixed word, without text or stack.
 - All tables have `org_id` and RLS with a policy test (rule of the repo); `11-tenant-table-rules.test.sql` must keep
   passing.
 
