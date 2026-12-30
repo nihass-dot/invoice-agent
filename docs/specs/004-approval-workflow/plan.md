@@ -156,6 +156,14 @@ that adds it, so the statuses get their own migration (T2).
     have decided, and looks for a person's answer before it waits.
   - A signal is only a reason to look: its payload is not used, and `wf_run_state` says whether there is a decision.
   - Errors reach the engine's history as one fixed word, without text or stack.
+- Decided while building T6:
+  - The three deadlines are moments taken once from the task's row, not waits after each other. A repeated reading, an outage or
+    a workflow started again does not move them. When they pass during an outage, they are carried out in order afterwards.
+  - At the last deadline the database decides: an answer recorded before it counts, even if its signal has not arrived.
+  - A repeated reading runs beside the wait, one at a time, and holds up neither a deadline nor an answer. Its step name is the
+    request's id, so a request delivered twice is read once. If it fails, nothing changes for the person.
+  - The hold is not changed by a repeated reading. The `post` takes its place with the amount the person approved.
+  - `WORKFLOW_TIME_SCALE` shortens the organization's time when the task is made, so the row and the engine agree.
 - All tables have `org_id` and RLS with a policy test (rule of the repo); `11-tenant-table-rules.test.sql` must keep
   passing.
 

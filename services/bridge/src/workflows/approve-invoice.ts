@@ -1,13 +1,16 @@
 // The approval workflow (spec 004). It only waits and puts steps in order: every fact and every rule is in the database,
 // and it is told ids only, because everything it is told or answers is kept in the engine's history.
 // Runs in Temporal's sandbox: no network, and a clock that is replayed.
-import { ActivityFailure, ApplicationFailure, condition, defineSignal, proxyActivities, setHandler, sleep } from "@temporalio/workflow";
+import { ActivityFailure, ApplicationFailure, condition, defineSignal, isCancellation, proxyActivities, setHandler, sleep } from "@temporalio/workflow";
 import type { Activities } from "../activities.ts";
 import type { WorkflowInput } from "../engine.ts";
 import { readUntilDone } from "./reading.ts";
 
 /** A hint to look in the database. What it carries is not used: a signal alone never decides anything. */
 export const decisionSignal = defineSignal<[{ decisionId: string }]>("decision");
+
+/** Somebody asked for another reading. The id names it, so that a request delivered twice is read once. */
+export const reExtractSignal = defineSignal<[{ requestId: string }]>("re_extract");
 
 const retry = { initialInterval: "1s", backoffCoefficient: 2, maximumInterval: "1m" } as const;
 
@@ -25,20 +28,22 @@ const isBusy = (error: unknown) =>
 export async function approveInvoice(input: WorkflowInput): Promise<string> {
   const ref = { runId: input.runId, invoiceId: input.invoiceId };
   let told = true; // look once without being told: a workflow started again may have missed the signal
+  const requests: string[] = [];
+  const known = new Set<string>();
   // Before the first wait, so that an early signal is not lost.
   setHandler(decisionSignal, () => {
     told = true;
   });
+  setHandler(reExtractSignal, (request) => {
+    const id = request?.requestId;
+    if (!id || known.has(id)) return;
+    known.add(id);
+    requests.push(id);
+  });
 
-  // A workflow started again after its run has ended does nothing.
-  const { status } = await steps.startRun(ref);
-  if (status === "completed" || status === "needs_attention") return "already_finished";
-
-  // Started again after the rules have decided: no new reading. A person may be looking at the one there is, and once they
-  // have answered the database refuses another. Every step after this one answers with what it did the first time.
-  if ((await steps.runState(ref)).rules_decision === null) {
-    await readUntilDone(
-      "first",
+  const read = (name: string) =>
+    readUntilDone(
+      name,
       {
         read: (step) =>
           readInvoice(ref, step).catch((error: unknown) => {
@@ -51,6 +56,15 @@ export async function approveInvoice(input: WorkflowInput): Promise<string> {
       },
       input.timeScale,
     );
+
+  // A workflow started again after its run has ended does nothing.
+  const { status, slaSeconds } = await steps.startRun(ref);
+  if (status === "completed" || status === "needs_attention") return "already_finished";
+
+  // Started again after the rules have decided: no new reading. A person may be looking at the one there is, and once they
+  // have answered the database refuses another. Every step after this one answers with what it did the first time.
+  if ((await steps.runState(ref)).rules_decision === null) {
+    await read("first");
   }
 
   const { decision } = await steps.evaluateRules(ref);
@@ -60,9 +74,28 @@ export async function approveInvoice(input: WorkflowInput): Promise<string> {
     return steps.finish(ref, "approved");
   }
 
-  await steps.createTask(ref);
+  // A shorter clock in tests and demos only. The database keeps the times, so the page and this wait agree on them.
+  const scale = input.timeScale ?? 1;
+  const task = await steps.createTask(ref, scale === 1 ? undefined : Math.max(1, Math.floor(slaSeconds * scale)));
+  // Fixed once, as moments and not as waits after each other: nothing that happens meanwhile moves them.
+  const deadlines = [
+    { at: Date.parse(task.dueSoonAt), act: () => steps.noteDueSoon(ref) },
+    { at: Date.parse(task.dueAt), act: () => steps.escalate(ref) },
+    { at: Date.parse(task.expiresAt), act: () => steps.expire(ref) },
+  ];
+
+  void repeatReadings(requests, read);
+
   for (;;) {
-    await condition(() => told); // deadlines come with task T6
+    const next = deadlines[0];
+    if (!next) await condition(() => told);
+    else if (!told && !(await condition(() => told, Math.max(1, next.at - Date.now())))) {
+      deadlines.shift();
+      await next.act();
+      // Expired now, or somebody was faster: the database says which.
+      if (deadlines.length === 0) told = true;
+      continue;
+    }
     told = false;
     const { task_status: answer } = await steps.runState(ref);
     if (answer === "approved") {
@@ -72,6 +105,22 @@ export async function approveInvoice(input: WorkflowInput): Promise<string> {
     if (answer === "rejected" || answer === "expired") {
       await steps.release(ref);
       return steps.finish(ref, answer);
+    }
+  }
+}
+
+/**
+ * Beside the wait, never in its way: a slow reading holds up no deadline and no decision. One that fails changes nothing for
+ * the person, who still has the earlier one; the database keeps its failure on the timeline. Ends with the workflow.
+ */
+async function repeatReadings(requests: string[], read: (name: string) => Promise<void>): Promise<void> {
+  for (;;) {
+    try {
+      await condition(() => requests.length > 0);
+      await read(requests.shift()!);
+    } catch (error) {
+      if (isCancellation(error)) return; // the whole workflow was cancelled; nobody else would catch this
+      if (!(error instanceof ActivityFailure)) throw error;
     }
   }
 }

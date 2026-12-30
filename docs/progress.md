@@ -180,7 +180,11 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - [x] 004 T5 (issue #44): the approval workflow, part 1, in `services/bridge/src/workflows/`: start, read, rules, hold, automatic
       approval, and a person's answer. `npm start` in `services/bridge/` runs relay and worker. Tested with a real Temporal
       server, the real database and the real agent service, in a CI job of its own. It has no deadlines (T6) and no clean-up
-      after a failure (T7) yet, so it is not switched on. Next: 004 T6 (issue #45).
+      after a failure (T7) yet, so it is not switched on.
+
+- [x] 004 T6 (issue #45): the approval workflow, part 2: a waiting invoice is marked due soon at half its time, overdue and
+      escalated at its deadline, and expired after twice that time more, never approved. Another reading can be asked for
+      meanwhile without moving the clock. Next: 004 T7 (issue #46).
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)

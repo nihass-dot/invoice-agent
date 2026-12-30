@@ -3,8 +3,9 @@
 Connects the database to the workflow engine (spec 004, ADR 0007). The web app only writes rows; this service carries them
 to Temporal and does the workflow's steps. It is the one long-running program that holds the Supabase service-role key.
 
-**State: task T5.** A run is started, read, checked by the rules, and approved automatically or by a person, or rejected.
-Deadlines come with T6 and the clean-up after a failure with T7. Until then do not run it against real data.
+**State: task T6.** A run is started, read, checked by the rules, and approved automatically or by a person, or rejected.
+A person who does not answer is reminded, then the invoice is overdue, then expired, never approved.
+The clean-up after a failure comes with T7. Until then do not run it against real data.
 
 | File | What it does |
 |---|---|
@@ -50,7 +51,7 @@ The integration tests use the real database functions and storage, a Temporal se
 provider. They start the last two themselves. Needed: the local stack (`npm run db:start` in the repository's root), the
 [Temporal CLI](https://github.com/temporalio/cli/releases) 1.11 on the PATH, and the agent's virtualenv
 (`services/agents/README.md`). Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` for that terminal only, then run
-`npm run test:integration` (about a minute). They refuse any address that is not this computer. They also take any other work
+`npm run test:integration` (about two minutes). They refuse any address that is not this computer. They also take any other work
 waiting in the local outbox.
 
 To run it by hand: `temporal server start-dev`, start the agent service, set the settings above, `npm start`. Ctrl+C stops it

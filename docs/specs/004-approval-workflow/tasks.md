@@ -70,7 +70,7 @@ Temporal SDK.
     with each reason that blocks it, rejection releasing the hold, the extraction failing into `extraction_failed`, a
     duplicate start and a duplicate signal doing nothing extra. Mutation-check: skipping the rules call, an
     unconditional auto-approval, a `hold` without its key, no `release` on reject.
-- [ ] **T6: Workflow, part 2: waiting for a person, SLA timers, escalation, expiry, repeat reading**
+- [x] **T6: Workflow, part 2: waiting for a person, SLA timers, escalation, expiry, repeat reading**
   - Left for this task by T5: a run waits for a person without a deadline for now, and a `re_extract` signal has no handler yet.
     `WORKFLOW_TIME_SCALE` and its production guard exist (they shorten the waits between readings); scale the SLA with it as well.
     `readUntilDone` takes the step's name, so a repeat reading can use the request's id.
@@ -80,6 +80,9 @@ Temporal SDK.
     escalation stamped once, a repeat reading not restarting the clock, and the approver's older reading refused
     (`stale_extraction`). Guardrail: the time scale is refused when `NODE_ENV` is production.
 - [ ] **T7: Workflow, part 3: compensation and resilience**
+  - Left for this task by T6: a deadline step (`noteDueSoon`, `escalate`, `expire`) that fails for good fails the workflow too. A
+    repeated reading that fails does not: the person still has the earlier one. Restarting the
+    worker in the middle of a wait is still to be tested; the deadlines come from the task's row, so they should not move.
   - Left for this task by T5: a step that fails for good fails the workflow and leaves its run `running`. Until this task is done,
     do not start the bridge against real data.
   - Left for this task by T3: a function that lists active runs (the bridge cannot read the tables), covering delivered but

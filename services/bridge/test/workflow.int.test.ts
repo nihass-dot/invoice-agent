@@ -17,7 +17,8 @@ let bridge: Awaited<ReturnType<typeof startBridge>>;
 let client: Client;
 let agentToken = "";
 
-const automatic = { enabled: true, max: 123456, confidence: 0.9, currency: "EUR" };
+// The bridge runs with a time scale of 0.001: an hour is 3.6 seconds, and the 168 hours here are ten minutes.
+const automatic = { enabled: true, max: 123456, confidence: 0.9, currency: "EUR", hours: 168 };
 
 function addOrg(settings: Partial<typeof automatic> = {}): string {
   const s = { ...automatic, ...settings };
@@ -25,8 +26,8 @@ function addOrg(settings: Partial<typeof automatic> = {}): string {
   orgs.push(org);
   sql(`insert into public.organizations (id, name, slug, created_by) values ('${org}', 'Flow', 'flow-${org.slice(0, 8)}', '${uploader}');
     insert into public.memberships (org_id, user_id, role) values ('${org}', '${uploader}', 'owner'), ('${org}', '${approver}', 'approver') on conflict do nothing;
-    insert into public.approval_settings (org_id, auto_approve_enabled, auto_approve_max_minor, min_confidence, currency)
-      values ('${org}', ${s.enabled}, ${s.max}, ${s.confidence}, '${s.currency}');`);
+    insert into public.approval_settings (org_id, auto_approve_enabled, auto_approve_max_minor, min_confidence, currency, sla_hours)
+      values ('${org}', ${s.enabled}, ${s.max}, ${s.confidence}, '${s.currency}', ${s.hours});`);
   return org;
 }
 
@@ -57,9 +58,11 @@ const finished = async (r: Run) => {
 };
 
 /** As a signed-in person, through the function the app will use. */
-const decide = (r: Run, decision: "approved" | "rejected") =>
-  sql(`begin; set local role authenticated; select set_config('request.jwt.claims', '{"sub":"${approver}","role":"authenticated"}', true);
-    select public.decide_approval(t.id, '${decision}', 'Sentinel-Reason', t.extraction_id) from public.approval_tasks t where t.run_id = '${r.run}'; commit;`);
+const signedIn = (statement: string) =>
+  ask(`begin; set local role authenticated; select set_config('request.jwt.claims', '{"sub":"${approver}","role":"authenticated"}', true); ${statement}; commit;`);
+/** `seen`: the reading on the person's screen, when it is not the newest. */
+const decide = (r: Run, decision: "approved" | "rejected", seen?: string) =>
+  signedIn(`select public.decide_approval(t.id, '${decision}', 'Sentinel-Reason', ${seen ? `'${seen}'` : "t.extraction_id"}) from public.approval_tasks t where t.run_id = '${r.run}'`);
 
 /** As if the relay had stopped after delivering and before saying so. Only while the run goes on: afterwards the database closes the work itself. */
 async function deliverAgain(r: Run) {
@@ -97,7 +100,7 @@ beforeAll(async () => {
   agentToken = agent.token;
   bridge = await startBridge({
     SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key, AGENT_SERVICE_URL: agent.url, AGENT_SERVICE_TOKEN: agent.token,
-    TEMPORAL_ADDRESS: temporal.address, BRIDGE_POLL_MS: "200", WORKFLOW_TIME_SCALE: "0.01",
+    TEMPORAL_ADDRESS: temporal.address, BRIDGE_POLL_MS: "200", WORKFLOW_TIME_SCALE: "0.001",
   });
 });
 
@@ -171,7 +174,7 @@ describe("a person's answer", () => {
     await deliverAgain(r); // the start
     expect(await starts(r)).toBe(1);
     // The decision three times: from the relay, and twice more straight after it.
-    decide(r, "rejected");
+    await decide(r, "rejected");
     const decision = await ask(`select d.id from public.approval_decisions d join public.approval_tasks t on t.id = d.task_id where t.run_id = '${r.run}'`);
     const again = () => createEngine(client).signal(r.workflow, { name: "decision", decisionId: decision });
     expect(["delivered", "no_workflow"]).toContain(await again());
@@ -184,7 +187,7 @@ describe("a person's answer", () => {
   it("approved: posts the amount", async () => {
     const r = await queue(addOrg({ enabled: false }));
     await waiting(r);
-    decide(r, "approved");
+    await decide(r, "approved");
     expect(await finished(r)).toEqual({ result: "approved", status: "completed/approved" });
     expect(await ledger(r)).toBe("hold 123456 EUR, post 123456 EUR");
   });
@@ -195,7 +198,7 @@ describe("a person's answer", () => {
     await waiting(r);
     // The engine loses the workflow, and the person answers meanwhile.
     await client.workflow.getHandle(r.workflow).terminate();
-    decide(r, "rejected");
+    await decide(r, "rejected");
     // Another workflow id stands for "forgotten": the engine deletes at a time of its own choosing.
     const again = { ...r, workflow: `${r.workflow}-again` };
     expect(await createEngine(client).start(again.workflow, { runId: r.run, orgId: r.org, invoiceId: r.invoice })).toBe("started");
@@ -212,8 +215,48 @@ describe("a person's answer", () => {
     // It looks once by itself, and at least once more because of the signals.
     await until("the workflow to look", async () => (await historyText(r.workflow)).split("awaiting_human").length > 2);
     expect([await status(r), await ledger(r)]).toEqual(["awaiting_human", "hold 123456 EUR"]);
-    decide(r, "rejected");
+    await decide(r, "rejected");
     expect((await finished(r)).result).toBe("rejected");
+  });
+});
+
+describe("the clock", () => {
+  const task = (r: Run, what: string) => ask(`select ${what} from public.approval_tasks where run_id = '${r.run}'`);
+  const escalated = (r: Run) => until("the escalation", async () => (await task(r, "escalated_at is not null")) === "t");
+  const late = "extract(epoch from escalated_at - due_at) between 0 and 5";
+
+  it.concurrent("nobody answers: due soon, overdue, expired, and never approved", async () => {
+    const r = await queue(addOrg({ enabled: false, hours: 1 }));
+    expect(await finished(r)).toEqual({ result: "expired", status: "needs_attention/expired" });
+    expect(await events(r)).toBe("run_queued run_started extraction_started extraction_finished rules_decided ledger_hold task_created due_soon overdue expired ledger_release run_finished");
+    expect(await ledger(r)).toBe("hold 123456 EUR, release 123456 EUR");
+    expect(await ask(`select status from public.invoices where id = '${r.invoice}'`)).toBe("needs_attention");
+    expect(await task(r, `due_at - created_at = interval '3 seconds' and expires_at - due_at = interval '6 seconds' and ${late}`)).toBe("t");
+  });
+
+  it.concurrent("an answer after the deadline still counts", async () => {
+    const r = await queue(addOrg({ enabled: false, hours: 6 }));
+    await escalated(r);
+    await decide(r, "approved");
+    expect(await finished(r)).toEqual({ result: "approved", status: "completed/approved" });
+    expect((await events(r)).match(/overdue/g)).toHaveLength(1);
+    expect(await ledger(r)).toBe("hold 123456 EUR, post 123456 EUR");
+  });
+
+  it.concurrent("another reading does not move it, and an answer to the older reading is refused", async () => {
+    const r = await queue(addOrg({ enabled: false, hours: 6 }));
+    await waiting(r);
+    const [seen, times] = [await task(r, "extraction_id"), await task(r, "created_at || ' ' || due_at || ' ' || expires_at")];
+    await signedIn(`select public.request_reextraction('${r.invoice}')`);
+    await until("the new reading", async () => (await task(r, "extraction_id")) !== seen);
+    await expect(decide(r, "approved", seen)).rejects.toThrow("stale_extraction");
+    expect(await status(r)).toBe("awaiting_human");
+    await escalated(r);
+    expect(await task(r, late)).toBe("t");
+    expect(await task(r, "created_at || ' ' || due_at || ' ' || expires_at")).toBe(times);
+    await decide(r, "approved");
+    expect((await finished(r)).result).toBe("approved");
+    expect(await ask(`select count(*) from public.invoice_extractions where invoice_id = '${r.invoice}'`)).toBe("2");
   });
 });
 
