@@ -1,0 +1,42 @@
+// The bridge's settings, validated once. The only file here that reads the environment (a guardrail test enforces it).
+import { z } from "zod";
+
+const httpUrl = z.url({ protocol: /^https?$/ }).refine((value) => {
+  if (!URL.canParse(value)) return true; // reported by the check above
+  const url = new URL(value);
+  return url.username === "" && url.password === "";
+}, "must not contain a user name or password");
+
+const schema = z.object({
+  SUPABASE_URL: httpUrl,
+  // Can do anything in the database. It stays in this process and goes only to src/db.ts (ADR 0007).
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
+  AGENT_SERVICE_URL: httpUrl,
+  // The agent refuses a shorter secret at startup, so a shorter one could never work.
+  AGENT_SERVICE_TOKEN: z.string().min(32).regex(/^[\x21-\x7e]+$/),
+  BRIDGE_POLL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
+});
+
+export type Config = {
+  supabase: { url: string; serviceRoleKey: string };
+  agent: { url: string; token: string };
+  pollMs: number;
+};
+
+/** The settings, or the names of the missing or invalid ones. Never their values. */
+export function readConfig(
+  source: Record<string, string | undefined> = process.env,
+): { ok: true; config: Config } | { ok: false; problems: string[] } {
+  // A blank line in an env file means "not set".
+  const parsed = schema.safeParse(Object.fromEntries(Object.entries(source).filter(([, value]) => value !== "")));
+  if (!parsed.success) return { ok: false, problems: [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))] };
+  const env = parsed.data;
+  return {
+    ok: true,
+    config: {
+      supabase: { url: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY },
+      agent: { url: env.AGENT_SERVICE_URL, token: env.AGENT_SERVICE_TOKEN },
+      pollMs: env.BRIDGE_POLL_MS,
+    },
+  };
+}

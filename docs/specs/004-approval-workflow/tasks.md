@@ -49,16 +49,20 @@ Temporal SDK.
     limits, `authenticated` and `anon` cannot execute any `wf_*` function, every `wf_*` refuses a run of another
     organization's invoice id. Mutation-check: `>=` for `>`, the recorder check, an idempotency key left out, a missing
     `revoke`.
-- [ ] **T4: Bridge service skeleton: relay, activities, allowlist (no Temporal yet)**
+- [x] **T4: Bridge service skeleton: relay, activities, allowlist (no Temporal yet)**
   - `services/bridge/` (TypeScript, its own `package.json`, lint, typecheck, tests, README, CI job): config validation,
     the database wrapper that can call only the allowlisted `wf_*` functions and one invoice-file download, the outbox
-    relay against an interface for "start" and "signal" (a fake in tests), the activity HTTP endpoints with shared-secret
-    auth and a body cap, the agent client (moved from the web app's contract, same limits), a reconciler stub.
+    relay against an interface for "start" and "signal" (a fake in tests), the steps as plain functions (T1 dropped the HTTP
+    endpoints, and with them the shared secret and the body cap), the agent client (moved from the web app's contract, same limits), a reconciler stub.
   - Done when: tests cover a wrapper that rejects any other function name, relay claim and mark with a crash in between
-    (redelivery is harmless), every activity idempotent on repeat, secret required before the body is read, nothing
+    (redelivery is harmless), every activity idempotent on repeat, nothing
     logged. Guardrails: the service key name appears only under `services/bridge/`; the agent URL and token only in the
     bridge's agent client (the web app's guardrail is updated in T10, not before).
 - [ ] **T5: Workflow, part 1: start, extract, decide, hold, auto path, reject**
+  - Left for this task by T4: the `Engine` in `services/bridge/src/engine.ts` with Temporal, and a real start command.
+    `StepError.retryable` decides whether Temporal retries a step. A reading that failed with `tryAgain` gets a new step name,
+    at most 3 in all; one refused as `run_in_progress` is retried for up to 5 minutes, then `noteBusy`. Signals can arrive twice:
+    a decision is looked up with `runState`, a repeat request is recognised by its `requestId`.
   - A CI job that installs the Temporal CLI and runs `temporal server start-dev`; the real relay and worker against it;
     `approve-invoice` up to the rules, the hold, the auto-approval, and a person's rejection (a signal for now).
   - Done when: engine tests (real Temporal, real local Supabase, real agent with the fake provider) cover auto approval

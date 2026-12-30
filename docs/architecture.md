@@ -21,6 +21,7 @@ User ──► Next.js app ──► Supabase (Auth, Postgres+RLS, Storage)
 | File storage | Uploaded invoices | Supabase Storage |
 | Workflow engine | Durable orchestration, timers, signals | Temporal (self-hosted, own Postgres) |
 | Workflow definitions | The process as code | Temporal TypeScript SDK (ADR 0003) |
+| Bridge | Carries work from the outbox to the engine, does the workflow's steps | TypeScript on Node (ADR 0007) |
 | Agent services | Classify, extract, validate | FastAPI + LLM provider interface |
 | Cache/limits | Idempotency keys, rate limits | Redis |
 | Telemetry | Traces, metrics, logs | OpenTelemetry -> Grafana Cloud |
@@ -38,6 +39,7 @@ src/features/<x>/  components, actions.ts, service.ts, repo.ts, schema.ts, tests
 src/lib/           auth, db client, env, logger, otel, errors
 workflows/         The Zigflow and SDK spike
 services/agents/   FastAPI agent services
+services/bridge/   Outbox relay and workflow steps; holds the service-role key (ADR 0007)
 supabase/          migrations, seed, policy tests
 docs/              specs, ADRs, this file
 ```

@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Copied components (src/vendor/README.md): kept close to their source, still type-checked.
     "src/vendor/**",
+    // Its own package, with its own lint (services/bridge/README.md).
+    "services/**",
   ]),
 ]);
 

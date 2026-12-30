@@ -171,7 +171,12 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - [x] 004 T3 (issue #42): the worker's 14 `wf_*` functions and the rules (`rules.v1`), callable by the service role only.
       The rules take no input, and the worker cannot approve, post or end a run against what the database has recorded.
       Nothing calls them yet: the bridge service is next. pgTAP 22 and 23, mutation-checked; two relays claiming at once and
-      a decision against an expiry were tried with real sessions. Next: 004 T4.
+      a decision against an expiry were tried with real sessions.
+
+- [x] 004 T4 (issue #43): `services/bridge/`, the trusted service between database and engine: settings, a wrapper that can
+      call only the 14 `wf_*` functions and fetch one invoice file, the outbox relay, the workflow's steps and the agent
+      client. No engine yet, so nothing runs in production. Its own CI job; integration tests against the real functions.
+      Next: 004 T5 (issue #44).
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)

@@ -144,6 +144,9 @@ jobs:
           echo "::add-mask::$SUPABASE_SERVICE_ROLE_KEY"
           export SUPABASE_SERVICE_ROLE_KEY
           npm run test:integration
+          cd services/bridge
+          npm ci --ignore-scripts
+          SUPABASE_URL=http://127.0.0.1:54321 npm run test:integration
       - name: Install Playwright browser
         if: steps.detect.outputs.present == 'true'
         run: npx playwright install --with-deps chromium
@@ -175,6 +178,29 @@ jobs:
       # The recorded answers go through the real parsing and plausibility code; a score below the committed floor fails.
       - name: Evaluation floor (recorded answers)
         run: python -m agent_eval.run --check
+
+  bridge:
+    name: Bridge service (TypeScript)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/bridge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: services/bridge/package-lock.json
+      - name: Install
+        run: npm ci --ignore-scripts
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      # The integration tests need the local Supabase stack and run in the end-to-end job.
+      - name: Test
+        run: npm test
 
   app:
     name: Lint, typecheck, test
