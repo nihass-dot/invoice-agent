@@ -1,5 +1,6 @@
 import type { ApprovalBlock } from "./permissions";
-import type { DecisionFailure } from "./service";
+import { EXTRACTION_MESSAGES } from "../extractions/messages";
+import type { DecisionFailure, ReadingRequestFailure } from "./service";
 
 /** What the person sees when a decision is refused. Plain words, no internal codes. */
 export const DECISION_MESSAGES: Record<DecisionFailure, string> = {
@@ -26,6 +27,20 @@ export const SETTINGS_MESSAGES = {
   invalid: "Some settings need another look. Nothing was saved.",
   unavailable: "We couldn't reach the server, so the settings may not have been saved. Reload the page to check.",
 } as const;
+
+/** What the person sees after asking for another reading (rule 14). */
+export const READING_REQUEST_MESSAGES: Record<ReadingRequestFailure | "asked" | "already_asked", string> = {
+  asked: "Another reading was asked for. Reload the page in a minute to see the result.",
+  already_asked: "Another reading was already asked for and has not started yet. Reload the page in a minute.",
+  invalid_input: EXTRACTION_MESSAGES.invalid_input,
+  forbidden: EXTRACTION_MESSAGES.forbidden,
+  not_found: EXTRACTION_MESSAGES.not_found,
+  run_in_progress: EXTRACTION_MESSAGES.run_in_progress,
+  invoice_run_limit: EXTRACTION_MESSAGES.invoice_run_limit,
+  daily_limit: EXTRACTION_MESSAGES.daily_limit,
+  not_waiting: "This invoice is not waiting for a decision any more, so it cannot be read again.",
+  unavailable: "We couldn't confirm that another reading was asked for. Reload the page and look at the timeline.",
+};
 
 /** Why the rules sent an invoice to a person (spec 004 rule 5). */
 export const RULE_REASONS: Record<string, string> = {

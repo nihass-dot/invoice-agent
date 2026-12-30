@@ -193,7 +193,11 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - [x] 004 T8 (issue #47): the approval screens. Approval settings (`settings/approvals`), the queue (`approvals`) and the page
       where an approver, admin or owner approves or rejects. A changed invoice, a second decision and an own upload are
       refused in plain words. No new migration. Uploads do not start a run before T10, so the queue stays empty until then
-      unless a task is made by hand. Next: 004 T9 (issue #48).
+      unless a task is made by hand.
+- [x] 004 T9 (issue #48): the timeline and the approval statuses on the invoice pages, in the list and on the dashboard. An
+      overdue invoice is highlighted for owners and admins, any member can ask for another reading while a person is waited
+      for, and Delete is gone once an approval has started. No new migration. Reopening an invoice that needs attention
+      (rule 13) has its database function but no button yet, and no task lists one. Next: 004 T10 (issue #49).
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)

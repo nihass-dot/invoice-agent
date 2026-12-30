@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { amountText, parseAmount, urgency } from "./format";
-import { blockMessage, DECISION_MESSAGES, RULE_REASONS, ruleReason, SETTINGS_MESSAGES } from "./messages";
+import { blockMessage, DECISION_MESSAGES, READING_REQUEST_MESSAGES, RULE_REASONS, ruleReason, SETTINGS_MESSAGES } from "./messages";
 import { approvalBlock, canDecide, canEditSettings } from "./permissions";
 import { decisionSchema, settingsSchema } from "./schema";
-import { decide, getTask, listQueue, saveSettings, type ApprovalRepo, type ApprovalTask, type QueueTask } from "./service";
+import { decide, getTask, getTimeline, listQueue, requestReading, saveSettings, type ApprovalRepo, type ApprovalTask, type QueueTask } from "./service";
 
 const orgId = "11111111-1111-4111-8111-111111111111";
 const taskId = "22222222-2222-4222-8222-222222222222";
@@ -28,6 +28,8 @@ function fakeRepo(over: Partial<ApprovalRepo> = {}) {
     decide: vi.fn(async () => ({ error: null })),
     getSettings: vi.fn(),
     saveSettings: vi.fn(async () => ({ error: null })),
+    listTimeline: vi.fn(async () => []),
+    requestReading: vi.fn(async () => ({ asked: true, error: null })),
     ...over,
   } satisfies ApprovalRepo;
 }
@@ -173,6 +175,36 @@ describe("the queue and the task", () => {
   });
 });
 
+describe("another reading", () => {
+  const invoiceId = task.invoiceId;
+  it("is asked for once, and says when it was already asked for", async () => {
+    const repo = fakeRepo();
+    expect(await requestReading({ invoiceId }, { repo })).toEqual({ ok: true, asked: true });
+    expect(repo.requestReading).toHaveBeenCalledExactlyOnceWith(invoiceId);
+    const again = fakeRepo({ requestReading: async () => ({ asked: false, error: null }) });
+    expect(await requestReading({ invoiceId }, { repo: again })).toEqual({ ok: true, asked: false });
+  });
+
+  it("turns each refusal into its reason, and anything else into 'unavailable'", async () => {
+    const refusal = (message: string) => requestReading({ invoiceId }, { repo: fakeRepo({ requestReading: async () => ({ asked: false, error: { message } }) }) });
+    for (const code of ["not_found", "not_waiting", "run_in_progress", "invoice_run_limit", "daily_limit"]) {
+      expect(await refusal(code)).toEqual({ ok: false, reason: code });
+    }
+    expect(await refusal("not_authenticated")).toEqual({ ok: false, reason: "forbidden" });
+    expect(await refusal("boom")).toEqual({ ok: false, reason: "unavailable" });
+    const down = fakeRepo({ requestReading: async () => Promise.reject(new Error("down")) });
+    expect(await requestReading({ invoiceId }, { repo: down })).toEqual({ ok: false, reason: "unavailable" });
+  });
+
+  it("does not ask the database about an id that is not one", async () => {
+    const repo = fakeRepo();
+    expect(await requestReading({ invoiceId: "../x" }, { repo })).toEqual({ ok: false, reason: "invalid_input" });
+    expect(await getTimeline({ invoiceId: "../x" }, { repo })).toEqual([]);
+    expect(repo.requestReading).not.toHaveBeenCalled();
+    expect(repo.listTimeline).not.toHaveBeenCalled();
+  });
+});
+
 describe("saving settings", () => {
   const form = { enabled: false, maxAmount: "0", currency: "USD", minConfidence: "90", slaHours: "48" };
   it("saves for admins and owners only", async () => {
@@ -198,7 +230,7 @@ describe("messages", () => {
   it("are plain words, each different, and never show a code", () => {
     const decisions = Object.values(DECISION_MESSAGES);
     expect(new Set(decisions).size).toBe(decisions.length);
-    for (const message of [...decisions, ...Object.values(SETTINGS_MESSAGES), ...Object.values(RULE_REASONS)]) {
+    for (const message of [...decisions, ...Object.values(SETTINGS_MESSAGES), ...Object.values(READING_REQUEST_MESSAGES), ...Object.values(RULE_REASONS)]) {
       expect(message.length).toBeGreaterThan(15);
       expect(message).not.toMatch(/[_<>{}]/);
     }

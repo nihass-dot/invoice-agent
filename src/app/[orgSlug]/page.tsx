@@ -30,9 +30,9 @@ async function OrgDashboard({ params }: { params: PageProps<"/[orgSlug]">["param
   const membership = await getMembershipForSlug(orgSlug);
   if (!membership) return null;
 
-  // Two reads: the newest page of invoices, and the readings of those invoices (spec 010).
+  // The newest page of invoices, then the readings and approval runs of those invoices (specs 010 and 004).
   const invoices = await getInvoicePage(membership.org.id, undefined);
-  const dashboard = await getDashboard(membership.org.id, invoices.rows);
+  const dashboard = await getDashboard(membership.org.id, invoices.rows, membership.role);
 
   return (
     <Reveal className="flex flex-col gap-8">

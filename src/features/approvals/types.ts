@@ -7,6 +7,10 @@ export type DecisionActionState =
   | { status: "done"; decision: "approved" | "rejected" };
 export const initialDecisionState: DecisionActionState = { status: "idle" };
 
+/** Asking the workflow for another reading. `asked` is also the answer when the same request is already waiting. */
+export type ReadingRequestState = { status: "idle" } | { status: "error"; message: string } | { status: "asked"; message: string };
+export const initialReadingRequestState: ReadingRequestState = { status: "idle" };
+
 export type SettingsActionState =
   | { status: "idle" }
   | { status: "error"; message: string; fields: Partial<Record<SettingsField, string>> }

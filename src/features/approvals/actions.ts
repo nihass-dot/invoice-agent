@@ -3,13 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/features/auth/queries";
+import { rateLimitMessage } from "@/features/limits/messages";
+import { checkLimits } from "@/features/limits/service";
+import { getLimitStore, reportUnavailable } from "@/features/limits/store";
 import { getActor } from "@/features/organizations/queries";
 import { orgSlugSchema } from "@/features/organizations/schema";
+import { logEvent } from "@/lib/log";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { DECISION_MESSAGES, SETTINGS_MESSAGES } from "./messages";
+import { DECISION_MESSAGES, READING_REQUEST_MESSAGES, SETTINGS_MESSAGES } from "./messages";
 import { createApprovalRepo } from "./repo";
-import { decide, saveSettings } from "./service";
-import type { DecisionActionState, SettingsActionState } from "./types";
+import { decide, requestReading, saveSettings } from "./service";
+import type { DecisionActionState, ReadingRequestState, SettingsActionState } from "./types";
 
 /** The signed-in person's verified membership for the organization in the form; null when they have none. */
 async function membershipFor(formData: FormData) {
@@ -81,4 +85,31 @@ export async function saveSettingsAction(_previous: SettingsActionState, formDat
   if (!result.ok) return failed(result.reason, result.reason === "invalid" ? result.fields : {});
   refresh(`/${membership.org.slug}/settings/approvals`);
   return { status: "done" };
+}
+
+/**
+ * Asks the workflow for another reading of a waiting invoice (fields: `orgSlug`, `invoiceId`). Any member may. It counts
+ * towards the same limits per minute as starting a reading (spec 008). The database refuses a repeated request itself.
+ */
+export async function requestReadingAction(_previous: ReadingRequestState, formData: FormData): Promise<ReadingRequestState> {
+  const failed = (message: string): ReadingRequestState => ({ status: "error", message });
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
+  const membership = await membershipFor(formData);
+  if (membership === "unavailable") return failed(READING_REQUEST_MESSAGES.unavailable);
+  if (!membership) return failed(READING_REQUEST_MESSAGES.forbidden);
+
+  const who = { userId: user.id, orgId: membership.org.id };
+  const limited = await checkLimits("extraction", who, { store: getLimitStore(), onUnavailable: reportUnavailable });
+  if (!limited.ok) {
+    logEvent("rate_limited", { action: "extraction", scope: limited.scope, org: who.orgId });
+    return failed(rateLimitMessage("extraction", limited));
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const result = await requestReading({ invoiceId: formData.get("invoiceId") }, { repo: createApprovalRepo(supabase) });
+  // Also after a refusal: it usually means that the page is out of date.
+  refresh(`/${membership.org.slug}/invoices/${String(formData.get("invoiceId"))}`);
+  if (!result.ok) return failed(READING_REQUEST_MESSAGES[result.reason]);
+  return { status: "asked", message: READING_REQUEST_MESSAGES[result.asked ? "asked" : "already_asked"] };
 }

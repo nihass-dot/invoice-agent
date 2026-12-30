@@ -21,6 +21,7 @@ export const decisionSchema = z
 
 export const taskRefSchema = z.object({ orgId: z.uuid(), taskId: z.uuid() });
 export const orgIdSchema = z.uuid();
+export const invoiceIdSchema = z.uuid();
 export const pageSchema = z.coerce.number().int().min(1).max(10_000).catch(1);
 
 const whole = (text: string) => (/^\d{1,4}$/.test(text.trim()) ? Number(text) : NaN);

@@ -68,3 +68,20 @@ export async function ageTask(taskId: string, hours: number): Promise<void> {
   if (!UUID.test(taskId) || !Number.isInteger(hours)) throw new Error("ageTask: bad arguments");
   await psql(`update public.approval_tasks set created_at = created_at - interval '${hours} hours', due_at = due_at - interval '${hours} hours', expires_at = expires_at - interval '${hours} hours' where id = '${taskId}'`);
 }
+
+/** Queues an approval run that no worker has picked up, as when the workflow engine is down. */
+export async function queueRun(invoiceId: string): Promise<void> {
+  if (!UUID.test(invoiceId)) throw new Error("queueRun: bad arguments");
+  await psql(`select public.enqueue_approval_run('${invoiceId}')`);
+}
+
+/** What the workflow does last: it carries out a person's decision, or ends a run that broke down. */
+export async function finishRun(invoiceId: string, ending: "approved" | "rejected" | "failed"): Promise<void> {
+  if (!UUID.test(invoiceId)) throw new Error("finishRun: bad arguments");
+  const books = { approved: "post", rejected: "release", failed: null }[ending];
+  await psql(`do $test$ declare r uuid; begin
+    select id into strict r from public.approval_runs where invoice_id = '${invoiceId}' and finished_at is null;
+    ${books ? `perform public.wf_ledger(r, '${invoiceId}', '${books}');` : ""}
+    perform public.wf_finalize(r, '${invoiceId}', '${ending}', ${ending === "failed" ? "'internal_error'" : "null"});
+  end $test$`);
+}

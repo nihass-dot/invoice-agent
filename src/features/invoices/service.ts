@@ -154,6 +154,9 @@ export async function uploadInvoice(
 // Reading invoices (spec 002 T4)
 // ---------------------------------------------------------------------------------------------
 
+/** A finished upload: `uploaded` until its approval run starts, then where that run has taken it (spec 004 rule 18). */
+export type InvoiceStatus = "uploaded" | "processing" | "awaiting_approval" | "approved" | "rejected" | "needs_attention";
+
 export type InvoiceSummary = {
   id: string;
   fileName: string;
@@ -162,7 +165,7 @@ export type InvoiceSummary = {
   /** Null when the uploader has since deleted their account. */
   uploaderEmail: string | null;
   uploadedAt: string;
-  status: "uploaded";
+  status: InvoiceStatus;
 };
 
 export type InvoiceDetail = InvoiceSummary & { orgId: string; sha256: string };

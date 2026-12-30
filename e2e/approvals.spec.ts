@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { ageTask, readAgain, waitForPerson, type WorkflowReading } from "../src/test/database";
+import { ageTask, finishRun, queueRun, readAgain, waitForPerson, type WorkflowReading } from "../src/test/database";
 import { uniquePdf } from "../src/test/samples";
 import { createOrganization, newSignedInUser, uniqueOrgName } from "./helpers/auth";
 import { inviteRole } from "./helpers/members";
@@ -13,14 +13,18 @@ async function newOwner(browser: Browser) {
   return { ...owner, orgPath: new URL(owner.page.url()).pathname };
 }
 
-/** Uploads an invoice and takes it to the point where a person has to decide. */
-async function waitingInvoice(page: Page, orgPath: string, reading?: WorkflowReading) {
+async function uploadInvoice(page: Page, orgPath: string) {
   await page.goto(`${orgPath}/invoices`);
   await page.getByLabel(/Invoice file/).setInputFiles({ name: "bill.pdf", mimeType: "application/pdf", buffer: Buffer.from(uniquePdf()) });
   await page.getByRole("button", { name: "Upload invoice" }).click();
   await expect(page.getByTestId("upload-done")).toBeVisible();
   const href = await page.getByTestId("invoice-row").first().getByRole("link").getAttribute("href");
-  const invoiceId = href!.split("/").pop()!;
+  return href!.split("/").pop()!;
+}
+
+/** Uploads an invoice and takes it to the point where a person has to decide. */
+async function waitingInvoice(page: Page, orgPath: string, reading?: WorkflowReading) {
+  const invoiceId = await uploadInvoice(page, orgPath);
   return { invoiceId, taskId: await waitForPerson(invoiceId, reading) };
 }
 
@@ -167,5 +171,88 @@ test.describe("approvals", () => {
     await expect(page.getByLabel("Approve simple invoices automatically")).toBeChecked();
     await expect(page.getByLabel("Approve automatically up to")).toHaveValue("250.50");
     await expect(page.getByLabel("Hours to decide")).toHaveValue("24");
+  });
+});
+
+// Spec 004 T9: the timeline and the statuses on the invoice pages.
+test.describe("an invoice's timeline and status", () => {
+  test("waits to start, breaks down, and cannot be deleted any more", async ({ browser }) => {
+    const { page, orgPath } = await newOwner(browser);
+    const invoiceId = await uploadInvoice(page, orgPath);
+    const invoicePath = `${orgPath}/invoices/${invoiceId}`;
+    await page.goto(invoicePath);
+    await expect(page.getByRole("button", { name: "Delete invoice" })).toBeVisible();
+    await expect(page.getByTestId("timeline")).toHaveCount(0);
+
+    await queueRun(invoiceId);
+    await page.reload();
+    await expect(page.getByTestId("invoice-details")).toContainText("Waiting to start");
+    await expect(page.getByTestId("timeline-entry")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Delete invoice" })).toHaveCount(0);
+    await expect(page.getByTestId("extract-button")).toHaveCount(0);
+
+    await finishRun(invoiceId, "failed");
+    await page.reload();
+    await expect(page.getByTestId("invoice-details")).toContainText("Needs attention");
+    await expect(page.getByTestId("approval-notice")).toContainText("Something went wrong");
+    await page.goto(orgPath);
+    await expect(page.getByText("1 invoice needs a look")).toBeVisible();
+  });
+
+  test("an overdue invoice is highlighted for the owner only, and a member asks for another reading", async ({ browser }) => {
+    test.setTimeout(60_000);
+    const owner = await newOwner(browser);
+    const { invoiceId, taskId } = await waitingInvoice(owner.page, owner.orgPath);
+    await ageTask(taskId, 49);
+    await owner.page.goto(`${owner.orgPath}/invoices`);
+    await expect(owner.page.getByTestId("invoice-row")).toContainText("Overdue");
+    await owner.page.goto(`${owner.orgPath}/invoices/${invoiceId}`);
+    await expect(owner.page.getByTestId("approval-notice")).toHaveAttribute("data-state", "overdue");
+    await owner.page.getByRole("link", { name: "Open the approval" }).click();
+    await expect(owner.page).toHaveURL(new RegExp(`/approvals/${taskId}$`));
+    // The page left behind stays in the document, hidden, with its own timeline.
+    await expect(owner.page.getByTestId("timeline").filter({ visible: true })).toBeVisible();
+
+    const { page, email } = await join(browser, owner.page, owner.orgPath, "member");
+    await page.goto(`${owner.orgPath}/invoices`);
+    await expect(page.getByTestId("invoice-row")).toContainText("Waiting for approval");
+    await page.goto(`${owner.orgPath}/invoices/${invoiceId}`);
+    await expect(page.getByTestId("approval-notice")).toHaveCount(0);
+    await page.getByRole("button", { name: "Ask for another reading" }).press("Enter");
+    const answer = page.getByTestId("reading-request-result");
+    await expect(answer).toContainText("Another reading was asked for");
+    await expect(page.locator('[data-event="reextraction_requested"]')).toContainText(email);
+    await page.getByRole("button", { name: "Ask for another reading" }).click();
+    await expect(answer).toContainText("already asked for");
+
+    // Decided while the member's page is open: the refusal can still be read once the button is gone.
+    await owner.page.goto(`${owner.orgPath}/approvals/${taskId}`);
+    await owner.page.getByRole("button", { name: "Approve" }).click();
+    await expect(owner.page.getByTestId("decision-result")).toHaveText("You approved this invoice.");
+    await page.getByRole("button", { name: "Ask for another reading" }).click();
+    await expect(answer).toContainText("not waiting for a decision any more");
+    await expect(answer).toBeFocused();
+    await expect(page.getByRole("button", { name: "Ask for another reading" })).toHaveCount(0);
+  });
+
+  test("the timeline names who decided, and shows no text from the invoice", async ({ browser }) => {
+    const { page, email, orgPath } = await newOwner(browser);
+    const vendor = "<b>Hostile Vendor</b>";
+    const { invoiceId, taskId } = await waitingInvoice(page, orgPath, { vendor });
+    await page.goto(`${orgPath}/approvals/${taskId}`);
+    await page.getByLabel("Reason (needed to reject)").fill("<i>Looks fine</i>");
+    await page.getByRole("button", { name: "Approve" }).click();
+    await expect(page.getByTestId("decision-result")).toHaveText("You approved this invoice.");
+    await finishRun(invoiceId, "approved");
+
+    await page.goto(`${orgPath}/invoices/${invoiceId}`);
+    await expect(page.getByTestId("invoice-details")).toContainText("Approved");
+    const decision = page.locator('[data-event="decision_made"]');
+    await expect(decision).toContainText(email);
+    await expect(decision).toContainText("<i>Looks fine</i>");
+    await expect(page.locator('[data-event="rules_decided"]')).toContainText("Automatic approval is switched off");
+    await expect(page.getByTestId("timeline")).not.toContainText("Hostile Vendor");
+    await expect(page.getByTestId("timeline-entry").last()).toHaveAttribute("data-event", "run_finished");
+    await expect(page.getByRole("button", { name: "Ask for another reading" })).toHaveCount(0);
   });
 });
