@@ -313,12 +313,15 @@ describe("project guardrails", () => {
       expect(code.length).toBeGreaterThan(50);
     });
 
-    it("reads the service-role key only in the cleanup job, its test and the workflows that run them", () => {
+    it("reads the service-role key only in the cleanup job, the bridge, their tests and the workflows that run them", () => {
       const allowed = new Set([
         "jobs/cleanup/env.ts",
         "jobs/cleanup/run.ts",
         "jobs/cleanup/core.test.ts",
         "jobs/cleanup/cleanup.int.test.ts",
+        "services/bridge/src/config.ts",
+        "services/bridge/test/config.test.ts",
+        "services/bridge/test/bridge.int.test.ts",
         "src/test/guardrails.test.ts",
         ".github/workflows/cleanup.yml",
         ".github/workflows/ci.yml",
@@ -350,6 +353,54 @@ describe("project guardrails", () => {
       const applies = workflow.split("\n").filter((line) => line.includes("--apply") && !line.trim().startsWith("#"));
       expect(applies).toHaveLength(1);
       expect(workflow).toMatch(/if \[ "\$CLEANUP_APPLY" = "true" \]; then\s+node jobs\/cleanup\/run\.ts --apply/);
+    });
+  });
+
+  // Spec 004 T4: the bridge is the only long-running program with the service-role key (ADR 0007).
+  describe("the bridge service (spec 004)", () => {
+    const SRC = join(process.cwd(), "services", "bridge", "src");
+    // Subfolders too: the workflow of task T5 goes into src/workflows/.
+    const files = walk(SRC).map((file) => relative(SRC, file).split(sep).join("/")).filter((name) => name.endsWith(".ts"));
+    const code = (name: string) => stripComments(readFileSync(join(SRC, name), "utf8"));
+    const using = (pattern: RegExp) => files.filter((name) => pattern.test(code(name))).sort();
+
+    it("reads its environment, and names its secrets, only in config.ts", () => {
+      expect(files.length).toBeGreaterThan(5);
+      expect(using(/process\.env/)).toEqual(["config.ts"]);
+      expect(using(/SERVICE_ROLE|AGENT_SERVICE_/)).toEqual(["config.ts"]);
+    });
+
+    it("creates and holds the database client only in db.ts, and hands nobody the key", () => {
+      expect(using(/supabase-js|createClient|\.rpc\(|\.storage\b/)).toEqual(["db.ts"]);
+      expect(using(/serviceRoleKey/)).toEqual(["config.ts", "db.ts"]);
+      expect(code("db.ts")).not.toMatch(/\.from\((?!BUCKET\))/); // no table, and no other bucket
+      expect(code("db.ts")).not.toMatch(/\.(upload|remove|move|copy|update|list|createSignedUrl)\(/);
+    });
+
+    it("calls the agent only in agent.ts", () => {
+      expect(using(/authorization|extract-invoice/i)).toEqual(["agent.ts"]);
+      expect(using(/\bfetch\b/)).toEqual(["agent.ts", "db.ts"]);
+    });
+
+    it("logs nothing: only the settings command writes, and it has names to print, never values", () => {
+      expect(using(/\bconsole\b|process\.(stdout|stderr)/)).toEqual(["main.ts"]);
+      expect(code("main.ts")).not.toMatch(/settings\.config|supabase|token/i);
+    });
+
+    it("opens no port", () => {
+      expect(using(/node:(http|https|net)|createServer|\.listen\(/)).toEqual([]);
+    });
+
+    it("checks the agent's answer exactly as the web app does, until task T10 removes the web app's copy", () => {
+      const rules = (path: string) => {
+        const text = readFileSync(path, "utf8").replaceAll("\r\n", "\n");
+        return text.slice(text.indexOf("export const FIELD_NAMES"));
+      };
+      expect(rules(join(SRC, "answer.ts"))).toBe(rules(join(process.cwd(), "src", "features", "extractions", "schema.ts")));
+    });
+
+    it("is not imported by the web app", () => {
+      expect(offenders(appCode, /services\/bridge/)).toEqual([]);
     });
   });
 });
