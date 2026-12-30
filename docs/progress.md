@@ -189,7 +189,11 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - [x] 004 T7 (issue #46): the approval workflow, part 3: a step that will never work undoes the run (`needs_attention`, nothing left
       in the ledger). A reconciler finds runs whose workflow is gone: lost by the engine, started again; stopped, ended. Stopping
       the bridge and the engine in the middle of a wait loses, moves and doubles nothing (tested). One new database function:
-      a hosted database needs `npx supabase db push`. Next: 004 T8 (issue #47).
+      a hosted database needs `npx supabase db push`.
+- [x] 004 T8 (issue #47): the approval screens. Approval settings (`settings/approvals`), the queue (`approvals`) and the page
+      where an approver, admin or owner approves or rejects. A changed invoice, a second decision and an own upload are
+      refused in plain words. No new migration. Uploads do not start a run before T10, so the queue stays empty until then
+      unless a task is made by hand. Next: 004 T9 (issue #48).
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)

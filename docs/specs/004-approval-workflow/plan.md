@@ -177,6 +177,16 @@ that adds it, so the statuses get their own migration (T2).
     or an address of another engine, must not fail every open invoice. A workflow that has stopped has used up its id, so its run is ended.
   - A workflow cancelled or terminated by hand ends its run as `failed`, in the reconciler's next round.
   - A mistake in the workflow's own code does not end a run: the engine keeps trying, and a corrected version carries on.
+- Decided while building T8:
+  - The task page shows and sends the reading named by the task, not the newest one: that is what the database compares.
+  - Approve is not offered when it would be refused (own upload, no total or currency, negative total); the page says why.
+    The database still decides.
+  - After any refusal except a missing or too long reason the page is loaded again, so a changed invoice shows its new values.
+  - A `member` who opens the queue or a task is told that only approvers, admins and owners decide. Everyone may read the
+    settings; only owners and admins get the form.
+  - Amounts are typed without thousands separators, because "1,500" means different things in different countries.
+  - Integration and browser tests bring an invoice to a person through the worker's own database functions
+    (`waitForPerson` in `src/test/database.ts`), so they need no Temporal.
 - All tables have `org_id` and RLS with a policy test (rule of the repo); `11-tenant-table-rules.test.sql` must keep
   passing.
 

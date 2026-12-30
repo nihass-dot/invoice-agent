@@ -1,9 +1,10 @@
 import { Suspense } from "react";
-import { FileText, LayoutDashboard, Users } from "lucide-react";
+import { FileText, LayoutDashboard, SlidersHorizontal, Stamp, Users } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOutAction } from "@/features/auth/actions";
 import { getCurrentUser } from "@/features/auth/queries";
+import { canDecide, canEditSettings } from "@/features/approvals/permissions";
 import { getMembershipForSlug } from "@/features/organizations/queries";
 import { BrandMark } from "../brand-mark";
 import { NavLink } from "./nav-link";
@@ -63,10 +64,22 @@ async function OrgGuard({
             <FileText className="size-4" aria-hidden="true" />
             Invoices
           </NavLink>
+          {canDecide(membership.role) && (
+            <NavLink href={`/${membership.org.slug}/approvals`}>
+              <Stamp className="size-4" aria-hidden="true" />
+              Approvals
+            </NavLink>
+          )}
           <NavLink href={`/${membership.org.slug}/settings/members`}>
             <Users className="size-4" aria-hidden="true" />
             Members
           </NavLink>
+          {canEditSettings(membership.role) && (
+            <NavLink href={`/${membership.org.slug}/settings/approvals`}>
+              <SlidersHorizontal className="size-4" aria-hidden="true" />
+              Approval settings
+            </NavLink>
+          )}
         </nav>
         <form action={signOutAction}>
           <button type="submit" className="btn-secondary py-1 md:w-full">
