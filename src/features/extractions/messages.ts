@@ -1,4 +1,14 @@
-import type { ExtractionFailure } from "./service";
+import type { StoredErrorCode } from "./schema";
+
+/** Why a reading failed, or why another one was refused. */
+type ExtractionFailure =
+  | "invalid_input"
+  | "forbidden"
+  | "not_found"
+  | "run_in_progress"
+  | "invoice_run_limit"
+  | "daily_limit"
+  | StoredErrorCode;
 
 /** What the person sees for each way a run can end badly. Plain words, no internal codes (spec 003 rule 11). */
 export const EXTRACTION_MESSAGES: Record<ExtractionFailure, string> = {
@@ -6,7 +16,6 @@ export const EXTRACTION_MESSAGES: Record<ExtractionFailure, string> = {
   forbidden: "You do not have permission to read invoices in this organization.",
   not_found: "This invoice no longer exists.",
   run_in_progress: "A reading of this invoice is already running. Wait for it to finish, then check the history below.",
-  too_many_running: "You already have two invoices being read. Wait for one to finish, then try again.",
   invoice_run_limit: "This invoice has already been read three times. Use the latest result, or ask an owner or admin for help.",
   daily_limit: "This organization has used its 50 readings for today. Try again tomorrow (the day changes at midnight UTC).",
   file_mismatch: "The stored file is not what was uploaded, so it was not read. Upload the invoice again.",

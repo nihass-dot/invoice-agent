@@ -12,8 +12,8 @@ export const UPLOAD_MESSAGES: Record<UploadFailure, string> = {
     "This file is already being uploaded. Wait a minute, then check the invoice list. If this keeps happening, ask an owner or admin for help.",
   too_many_pending:
     "You already have several uploads in progress. Wait for them to finish, then try again. If none are running, ask an owner or admin for help.",
-  invoice_limit: "This organization has reached its limit of 200 invoices. An owner or admin can delete one to make room.",
-  storage_limit: "This organization has reached its 200 MB storage limit. An owner or admin can delete an invoice to make room.",
+  invoice_limit: "This organization has reached its limit of 200 invoices, so nothing more can be uploaded.",
+  storage_limit: "This organization has reached its 200 MB storage limit, so this file cannot be uploaded.",
   forbidden: "You do not have permission to upload invoices to this organization.",
   try_again: "The upload took too long and was cancelled. Please try again.",
   unavailable: "Something went wrong. Check the invoice list before trying again, in case the upload did finish.",

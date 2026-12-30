@@ -14,17 +14,6 @@ async function psql(sql: string): Promise<string> {
 const literal = (value: string | number | null) =>
   value === null ? "null" : typeof value === "number" ? String(value) : `'${value.replaceAll("'", "''")}'`;
 
-/**
- * Makes a run look `minutes` old, by running SQL inside the LOCAL Supabase database container (project id `invoice`).
- * Rows in `invoice_extractions` cannot be written by any app role, and waiting five real minutes for a stale-run test
- * is not practical, so the test harness reaches the local database the way a developer would with `psql`.
- * Never points at a hosted project: it only talks to the Docker container of the local stack.
- */
-export async function ageRun(runId: string, minutes: number): Promise<void> {
-  if (!UUID.test(runId) || !Number.isInteger(minutes)) throw new Error("ageRun: bad arguments");
-  await psql(`update public.invoice_extractions set started_at = now() - interval '${minutes} minutes' where id = '${runId}'`);
-}
-
 /** What the workflow's reading of an invoice says. */
 export type WorkflowReading = { vendor?: string | null; total?: number | null; currency?: string | null };
 
@@ -44,7 +33,7 @@ const readSql = (invoiceId: string, { vendor = "Acme Ltd", total = 20_000, curre
 export async function waitForPerson(invoiceId: string, reading: WorkflowReading | "unreadable" = {}): Promise<string> {
   if (!UUID.test(invoiceId)) throw new Error("waitForPerson: bad arguments");
   await psql(`do $test$ declare r uuid; x uuid; begin
-    r := public.enqueue_approval_run('${invoiceId}');
+    select id into strict r from public.approval_runs where invoice_id = '${invoiceId}' and finished_at is null;
     perform public.wf_start_run(r, '${invoiceId}');
     ${reading === "unreadable" ? "" : readSql(invoiceId, reading)}
     perform public.wf_evaluate_rules(r, '${invoiceId}');
@@ -69,11 +58,23 @@ export async function ageTask(taskId: string, hours: number): Promise<void> {
   await psql(`update public.approval_tasks set created_at = created_at - interval '${hours} hours', due_at = due_at - interval '${hours} hours', expires_at = expires_at - interval '${hours} hours' where id = '${taskId}'`);
 }
 
-/** Queues an approval run that no worker has picked up, as when the workflow engine is down. */
-export async function queueRun(invoiceId: string): Promise<void> {
-  if (!UUID.test(invoiceId)) throw new Error("queueRun: bad arguments");
-  await psql(`select public.enqueue_approval_run('${invoiceId}')`);
+/**
+ * Makes an invoice look uploaded before uploads started an approval (spec 004 T10): no run, status `uploaded`. Only such
+ * an invoice can be deleted. The log refuses deletes, so its guard is off inside this one transaction.
+ */
+export async function withoutApproval(invoiceId: string): Promise<void> {
+  if (!UUID.test(invoiceId)) throw new Error("withoutApproval: bad arguments");
+  await psql(`begin;
+    alter table public.audit_log disable trigger audit_log_append_only;
+    delete from public.approval_runs where invoice_id = '${invoiceId}';
+    alter table public.audit_log enable trigger audit_log_append_only;
+    update public.invoices set status = 'uploaded' where id = '${invoiceId}';
+    commit;`);
 }
+
+/** Keeps the bridge away from work that other tests left behind, until `releaseQueue`. */
+export const holdQueue = () => psql("update public.workflow_outbox set available_at = 'infinity' where delivered_at is null");
+export const releaseQueue = () => psql("update public.workflow_outbox set available_at = now() where available_at = 'infinity' and delivered_at is null");
 
 /** What the workflow does last: it carries out a person's decision, or ends a run that broke down. */
 export async function finishRun(invoiceId: string, ending: "approved" | "rejected" | "failed"): Promise<void> {

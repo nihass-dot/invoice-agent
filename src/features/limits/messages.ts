@@ -8,7 +8,6 @@ export function rateLimitMessage(action: "upload" | "extraction", check: Exclude
     : `Your organization has started a lot of ${what} in the last minute. Wait a minute, then try again.`;
 }
 
-export const IN_PROGRESS_MESSAGE: Record<"upload" | "extraction", string> = {
+export const IN_PROGRESS_MESSAGE: Record<"upload", string> = {
   upload: "This upload is already being processed. Check the invoice list in a moment.",
-  extraction: "This reading is already running. Check the history below in a moment.",
 };

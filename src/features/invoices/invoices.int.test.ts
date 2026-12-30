@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createMemberRepo } from "@/features/members/repo";
+import { withoutApproval } from "@/test/database";
 import { createOrgFixture, type OrgFixture } from "@/test/fixtures";
 import type { TestUser } from "@/test/integration";
 import { MAX_INVOICE_BYTES, sha256Hex } from "./file";
@@ -40,6 +41,15 @@ async function expectOk(result: Awaited<ReturnType<typeof upload>>) {
 }
 
 describe("a successful upload", () => {
+  it("starts one approval, which waits while nothing carries it to the workflow engine (spec 004 rule 1)", async () => {
+    const id = await expectOk(await upload(f.member, f.orgId, pdf()));
+    const { data } = await f.approver.client.from("approval_runs").select("status, n").eq("invoice_id", id);
+    expect(data).toEqual([{ status: "pending_start", n: 1 }]);
+    // Nobody but the workflow reads it now: the database refuses a reading by a member.
+    expect((await f.member.client.rpc("start_extraction", { invoice: id })).error?.message).toBe("not_found");
+    expect((await f.owner.client.rpc("delete_invoice", { invoice: id })).error?.message).toBe("not_deletable");
+  });
+
   it("returns the same bytes, with the recorded name, size, type and uploader, to every member", async () => {
     const bytes = pdf(1500);
     const id = await expectOk(await upload(f.member, f.orgId, bytes, "  March 2026.pdf "));
@@ -52,7 +62,7 @@ describe("a successful upload", () => {
       content_type: "application/pdf",
       size_bytes: 1500,
       content_sha256: sha256Hex(bytes),
-      status: "uploaded",
+      status: "processing",
     });
 
     for (const reader of [f.owner, f.admin, f.approver, f.member]) {
@@ -257,7 +267,8 @@ describe("organization limits", () => {
     expect(await upload(g.member, g.orgId, extra)).toEqual({ ok: false, reason: "invoice_limit" });
     expect(await visible(g.owner, g.orgId)).toHaveLength(200);
 
-    // An admin deletes one (row first, then the file); the next upload works.
+    // An admin deletes one that has no approval (row first, then the file); the next upload works.
+    await withoutApproval(ids[0]);
     expect((await g.admin.client.rpc("delete_invoice", { invoice: ids[0] })).error).toBeNull();
     await g.admin.client.storage.from("invoices").remove([`${g.orgId}/${ids[0]}`]);
     await expectOk(await upload(g.member, g.orgId, extra));

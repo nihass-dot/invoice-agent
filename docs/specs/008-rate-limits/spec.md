@@ -17,18 +17,18 @@ answer instead of a second side effect.
 - As an organization, one person or script cannot flood uploads or readings within a minute.
 
 ## Rules and behavior
-1. **Limits (sliding window of 60 seconds).** Uploads: 10 per person, 30 per organization. Extraction starts: 5 per
-   person, 20 per organization. The person's window is checked first; a request refused for the person does not count
+1. **Limits (sliding window of 60 seconds).** Uploads: 10 per person, 30 per organization. Requests for another
+   reading: 5 per person, 20 per organization. The person's window is checked first; a request refused for the person does not count
    against the organization. Limits are per action, per organization (a person in two organizations has two windows).
    A refused request still counts in the person's own window, so someone who keeps retrying stays refused until they
    pause for a minute.
 2. **A refused request** changes nothing (no row, no file, no run) and gets a plain message: "You have started a lot of
    uploads in the last minute. Wait a minute, then try again." (or "Your organization has ..."), with no numbers.
-3. **Idempotency keys.** The upload and "Read this invoice" forms send a random key, made in the browser at the first
+3. **Idempotency keys.** The upload form sends a random key, made in the browser at the first
    submit of an attempt and cleared when the answer arrives. The server remembers a key for 10 minutes, scoped to the
    action, organization and person. A repeat with the same key gets the first answer and causes no second upload or
-   run; a repeat while the first is still running gets "This upload is already being processed" (or the reading
-   equivalent). No key or an invalid key: the request is handled normally. A replayed answer does not count against
+   run; a repeat while the first is still running gets "This upload is already being processed". (A request for another reading needs no key: a second one is recognised by the
+   database, spec 004.) No key or an invalid key: the request is handled normally. A replayed answer does not count against
    the limits.
 4. **Redis down or slow (over 500 ms):** the request goes ahead without a limit check or key (fail open), and
    `rate_limit_unavailable` is logged. After a failed connection Redis is not tried again for 30 seconds, so an

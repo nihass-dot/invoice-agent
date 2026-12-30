@@ -47,28 +47,11 @@ export function getEnv(): Env {
 }
 
 /**
- * Server-only settings (never `NEXT_PUBLIC_`, so Next.js never inlines them in the browser bundle). Optional: the app
- * runs without them and extraction then reports the agent as unavailable (spec 003). Read them only through
- * `getServerEnv()`, and only from server code (`features/extractions/agent-client.ts` is the one user of the token).
+ * Server-only settings (never `NEXT_PUBLIC_`, so Next.js never inlines them in the browser bundle). Optional. Read them
+ * only through `getServerEnv()`, and only from server code. The agent service's address and secret are not here: only
+ * the bridge has them (ADR 0007).
  */
 const serverEnvSchema = z.object({
-  AGENT_SERVICE_URL: z
-    .url({ protocol: /^https?$/ })
-    .refine((value) => {
-      try {
-        const url = new URL(value);
-        return url.username === "" && url.password === "";
-      } catch {
-        return true; // not a URL at all: the check above already reports that
-      }
-    }, "must not contain a user name or password")
-    .optional(),
-  // The agent refuses a secret shorter than 32 characters at startup, so a shorter one here can never work.
-  AGENT_SERVICE_TOKEN: z
-    .string()
-    .min(32)
-    .regex(/^[\x21-\x7e]+$/, "must be printable ASCII without spaces")
-    .optional(),
   // Spec 008: the Redis behind request limits and idempotency keys (Upstash's TLS URL, a local or in-cluster Redis).
   // Optional: without it requests are not rate limited, and the database limits still apply.
   REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
@@ -93,8 +76,6 @@ let cachedServer: ServerEnv | undefined;
 
 export function getServerEnv(): ServerEnv {
   cachedServer ??= parseServerEnv({
-    AGENT_SERVICE_URL: process.env.AGENT_SERVICE_URL,
-    AGENT_SERVICE_TOKEN: process.env.AGENT_SERVICE_TOKEN,
     REDIS_URL: process.env.REDIS_URL,
   });
   return cachedServer;

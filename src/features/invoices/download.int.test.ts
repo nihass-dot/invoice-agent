@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
+import { withoutApproval } from "@/test/database";
 import { createOrgFixture, type OrgFixture } from "@/test/fixtures";
 import type { TestUser } from "@/test/integration";
 import { sha256Hex } from "./file";
@@ -164,6 +165,7 @@ describe("downloading an invoice", () => {
     if (!before.ok) return;
     expect((await fetch(before.url)).status).toBe(200);
 
+    await withoutApproval(id);
     expect((await f.admin.client.rpc("delete_invoice", { invoice: id })).error).toBeNull();
     expect(await link(f.member, f.orgId, id)).toEqual({ ok: false, reason: "not_found" }); // no new links
     expect((await fetch(before.url)).status).toBe(200); // the file is still there, so the old link still works

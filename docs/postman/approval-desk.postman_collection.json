@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Approval Desk agent service",
-    "description": "The product's only HTTP API with a client outside the browser. Two requests on purpose. Set agentToken as a current value (not exported) to AGENT_SERVICE_TOKEN from your .env.local. The web app itself uses server actions; its two routes (/auth/callback and invoice download) need a browser session and are not here.",
+    "description": "The product's only HTTP API with a client outside the browser. Two requests on purpose. Set agentToken as a current value (not exported) to the AGENT_SERVICE_TOKEN you started the agent with. The web app itself uses server actions; its two routes (/auth/callback and invoice download) need a browser session and are not here.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [

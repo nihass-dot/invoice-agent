@@ -49,10 +49,12 @@ organizations, memberships, invitations, invoices, invoice_runs (workflow runs),
 approvals, audit_log. Every tenant table has `org_id` and RLS.
 
 ## Key flows
-1. **Upload:** action validates -> stores file -> inserts invoice row -> starts workflow.
+1. **Upload:** action validates -> stores file -> finishes the invoice row and queues its run in the outbox -> the bridge
+   starts the workflow. The upload does not need the engine.
 2. **Workflow:** classify -> extract -> validate -> switch(auto | human). Human path waits on a
    signal with an SLA timer; failure triggers compensation.
-3. **Decision:** approver action sends signal; workflow records result and audit entry.
+3. **Decision:** the approver's action records the decision and queues a signal; the bridge delivers it and the workflow
+   carries it out.
 
 ## Non-functional targets (to confirm)
 - Tenant isolation: proven by automated policy tests

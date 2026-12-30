@@ -136,34 +136,26 @@ describe("project guardrails", () => {
     // ...and that the response carrying the signed address is the one that uses them.
     expect(route).toMatch(/NextResponse\.redirect\(link\.url,\s*\{\s*headers:\s*NO_STORE/);
   });
-  // Spec 003 T4: the agent service boundary (ADR 0005).
-  it("reads the agent URL and secret only in src/lib/env.ts and features/extractions/agent-client.ts", () => {
-    const allowed = new Set(["src/lib/env.ts", "src/features/extractions/agent-client.ts"]);
-    const others = appCode.filter((file) => !allowed.has(rel(file)));
-    expect(offenders(others, /AGENT_SERVICE_(URL|TOKEN)/)).toEqual([]);
-    // The server-only settings have two readers: the agent client and (spec 008) the limits store, for REDIS_URL.
-    const readers = others.filter((file) => rel(file) !== "src/features/limits/store.ts");
-    expect(offenders(readers, /getServerEnv/)).toEqual([]);
-    expect(offenders(appCode.filter((file) => rel(file) !== "src/lib/env.ts"), /REDIS_URL/)).toEqual(
-      offenders([...appCode].filter((file) => rel(file) === "src/features/limits/store.ts"), /REDIS_URL/),
-    );
+  // Spec 004 T10: only the bridge talks to the agent service (ADR 0007).
+  it("knows nothing of the agent service: no address, no secret, no call", () => {
+    expect(offenders(appCode, /AGENT_SERVICE_|v1\/extract-invoice/)).toEqual([]);
+    expect(offenders(appCode, /["']authorization["']\s*:\s*`?Bearer/i)).toEqual([]);
+    expect(readFileSync(join(process.cwd(), ".env.example"), "utf8")).not.toMatch(/AGENT_SERVICE_/);
   });
 
-  it("calls the agent only from agent-client.ts", () => {
-    const others = appCode.filter((file) => rel(file) !== "src/features/extractions/agent-client.ts");
-    expect(offenders(others, /v1\/extract-invoice/)).toEqual([]);
-    // ...and sends the secret nowhere else, in any header.
-    expect(offenders(others, /["']authorization["']\s*:\s*`?Bearer/i)).toEqual([]);
+  it("reads the server-only settings only for the limits store", () => {
+    const others = appCode.filter((file) => !["src/lib/env.ts", "src/features/limits/store.ts"].includes(rel(file)));
+    expect(offenders(others, /getServerEnv|REDIS_URL/)).toEqual([]);
   });
 
-  it("keeps browser code away from the agent client, the repo and the server environment", () => {
+  it("keeps browser code away from the repo and the server environment", () => {
     const clientFiles = appCode.filter((file) => /^\s*["']use client["']/m.test(readFileSync(file, "utf8")));
     expect(clientFiles.length).toBeGreaterThan(0); // the rule must have something to check
     for (const file of clientFiles) {
       const imports = stripComments(readFileSync(file, "utf8")).split("\n").filter((line) => /^\s*import\b|\bfrom\s+["']/.test(line));
       for (const line of imports) {
         // A "use server" module (actions) is safe to import from the browser: only its call crosses over. Types are too.
-        expect(line, rel(file)).not.toMatch(/extractions\/(agent-client|repo)|lib\/env/);
+        expect(line, rel(file)).not.toMatch(/extractions\/repo|lib\/env/);
         if (/extractions\/service/.test(line)) expect(line, rel(file)).toMatch(/^\s*import\s+type\b/);
       }
     }
@@ -181,19 +173,6 @@ describe("project guardrails", () => {
     expect(offenders(appCode, /@anthropic-ai|openai|@google\/generative-ai|PROVIDER_API_KEY|ANTHROPIC_API_KEY|OPENAI_API_KEY/i)).toEqual([]);
     const manifest = readFileSync(join(process.cwd(), "package.json"), "utf8");
     expect(manifest).not.toMatch(/@anthropic-ai|"openai"|generative-ai/);
-  });
-
-  it("refuses redirects, caches nothing and bounds the call in time in the agent client", () => {
-    const client = readFileSync(join(SRC, "features", "extractions", "agent-client.ts"), "utf8");
-    expect(client).toMatch(/redirect:\s*"error"/);
-    expect(client).toMatch(/cache:\s*"no-store"/);
-    expect(client).toMatch(/AbortSignal\.timeout/);
-  });
-
-  it("has the service end runs only through the repo's fail and never touch the database client itself", () => {
-    const service = readFileSync(join(SRC, "features", "extractions", "service.ts"), "utf8");
-    expect(service).toMatch(/repo\.fail\(/);
-    expect(service).not.toMatch(/\.rpc\(/); // the service never talks to the database client itself
   });
 
   // Spec 003 T7: the review checklist, as checks that fail instead of waiting for a reviewer.
@@ -323,6 +302,7 @@ describe("project guardrails", () => {
         "services/bridge/test/config.test.ts",
         "services/bridge/test/local.ts",
         "services/bridge/test/flow.ts",
+        "e2e/helpers/engine.ts",
         "src/test/guardrails.test.ts",
         ".github/workflows/cleanup.yml",
         ".github/workflows/ci.yml",
@@ -383,6 +363,12 @@ describe("project guardrails", () => {
       expect(using(/\bfetch\b/)).toEqual(["agent.ts", "db.ts"]);
     });
 
+    it("refuses redirects, caches nothing and bounds the call to the agent in time", () => {
+      expect(code("agent.ts")).toMatch(/redirect:\s*"error"/);
+      expect(code("agent.ts")).toMatch(/cache:\s*"no-store"/);
+      expect(code("agent.ts")).toMatch(/AbortSignal\.timeout/);
+    });
+
     it("logs nothing: only the start command writes, and it has fixed words and names of settings to print, never values", () => {
       expect(using(/\bconsole\b|process\.(stdout|stderr)/)).toEqual(["main.ts"]);
       expect(code("main.ts").match(/process\.stdout/g)).toHaveLength(1); // inside `say`
@@ -410,14 +396,6 @@ describe("project guardrails", () => {
 
     it("opens no port", () => {
       expect(using(/node:(http|https|net)|createServer|\.listen\(/)).toEqual([]);
-    });
-
-    it("checks the agent's answer exactly as the web app does, until task T10 removes the web app's copy", () => {
-      const rules = (path: string) => {
-        const text = readFileSync(path, "utf8").replaceAll("\r\n", "\n");
-        return text.slice(text.indexOf("export const FIELD_NAMES"));
-      };
-      expect(rules(join(SRC, "answer.ts"))).toBe(rules(join(process.cwd(), "src", "features", "extractions", "schema.ts")));
     });
 
     it("is not imported by the web app", () => {
