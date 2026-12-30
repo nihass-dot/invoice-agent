@@ -358,6 +358,18 @@ describe("project guardrails", () => {
       expect(code("db.ts")).not.toMatch(/\.(upload|remove|move|copy|update|list|createSignedUrl)\(/);
     });
 
+    it("sends the database no SQL of its own: one call by an allowlisted name, and no database driver", () => {
+      expect(code("db.ts").match(/\.rpc\(/g)).toHaveLength(1);
+      expect(using(/\b(select|insert into|update|delete from)\s+[\w*(]+[^;\n]*\b(from|values|set|where)\b/i)).toEqual([]);
+      const manifest = readFileSync(join(SRC, "..", "package.json"), "utf8");
+      expect(manifest).not.toMatch(/"(pg|postgres|pg-promise|knex|kysely|drizzle-orm|prisma|@prisma\/client)"/);
+    });
+
+    it("refuses shorter deadlines in production, and names that setting nowhere else", () => {
+      expect(code("config.ts")).toMatch(/env\.NODE_ENV !== "production" \|\| env\.WORKFLOW_TIME_SCALE === 1/);
+      expect(using(/WORKFLOW_TIME_SCALE/)).toEqual(["config.ts"]);
+    });
+
     it("calls the agent only in agent.ts", () => {
       expect(using(/authorization|extract-invoice/i)).toEqual(["agent.ts"]);
       expect(using(/\bfetch\b/)).toEqual(["agent.ts", "db.ts"]);
@@ -398,8 +410,28 @@ describe("project guardrails", () => {
       expect(using(/node:(http|https|net)|createServer|\.listen\(/)).toEqual([]);
     });
 
-    it("is not imported by the web app", () => {
-      expect(offenders(appCode, /services\/bridge/)).toEqual([]);
+    it("is not imported by the web app, which has no way to the workflow engine either", () => {
+      expect(offenders(appCode, /services\/bridge|@temporalio|TEMPORAL_/)).toEqual([]);
+      expect(readFileSync(join(process.cwd(), "package.json"), "utf8")).not.toMatch(/temporal/i);
+    });
+
+    it("names, for every acceptance criterion, tests that exist", () => {
+      const root = process.cwd();
+      const folder = join(root, "docs", "specs", "004-approval-workflow");
+      const rows = [...readFileSync(join(folder, "tasks.md"), "utf8").matchAll(/^\| (\d+) \| [^|]+ \| (.+) \|\r?$/gm)];
+      const criteria = readFileSync(join(folder, "spec.md"), "utf8").split("## Acceptance criteria")[1].split("\n## ")[0].match(/^\d+\. /gm);
+      expect(rows.map((row) => row[1])).toEqual(criteria?.map((number) => number.slice(0, -2)));
+      const missing: string[] = [];
+      for (const [, number, tests] of rows) {
+        const named = [...tests.matchAll(/`([^`]+)` ((?:"[^"]+"(?:, )?)+)/g)];
+        if (named.length === 0) missing.push(`${number}: no test`);
+        for (const [, file, names] of named) {
+          const path = join(root, file);
+          const text = existsSync(path) ? readFileSync(path, "utf8").replaceAll("''", "'") : "";
+          for (const [, name] of names.matchAll(/"([^"]+)"/g)) if (!text.includes(name)) missing.push(`${number}: ${file} "${name}"`);
+        }
+      }
+      expect(missing).toEqual([]);
     });
   });
 });

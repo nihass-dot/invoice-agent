@@ -162,6 +162,9 @@ describe("the timeline and the statuses", () => {
       "run_queued", "run_started", "extraction_started", "extraction_finished", "rules_decided", "ledger_hold", "task_created",
       "decision_made", "ledger_post", "run_finished",
     ]);
+    const times = timeline.map((entry) => Date.parse(entry.at));
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(Math.abs(Date.now() - times[7])).toBeLessThan(300_000);
     expect(timeline[7]).toMatchObject({ actorType: "user", actorEmail: f.owner.email, note: "Checked", detail: { self_approved: true } });
     expect(JSON.stringify(timeline)).not.toContain("Never In The Timeline");
     expect(await getTimeline({ invoiceId }, deps(f.stranger))).toEqual([]);

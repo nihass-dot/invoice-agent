@@ -2,7 +2,9 @@
 // with its fake provider (which always reads EUR 1,234.56 unless a marker in the file says otherwise).
 import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
+import { fileURLToPath } from "node:url";
 import type { Client } from "@temporalio/client";
+import { Worker } from "@temporalio/worker";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createEngine } from "../src/temporal.ts";
 import { addOrg, approver, type automatic, decide, deliverAgain, endAll, engine, events, finished, ledger, queue, reasons, type Run, signedIn, startAll, starts, status, uploader, waiting } from "./flow.ts";
@@ -176,6 +178,20 @@ describe("the clock", () => {
     expect(await ask(`select count(*) from public.invoice_extractions where invoice_id = '${r.invoice}'`)).toBe("2");
   });
 });
+
+it("every workflow of this file can be replayed: the same history leads the code to the same steps", async () => {
+  // Proves that the code decides nothing by chance or by the clock. These histories are from this version of the code: it
+  // does not prove that a changed workflow can go on with approvals that an earlier version started.
+  const failed: string[] = [];
+  let replayed = 0;
+  const workflowsPath = fileURLToPath(new URL("../src/workflows/approve-invoice.ts", import.meta.url));
+  for await (const { workflowId, error } of Worker.runReplayHistories({ workflowsPath }, client.workflow.list().intoHistories())) {
+    replayed++;
+    if (error) failed.push(`${workflowId}: ${error.message}`);
+  }
+  expect(failed).toEqual([]);
+  expect(replayed).toBeGreaterThan(10);
+}, 90_000);
 
 it("the engine's history holds ids and fixed words: nothing from an invoice, no key and no secret", async () => {
   const all: string[] = [];

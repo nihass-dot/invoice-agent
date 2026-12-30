@@ -201,7 +201,11 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - [x] 004 T10 (issue #49): switched on. An upload starts its approval by itself; "Read this invoice" and the web app's way to
       the agent service are gone, and `AGENT_SERVICE_*` belong to the bridge only. A new invoice cannot be deleted any more
       (rule 18): a wrong upload is rejected. One new migration: a hosted database needs `npx supabase db push`, and there
-      the bridge, Temporal and the agent service must run, or invoices stay "Waiting to start". Next: 004 T11 (issue #50).
+      the bridge, Temporal and the agent service must run, or invoices stay "Waiting to start".
+- [x] 004 T11 (issue #50): signed off. Spec 004 is `implemented`: every acceptance criterion names its tests, and a test checks
+      that they exist. CI also replays every workflow it ran. Not covered: approvals still waiting when
+      the workflow's code changes (see "Known and accepted" in the spec). New guardrails: no way from the web app to the
+      engine, no SQL in the bridge, no shorter deadlines in production.
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
