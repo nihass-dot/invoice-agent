@@ -61,6 +61,7 @@ test.describe("approvals", () => {
     await expect(page.getByTestId("field-total_minor-value")).toHaveText("US$200.00");
     await expect(page.getByTestId("field-total_minor-confidence")).toHaveText("97% sure");
     await expect(page.getByRole("link", { name: "Download original" })).toHaveAttribute("href", /\/download$/);
+    await expect(page.getByTestId("timeline-entry").first()).toBeVisible();
 
     await page.getByLabel("Reason (needed to reject)").focus();
     await page.keyboard.press("Tab");
@@ -243,6 +244,7 @@ test.describe("an invoice's timeline and status", () => {
     await expect(page.getByTestId("invoice-details")).toContainText("Approved");
     const decision = page.locator('[data-event="decision_made"]');
     await expect(decision).toContainText(email);
+    await expect(decision).toContainText(/\d{4}, \d{2}:\d{2} UTC/);
     await expect(decision).toContainText("<i>Looks fine</i>");
     await expect(page.locator('[data-event="rules_decided"]')).toContainText("Automatic approval is switched off");
     await expect(page.getByTestId("timeline")).not.toContainText("Hostile Vendor");

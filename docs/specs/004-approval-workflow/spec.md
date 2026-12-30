@@ -1,6 +1,6 @@
 # 004 Approval workflow (rules, people, timers, undo)
 
-- Status: reviewed
+- Status: implemented
 - Owner: nihass-dot
 - Related ADRs: 0001 (RLS), 0003 (Temporal; this workflow uses its TypeScript SDK, as the T1 spike showed), 0005 (agent service boundary), 0007 (workflow bridge and trusted recorder)
 - Depends on: spec 002 (invoices), spec 003 (extraction; its interim button is replaced here)
@@ -155,6 +155,9 @@ written. No real money moves: payment is a simulated ledger (product brief).
   Email and chat notifications are a later spec (issue #30 covers email intake, not notification).
 - **The values approved are the extraction's, uncorrected.** An approver can only approve what was read or reject it
   (rule 9). Correction is the first thing a later spec adds.
+- **Changing the order of the workflow's steps can strand approvals that wait.** CI replays only histories of the same
+  version. Before such a change is deployed, let the waiting approvals finish, or keep the old order for them with the
+  SDK's `patched()`.
 - **The trusted worker is a privileged component.** It holds the service-role key, which the database cannot
   narrow (ADR 0007). Its limits are an allowlist in code and guardrail tests, and it is the first component that can act
   without a signed-in user.
