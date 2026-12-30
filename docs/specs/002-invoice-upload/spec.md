@@ -17,7 +17,8 @@ build on.
 - As a member, I can see a list of my organization's invoices, newest first, so I can find one.
 - As a member, I can open one invoice and download the original file.
 - As a member, I am told when the file I chose has already been uploaded, so a bill is not entered twice.
-- As an owner or admin, I can delete an invoice that has not been processed, so a wrong upload can be undone.
+- As an owner or admin, I can delete an invoice that has no approval, so an old wrong upload can be undone. (Since spec 004
+  every new upload starts its approval at once: a wrong one is rejected there instead.)
 
 ## Rules and behavior
 1. **Who can do what.** Any member of the organization, whatever their role, can upload, list, open and
@@ -52,8 +53,9 @@ build on.
    nothing. A failure part-way (network drop, storage error) leaves no invoice in the list. Left-over
    pieces are cleaned up and are never visible to anyone: a file whose invoice is not finished can be read only by
    its uploader (and, once it is stale or has no invoice at all, removed by an owner or admin).
-9. **Status.** A new invoice has the status `uploaded`. Later specs add statuses. Delete is only allowed
-   while the status is `uploaded`.
+9. **Status.** A finished upload starts its approval in the same step, so a new invoice has the status `processing` (spec
+   004 rules 1 and 18; until spec 004 T10 it was `uploaded`). Delete is only allowed while the status is `uploaded`: that is
+   an invoice from before T10, which has no approval.
    What people see is where the invoice stands with its readings (spec 010 rule 9), not this stored value.
 10. **List.** The list shows file name, size, uploader's email, upload time and status, newest first,
     **25 per page**, with next and previous. It is scoped to the organization in the URL
@@ -94,14 +96,16 @@ build on.
 - A deleted invoice's file can no longer be downloaded, and its hash can be uploaded again.
 - A user in two organizations opens an invoice id from the other organization under the wrong slug:
   not-found, as for any other organization's data.
-- The organization is at its invoice or size limit and an owner deletes one: the next upload works.
+- The organization is at its invoice or size limit and an owner deletes one: the next upload works. **Open since spec 004
+  T10:** only invoices without an approval can be deleted, so an organization full of newer ones stays full. How it gets
+  room again is not decided yet.
 - Deleting removes the invoice first, then its file. If the file cannot be removed (storage failure) the invoice is
   still deleted and no longer counts or shows; the person who deleted it is told on the list page, with the
   reference (`organization id/invoice id`); the daily cleanup job of spec 007 removes the file within a day.
 - Deleting an invoice that is already gone (a second tab) simply returns to the list.
 
 ## Acceptance criteria
-- Given a member of org X, when they upload a valid PDF, then an invoice with status `uploaded` appears
+- Given a member of org X, when they upload a valid PDF, then an invoice with status `processing` appears
   in X's list with the right name, size and uploader, and the file can be downloaded byte for byte.
 - Given a member, when they upload a file named `x.pdf` whose content is not a PDF, PNG or JPEG, then it
   is rejected and no invoice or file exists.

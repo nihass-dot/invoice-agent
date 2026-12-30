@@ -98,7 +98,7 @@ Temporal SDK.
     spec 003 button path still exists until T10).
   - Done when: browser and unit tests cover each timeline event, the actor labels (`self_approved`, automatic), no invoice
     text in entries, deletion unavailable past `uploaded`.
-- [ ] **T10: Switch on: upload starts the run; remove spec 003's direct path**
+- [x] **T10: Switch on: upload starts the run; remove spec 003's direct path**
   - New migration replacing `finish_invoice_upload` so it calls `enqueue_approval_run`; remove `runExtractionAction` and
     the web app's agent client, `AGENT_SERVICE_*` leave the app's environment and the guardrails are updated; specs 002 and
     003 updated where their behaviour changed (same change); Playwright starts the bridge and a Temporal for the

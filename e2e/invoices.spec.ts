@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { withoutApproval } from "../src/test/database";
 import { createOrganization, newSignedInUser, uniqueOrgName } from "./helpers/auth";
 import { inviteRole } from "./helpers/members";
 
@@ -39,7 +40,7 @@ test.describe("invoices", () => {
     await expect(row).toBeVisible();
     await expect(row).toContainText("PDF");
     await expect(row).toContainText(owner.email);
-    await expect(row).toContainText("Not read yet");
+    await expect(row).toContainText("Waiting to start");
 
     // A reload shows the same row: it came from the database.
     await owner.page.reload();
@@ -264,6 +265,9 @@ test.describe("invoices", () => {
     await owner.page.getByTestId("invoice-row").getByRole("link").click();
     await expect(owner.page.getByTestId("invoice-name")).toHaveText("wrong upload.pdf");
     const detailPath = new URL(owner.page.url()).pathname;
+    // An upload starts its approval, after which nobody can delete it. Only an older invoice without one can go.
+    await expect(owner.page.getByRole("button", { name: "Delete invoice" })).toHaveCount(0);
+    await withoutApproval(detailPath.split("/").pop()!);
 
     // A member joins and sees the invoice but no delete button.
     await owner.page.goto(`${orgPath}/settings/members`);
@@ -283,6 +287,7 @@ test.describe("invoices", () => {
 
     // The owner must confirm; cancelling keeps the invoice.
     await owner.page.goto(detailPath);
+    await expect(owner.page.getByTestId("no-approval")).toBeVisible();
     await owner.page.getByRole("button", { name: "Delete invoice" }).click();
     await expect(owner.page.getByTestId("delete-warning")).toContainText("permanently deletes");
     await expect(owner.page.getByRole("button", { name: "Cancel" })).toBeFocused(); // the safe choice has focus

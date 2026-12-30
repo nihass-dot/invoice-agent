@@ -7,7 +7,6 @@ describe("extraction messages", () => {
     expect(EXTRACTION_MESSAGES.invoice_run_limit).toMatch(/already been read three times/);
     expect(EXTRACTION_MESSAGES.daily_limit).toMatch(/50 readings for today/);
     expect(EXTRACTION_MESSAGES.daily_limit).toMatch(/midnight UTC/);
-    expect(EXTRACTION_MESSAGES.too_many_running).toMatch(/two invoices being read/);
     expect(EXTRACTION_MESSAGES.run_in_progress).toMatch(/already running/);
   });
 
@@ -18,7 +17,7 @@ describe("extraction messages", () => {
 
   it("has a different, plain message for every failure and none that shows a code, a path or markup", () => {
     const messages = Object.values(EXTRACTION_MESSAGES);
-    expect(messages.length).toBeGreaterThanOrEqual(14);
+    expect(messages.length).toBeGreaterThanOrEqual(13);
     expect(new Set(messages).size).toBe(messages.length);
     for (const message of [...messages, NEEDS_REVIEW_MESSAGE]) {
       expect(message.length).toBeGreaterThan(20);

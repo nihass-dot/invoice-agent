@@ -2,7 +2,7 @@
 -- Clients can only read uploaded invoices; every change goes through a function that checks the
 -- caller, the organization's limits and duplicates.
 begin;
-select plan(72);
+select plan(75);
 
 -- Supabase blocks plain SQL deletes on its storage tables; the Storage API sets this itself. Tests set it for this
 -- transaction only, to simulate a file being removed through the API.
@@ -189,11 +189,18 @@ select throws_ok(
   $$select public.finish_invoice_upload(current_setting('t.pending_a')::uuid)$$,
   'P0001', 'not_found', 'an upload cannot be finished twice');
 reset role;
+select results_eq(
+  $$select r.status::text, o.kind, o.delivered_at is null from public.approval_runs r join public.workflow_outbox o on o.run_id = r.id
+     where r.invoice_id = current_setting('t.pending_a')::uuid$$,
+  $$values ('pending_start', 'start_run', true)$$, 'finishing starts exactly one approval run, which waits for the engine');
+select results_eq(
+  $$select event, actor_type::text, actor_id from public.audit_log where invoice_id = current_setting('t.pending_a')::uuid$$,
+  $$values ('run_queued', 'user', 'd1d1d1d1-0000-0000-0000-000000000004'::uuid)$$, 'the timeline says who uploaded it');
 
 select tests.act_as('d1d1d1d1-0000-0000-0000-000000000005');
 select results_eq(
   $$select file_name, status::text, uploaded_by, uploaded_at is not null from public.invoices$$,
-  $$values ('march.pdf', 'uploaded', 'd1d1d1d1-0000-0000-0000-000000000004'::uuid, true)$$,
+  $$values ('march.pdf', 'processing', 'd1d1d1d1-0000-0000-0000-000000000004'::uuid, true)$$,
   'once finished, every member of the organization sees the invoice');
 select is(
   pg_temp.detail_of($$select * from public.create_invoice('e1e1e1e1-0000-0000-0000-000000000001', 'copy.pdf', 'application/pdf', 1000, repeat('a', 64))$$),
@@ -216,6 +223,7 @@ select throws_ok(
   $$select public.finish_invoice_upload(current_setting('t.pending_c')::uuid)$$,
   '42501', 'forbidden', 'a member removed during the upload cannot finish it');
 reset role;
+select is((select count(*)::int from public.approval_runs where invoice_id = current_setting('t.pending_c')::uuid), 0, 'an upload that is refused starts nothing');
 
 -- an abandoned upload does not block the same file for ever, but only once its file is gone
 update public.invoices set created_at = now() - interval '11 minutes' where content_sha256 = repeat('c', 64);

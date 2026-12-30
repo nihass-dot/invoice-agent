@@ -35,3 +35,6 @@ supabase/.temp/
 *.log
 *.pem
 .vercel
+
+# Local workflow engine
+temporal-local.db*

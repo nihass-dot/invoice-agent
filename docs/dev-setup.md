@@ -30,29 +30,55 @@ Integration tests (real Supabase, real signed-in users) need `npm run db:start` 
 products and people may read it (ADR 0006). Use invented invoices only; a deployment that handles real invoices needs a
 paid tier with no-training terms (or another provider). Nothing in the code can check this for you.
 
-The extraction integration tests start the real agent service by themselves (with the fake provider, on a free port,
-with a random secret), so they need its Python packages once:
+The bridge's integration tests and the browser tests start the real agent service by themselves (with the fake provider),
+so they need its Python packages once:
 ```bash
 cd services/agents && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt
 ```
 The tests use `services/agents/.venv/bin/python` when it exists, else `python3`; set `AGENT_PYTHON` to use another
-interpreter. One test makes a run look six minutes old with `docker exec supabase_db_invoice psql ...` (no app role can
-write that table), so the local stack must be the one from `npm run db:start` in this project.
+interpreter. Some tests change rows that no app role can write with `docker exec supabase_db_invoice psql ...`, so the local
+stack must be the one from `npm run db:start` in this project.
 
-To run the app against a local agent (the "Read this invoice" button on the invoice page), start the agent as described in `services/agents/README.md`
-and put `AGENT_SERVICE_URL` (for example `http://127.0.0.1:8001`) and the same `AGENT_SERVICE_TOKEN` (at least 32
-characters) in `.env.local`. The agent itself needs `EXTRACTION_PROVIDER` (`fake` for local work; there is no default) in
-its own environment. Both app variables are server-only; leave them blank and extraction reports the agent as unavailable.
+The web app does not know the agent service. Only the bridge calls it (ADR 0007).
 
-End-to-end tests need browsers once: `npx playwright install chromium`, then `npm run test:e2e`. Playwright starts the
-agent (fake provider, port 8787, a throwaway token written in `playwright.config.ts`) and the app by itself, and gives
-the app the matching `AGENT_SERVICE_URL` and `AGENT_SERVICE_TOKEN`. If you already have `npm run dev` on port 3000 it is
-reused, and then it needs those same two values in `.env.local` for the extraction tests. The fake provider is steered
-(only when the agent is started with `EXTRACTION_FAKE_MARKERS=1`, which Playwright does) by a PDF comment line (the list is in `services/agents/README.md`) so tests can reach every outcome without a model.
+End-to-end tests need three things once: `npx playwright install chromium`, `npm ci` in `services/bridge`, and the
+[Temporal CLI](https://github.com/temporalio/cli/releases) 1.11 on the PATH. Then run `npm run test:e2e`. Playwright starts the
+app and the agent service (fake provider, port 8787, a throwaway token) by itself. If you already have `npm run dev` on port
+3000 it is reused. `e2e/workflow.spec.ts` runs last and starts Temporal and the bridge itself: stop a bridge of your own
+first, or both take each other's work. The fake provider is steered (only when the agent is started with
+`EXTRACTION_FAKE_MARKERS=1`) by a PDF comment line; the list is in `services/agents/README.md`.
 
 ### The bridge service (spec 004)
 Its own package with its own checks, and it needs Node 22.18 or newer. The tests of the whole approval workflow also need the
 [Temporal CLI](https://github.com/temporalio/cli/releases) 1.11: see `services/bridge/README.md`.
+
+### The whole approval path (spec 004)
+An upload is read, checked by the rules and sent to a person only while these run. Without them the app works, and new
+invoices stay "Waiting to start" until they do. Start `npm run db:start` and `npm run dev`, then three more terminals:
+
+1. The workflow engine. `--db-filename` keeps waiting approvals when you stop it:
+   ```bash
+   temporal server start-dev --ip 127.0.0.1 --db-filename temporal-local.db
+   ```
+2. The agent service, in `services/agents` with its virtualenv active (`fake` answers without a model):
+   ```bash
+   export AGENT_SERVICE_TOKEN=local-only-agent-token-0123456789abcdef
+   export EXTRACTION_PROVIDER=fake
+   uvicorn --factory agent_service.main:create_app --host 127.0.0.1 --port 8001
+   ```
+3. The bridge, in `services/bridge` after `npm ci`. The key is the local stack's `SERVICE_ROLE_KEY`; set it in this terminal
+   only, never in `.env.local`:
+   ```bash
+   export SUPABASE_URL=http://127.0.0.1:54321
+   export SUPABASE_SERVICE_ROLE_KEY="$(npx supabase status -o json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).SERVICE_ROLE_KEY))')"
+   export AGENT_SERVICE_URL=http://127.0.0.1:8001
+   export AGENT_SERVICE_TOKEN=local-only-agent-token-0123456789abcdef
+   export TEMPORAL_ADDRESS=127.0.0.1:7233
+   npm start
+   ```
+It says `bridge: running`. Upload an invoice and reload its page after a few seconds: "Waiting for approval". The engine's own
+page is at http://127.0.0.1:8233. To see deadlines pass without waiting two days, also set `WORKFLOW_TIME_SCALE=0.001` (an
+hour becomes 3.6 seconds). In PowerShell, write `$env:NAME = "value"` instead of `export NAME=value`.
 
 Sign-in emails in local development appear in Mailpit (http://127.0.0.1:54324). The e2e tests read
 them from its API, so `npm run db:start` must be running first.

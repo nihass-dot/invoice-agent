@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { ageTask, finishRun, queueRun, readAgain, waitForPerson, type WorkflowReading } from "../src/test/database";
+import { ageTask, finishRun, readAgain, waitForPerson, type WorkflowReading } from "../src/test/database";
 import { uniquePdf } from "../src/test/samples";
 import { createOrganization, newSignedInUser, uniqueOrgName } from "./helpers/auth";
 import { inviteRole } from "./helpers/members";
@@ -176,20 +176,14 @@ test.describe("approvals", () => {
 
 // Spec 004 T9: the timeline and the statuses on the invoice pages.
 test.describe("an invoice's timeline and status", () => {
-  test("waits to start, breaks down, and cannot be deleted any more", async ({ browser }) => {
+  test("waits to start, breaks down, and can never be deleted", async ({ browser }) => {
     const { page, orgPath } = await newOwner(browser);
     const invoiceId = await uploadInvoice(page, orgPath);
     const invoicePath = `${orgPath}/invoices/${invoiceId}`;
     await page.goto(invoicePath);
-    await expect(page.getByRole("button", { name: "Delete invoice" })).toBeVisible();
-    await expect(page.getByTestId("timeline")).toHaveCount(0);
-
-    await queueRun(invoiceId);
-    await page.reload();
     await expect(page.getByTestId("invoice-details")).toContainText("Waiting to start");
     await expect(page.getByTestId("timeline-entry")).toHaveCount(1);
     await expect(page.getByRole("button", { name: "Delete invoice" })).toHaveCount(0);
-    await expect(page.getByTestId("extract-button")).toHaveCount(0);
 
     await finishRun(invoiceId, "failed");
     await page.reload();

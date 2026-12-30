@@ -3,9 +3,9 @@
 Connects the database to the workflow engine (spec 004, ADR 0007). The web app only writes rows; this service carries them
 to Temporal and does the workflow's steps. It is the one long-running program that holds the Supabase service-role key.
 
-**State: task T7.** A run is started, read, checked by the rules, and approved automatically or by a person, or rejected.
+**State: task T10.** An upload queues its run. A run is started, read, checked by the rules, and approved automatically or by a person, or rejected.
 A person who does not answer is reminded, then the invoice is overdue, then expired, never approved.
-A run that cannot go on is undone and needs attention. An upload does not queue a run until task T10.
+A run that cannot go on is undone and needs attention.
 
 | File | What it does |
 |---|---|
@@ -16,7 +16,7 @@ A run that cannot go on is undone and needs attention. An upload does not queue 
 | `src/workflows/` | The workflow: only order and waiting. Runs in Temporal's sandbox. |
 | `src/worker.ts`, `src/main.ts` | Runs the workflow, the steps, the relay and the reconciler together. |
 | `src/activities.ts` | The workflow's steps, as functions that take ids only. |
-| `src/agent.ts`, `src/answer.ts` | Calls the agent service and checks its answer. Copies of the web app's until T10. |
+| `src/agent.ts`, `src/answer.ts` | Calls the agent service and checks its answer. |
 | `src/reconcile.ts` | Finds runs whose workflow is gone: starts it again, or ends the run if the workflow was stopped. |
 | `src/waiting.ts` | A pause that can be cut short, and a time limit. |
 
@@ -57,9 +57,8 @@ provider. They start the last two themselves. Needed: the local stack (`npm run 
 waiting in the local outbox, and end or restart any other open run in the local database.
 
 To run it by hand: `temporal server start-dev`, start the agent service, set the settings above, `npm start`. Ctrl+C stops it
-after the work in hand. It reads no `.env` file: set the settings in that terminal. It will sit idle, because an upload does not
-queue a run until task T10. To queue one for an uploaded invoice in the local database:
-`docker exec supabase_db_invoice psql -U postgres -c "select public.enqueue_approval_run('<invoice id>')"`.
+after the work in hand. It reads no `.env` file: set the settings in that terminal. Every upload in the
+app then moves by itself. All commands together: `docs/dev-setup.md`, "The whole approval path".
 
 ## Dependencies
 `@temporalio/client`, `worker`, `workflow` and `activity` (MIT): the engine chosen in ADR 0003. `@supabase/supabase-js` and

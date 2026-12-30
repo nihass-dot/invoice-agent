@@ -194,6 +194,17 @@ that adds it, so the statuses get their own migration (T2).
   - The timeline shows its words through fixed lookups, also when a stored word is unknown. Invoices without a run have none.
   - Until T10 an invoice that is still `uploaded` keeps spec 003's button. While a person is waited for, the button asks the
     workflow instead (same limits per minute as a reading). In every other status there is no button.
+- Decided while building T10:
+  - The run is queued inside `finish_invoice_upload`, in the same transaction: an invoice without a run cannot come about any
+    more, and an upload that is refused starts nothing.
+  - Invoices uploaded before the switch are left alone. A migration that starts approvals for old invoices would use up the
+    day's readings and could not be undone. Their page says that an owner or admin can delete them and upload them again.
+  - `runExtraction` and the web app's agent client are deleted, not shared: the bridge has its own steps. The tests of the
+    agent's answer moved to `services/bridge/test/answer.test.ts`. The database functions for a reading by a member stay, for
+    old invoices only: they refuse every invoice that has a run.
+  - The browser tests run in two parts. In the first nothing carries work to the engine, so tests can put an invoice where they
+    need it. `workflow.spec.ts` comes last, starts Temporal and the bridge itself, and runs the whole path. Until it does,
+    the engine is down, which is the engine-down test.
 - All tables have `org_id` and RLS with a policy test (rule of the repo); `11-tenant-table-rules.test.sql` must keep
   passing.
 

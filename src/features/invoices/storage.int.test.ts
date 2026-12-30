@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
+import { withoutApproval } from "@/test/database";
 import { createOrgFixture, type OrgFixture } from "@/test/fixtures";
 import type { TestUser } from "@/test/integration";
 import { sha256Hex } from "./file";
@@ -49,7 +50,7 @@ describe("a complete upload, through the real Storage API", () => {
     expect(finished.error).toBeNull();
 
     const listed = await f.approver.client.from("invoices").select("id, file_name, status, size_bytes").eq("id", id);
-    expect(listed.data).toEqual([{ id, file_name: "scan.pdf", status: "uploaded", size_bytes: bytes.byteLength }]);
+    expect(listed.data).toEqual([{ id, file_name: "scan.pdf", status: "processing", size_bytes: bytes.byteLength }]);
 
     for (const reader of [f.owner, f.admin, f.approver, f.member]) {
       const downloaded = await reader.client.storage.from("invoices").download(path);
@@ -198,6 +199,7 @@ describe("failures", () => {
     await store(f.member, path, bytes);
     await f.member.client.rpc("finish_invoice_upload", { invoice: id });
 
+    await withoutApproval(id);
     expect((await f.member.client.rpc("delete_invoice", { invoice: id })).error?.message).toBe("forbidden");
     expect((await f.admin.client.rpc("delete_invoice", { invoice: id })).error).toBeNull();
     const removed = await f.admin.client.storage.from("invoices").remove([path]);

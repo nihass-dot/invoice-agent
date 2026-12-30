@@ -5,6 +5,11 @@
 - Related ADRs: 0001 (RLS), 0002 (supabase-js, no ORM), 0004 (invoice file storage), 0005 (agent service boundary, accepted), 0006 (first real provider)
 - Depends on: spec 002 (invoices and their private files)
 
+> **Changed by spec 004 (T10).** Nobody starts a reading with a button any more: an upload is read by the workflow, through
+> the bridge, which is the only caller of the agent service. Where this spec says that a member runs an extraction or that the
+> web app calls the agent, read "the workflow" and "the bridge". While a person's decision is waited for, any member can ask for
+> another reading (spec 004 rule 14). What is read, the checks, the limits per invoice and per day, and the messages are unchanged.
+
 ## Goal
 A member can ask Approval Desk to read an uploaded invoice. An AI agent returns the vendor, invoice number,
 dates, currency and amounts, each with a confidence, and the app shows them next to the original file. This is
@@ -63,9 +68,9 @@ this spec moves money or changes an invoice's status.
     the secret is ever logged, rendered or returned.
 11. **Failures are explained.** Every failure code has a plain message: file refused, provider unavailable,
     provider quota, answer not valid, took too long, limit reached.
-12. **Trigger (interim).** For this spec only, the run is started by a button on the invoice page and runs in
-    one bounded request (timeout 45 seconds). Spec 004 moves the same call into a workflow step. The button and
-    its server action are written so only the caller changes (ADR 0005).
+12. **Trigger.** The first step of the approval workflow (spec 004 rule 2). The button and its 45-second request that this spec
+    started with were removed in spec 004 T10. An invoice uploaded before that has no approval and is not read any more; its
+    page says so.
 
 ## Edge cases
 - Scanned PDF with no text layer: read through the model's vision input; the result says so in the run record.

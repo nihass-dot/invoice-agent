@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
+import { withoutApproval } from "@/test/database";
 import { createOrgFixture, type OrgFixture } from "@/test/fixtures";
 import type { TestUser } from "@/test/integration";
 import { createInvoiceDeleteRepo, createInvoiceQueryRepo, createInvoiceRepo } from "./repo";
@@ -23,6 +24,7 @@ function pdf(size = 400): Uint8Array {
 async function upload(user: TestUser, bytes = pdf(), orgId = f.orgId) {
   const result = await uploadInvoice({ orgId, file: { bytes, name: "to-delete.pdf" } }, { repo: createInvoiceRepo(user.client) });
   if (!result.ok) throw new Error(`upload failed: ${result.reason}`);
+  await withoutApproval(result.invoiceId); // an invoice with an approval cannot be deleted (spec 004 rule 18)
   return result.invoiceId;
 }
 

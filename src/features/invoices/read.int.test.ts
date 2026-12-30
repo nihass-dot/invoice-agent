@@ -43,7 +43,7 @@ describe("listing and reading invoices through the real stack", () => {
       expect(page.rows[0]).toMatchObject({
         fileName: "<b>second</b>.pdf", // kept as text; the page escapes it
         uploaderEmail: f.admin.email,
-        status: "uploaded",
+        status: "processing",
         contentType: "application/pdf",
       });
       expect(page.rows[1].uploaderEmail).toBe(f.member.email);

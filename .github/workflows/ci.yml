@@ -120,7 +120,7 @@ jobs:
               require("fs").writeFileSync(".env.local", lines.join("\n") + "\n");
             });
           '
-      # The extraction integration tests start the real agent service with the fake provider (spec 003 T4).
+      # The browser tests start the real agent service with the fake provider.
       - uses: actions/setup-python@v5
         if: steps.detect.outputs.present == 'true'
         with:
@@ -144,6 +144,18 @@ jobs:
           echo "::add-mask::$SUPABASE_SERVICE_ROLE_KEY"
           export SUPABASE_SERVICE_ROLE_KEY
           npm run test:integration
+      # The last browser tests run the whole approval path (spec 004 T10): the bridge and a throwaway Temporal.
+      - name: Install the Temporal CLI
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/temporal.tar.gz" https://github.com/temporalio/cli/releases/download/v1.11.0/temporal_cli_1.11.0_linux_amd64.tar.gz
+          echo "aa4f18975ef08c367052549568e06f94038a6c3755c4581fa1556f5eb62fa24f  $RUNNER_TEMP/temporal.tar.gz" | sha256sum --check
+          mkdir "$RUNNER_TEMP/temporal"
+          tar -xzf "$RUNNER_TEMP/temporal.tar.gz" -C "$RUNNER_TEMP/temporal" temporal
+          echo "$RUNNER_TEMP/temporal" >> "$GITHUB_PATH"
+      - name: Install the bridge
+        if: steps.detect.outputs.present == 'true'
+        run: npm ci --prefix services/bridge --ignore-scripts
       - name: Install Playwright browser
         if: steps.detect.outputs.present == 'true'
         run: npx playwright install --with-deps chromium

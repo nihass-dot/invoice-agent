@@ -4,7 +4,6 @@ import type { ExtractionRun } from "@/features/extractions/service";
 import { formatUploadedAt } from "@/features/invoices/format";
 import StatusMark from "@/vendor/react-bits/StatusMark";
 import { ReadingDetails } from "../../reading-details";
-import { ExtractionForm } from "./extraction-form";
 import { ReadingRequestForm } from "./reading-request-form";
 
 const RUN_MARKS = { running: "running", succeeded: "done", needs_review: "pending", failed: "failed" } as const;
@@ -18,15 +17,18 @@ export function ExtractionPanel({
   orgSlug,
   invoiceId,
   runs,
-  readBy,
+  hasApproval,
+  processing,
   waiting,
 }: {
   orgSlug: string;
   invoiceId: string;
   /** Newest first. */
   runs: ExtractionRun[];
-  /** Who reads it: a member's button before the approval starts, the workflow from then on. */
-  readBy: "member" | "workflow";
+  /** False only for an invoice uploaded before uploads started an approval: nothing reads it any more. */
+  hasApproval: boolean;
+  /** The workflow has yet to read it, or is at it. */
+  processing: boolean;
   /** A person's decision is waited for, so another reading can be asked for. */
   waiting: boolean;
 }) {
@@ -41,8 +43,14 @@ export function ExtractionPanel({
       <p className="text-sm text-muted">
         An AI reads the invoice and fills in the details below. It can be wrong: check them against the original.
       </p>
-      {readBy === "member" && <ExtractionForm orgSlug={orgSlug} invoiceId={invoiceId} hasRuns={runs.length > 0} />}
-      {readBy === "workflow" && <ReadingRequestForm orgSlug={orgSlug} invoiceId={invoiceId} open={waiting} />}
+      {hasApproval ? (
+        <ReadingRequestForm orgSlug={orgSlug} invoiceId={invoiceId} open={waiting} />
+      ) : (
+        <p className="text-sm" data-testid="no-approval">
+          This invoice was uploaded before invoices were read and sent for approval automatically. To have that done, an owner
+          or admin can delete it and upload it again.
+        </p>
+      )}
       <p className="text-xs text-muted" data-testid="extraction-count">
         {Math.min(used, MAX_COUNTED_RUNS)} of {MAX_COUNTED_RUNS} readings used for this invoice.
       </p>
@@ -60,7 +68,7 @@ export function ExtractionPanel({
       ) : (
         runs.length === 0 && (
           <p className="text-sm" data-testid="extraction-empty">
-            This invoice has not been read yet.
+            This invoice has not been read yet.{processing && " Reading starts by itself: reload the page in a minute."}
           </p>
         )
       )}

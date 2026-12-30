@@ -26,37 +26,23 @@ describe("parseEnv", () => {
 });
 
 describe("parseServerEnv", () => {
-  const token = "t".repeat(40);
-
-  it("allows both to be missing, or blank", () => {
+  it("allows the Redis address to be missing, or blank", () => {
     expect(parseServerEnv({})).toEqual({});
-    expect(parseServerEnv({ AGENT_SERVICE_URL: "", AGENT_SERVICE_TOKEN: "" })).toEqual({});
+    expect(parseServerEnv({ REDIS_URL: "" })).toEqual({});
   });
 
-  it("accepts a URL and a long enough token", () => {
-    expect(parseServerEnv({ AGENT_SERVICE_URL: "http://127.0.0.1:8001", AGENT_SERVICE_TOKEN: token })).toEqual({
-      AGENT_SERVICE_URL: "http://127.0.0.1:8001",
-      AGENT_SERVICE_TOKEN: token,
-    });
+  it("accepts a Redis address, with or without TLS", () => {
+    for (const REDIS_URL of ["redis://127.0.0.1:6379", "rediss://cache.example.com:6379"]) {
+      expect(parseServerEnv({ REDIS_URL })).toEqual({ REDIS_URL });
+    }
   });
 
-  it.each(["http://user:pw@agent:8001", "https://user@agent"])("rejects the URL %s, which carries credentials", (url) => {
-    expect(() => parseServerEnv({ AGENT_SERVICE_URL: url })).toThrowError(/AGENT_SERVICE_URL/);
+  it("rejects another kind of address, and never shows it", () => {
+    expect(() => parseServerEnv({ REDIS_URL: "https://user:hidden@cache" })).toThrowError(/REDIS_URL/);
+    expect(() => parseServerEnv({ REDIS_URL: "https://user:hidden@cache" })).not.toThrowError(/hidden/);
   });
 
-  it.each(["ftp://agent", "not a url", "javascript:alert(1)"])("rejects the URL %s", (url) => {
-    expect(() => parseServerEnv({ AGENT_SERVICE_URL: url })).toThrowError(/AGENT_SERVICE_URL/);
-  });
-
-  it.each(["short", "a".repeat(31), `${"a".repeat(20)} ${"a".repeat(20)}`, "é".repeat(40)])(
-    "rejects the token %j, which the agent would refuse",
-    (bad) => {
-      expect(() => parseServerEnv({ AGENT_SERVICE_TOKEN: bad })).toThrowError(/AGENT_SERVICE_TOKEN/);
-    },
-  );
-
-  it("never puts the token in an error message", () => {
-    const secret = "secret value with spaces that is long enough to pass the length check";
-    expect(() => parseServerEnv({ AGENT_SERVICE_TOKEN: secret })).not.toThrowError(/secret value/);
+  it("no longer knows the agent service (only the bridge does)", () => {
+    expect(parseServerEnv({ AGENT_SERVICE_URL: "http://127.0.0.1:8001", AGENT_SERVICE_TOKEN: "t".repeat(40) })).toEqual({});
   });
 });

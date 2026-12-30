@@ -30,14 +30,14 @@ Option 3 (recommended). Details:
   database cannot narrow the service role, so the allowlist is code plus tests: a wrapper rejects any other name, and
   guardrails check that the key name appears only under `services/bridge/`.
 - The bridge is internal only (no public route), logs no bodies, and
-  holds the agent URL and secret (they leave the web app in T10).
+  holds the agent URL and secret (they left the web app in T10).
 - The web app needs no Temporal address and no bridge address.
 
 ## Consequences
 - One more service to run, test and secure; it is the first component able to act without a signed-in user. Constitution 2
   allows the service-role key "only in trusted backend jobs", which this is.
 - The web app stays unprivileged and unaware of the engine; an engine outage never fails an upload (outbox).
-- Spec 003's interim 45-second request ends in T10, as ADR 0005 promised.
+- Spec 003's interim 45-second request ended in T10, as ADR 0005 promised.
 - **Revised after the spike (ADR 0003):** `approve-invoice` is written with the Temporal TypeScript SDK and its worker runs
   inside the bridge. The steps are ordinary functions there (activities), so the bridge needs no HTTP activity
   endpoints and no activity secret, and has no inbound port except a health check. Tables, `wf_*` functions, the
