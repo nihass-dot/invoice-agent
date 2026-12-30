@@ -91,6 +91,8 @@ describe("reading an invoice", () => {
     const lost = setup(ok(), { wf_record_extraction: refuse("unavailable", true) });
     await expect(lost.steps.readInvoice(REF, "first:1")).rejects.toMatchObject({ code: "unavailable" });
     expect(lost.names()).not.toContain("wf_fail_extraction"); // the answer may have been stored
+    const unsaved = setup({ ok: false, code: "timed_out" }, { wf_fail_extraction: refuse("unavailable", true) });
+    await expect(unsaved.steps.readInvoice(REF, "first:1")).rejects.toMatchObject({ code: "unavailable", retryable: true });
   });
 
   it("ends the reading when the database refuses the answer, and accepts that it came too late", async () => {
