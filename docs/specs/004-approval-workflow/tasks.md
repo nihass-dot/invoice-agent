@@ -92,7 +92,7 @@ Temporal SDK.
     decision, a stale reading, a removed member, another organization; browser tests for approve, reject with a reason,
     the `member` view, HTML in a name as text, keyboard use. Review for the cache-components rules (request data inside
     `<Suspense>`), a build with and without `.env.local`.
-- [ ] **T9: Web: timeline and statuses on the invoice pages**
+- [x] **T9: Web: timeline and statuses on the invoice pages**
   - The timeline panel (from `list_timeline`), statuses in the invoice list and page, the escalation highlight for owners
     and admins, "waiting to start" for an undelivered run, the repeat-reading request (calls `request_reextraction`; the
     spec 003 button path still exists until T10).

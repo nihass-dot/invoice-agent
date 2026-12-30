@@ -2,6 +2,7 @@ import type { OrgRole } from "@/features/organizations/service";
 import { canDecide, canEditSettings } from "./permissions";
 import {
   decisionSchema,
+  invoiceIdSchema,
   orgIdSchema,
   pageSchema,
   settingsSchema,
@@ -11,6 +12,7 @@ import {
   type SettingsField,
   type SettingsInput,
 } from "./schema";
+import type { TimelineEntry } from "./timeline";
 
 type RepoError = { message?: string; detail?: string } | null;
 
@@ -61,6 +63,10 @@ export interface ApprovalRepo {
   decide(input: DecisionInput): Promise<{ error: RepoError }>;
   getSettings(orgId: string): Promise<ApprovalSettings>;
   saveSettings(orgId: string, settings: SettingsInput): Promise<{ error: RepoError }>;
+  /** `list_timeline`, oldest first. Empty for an invoice the caller cannot see. */
+  listTimeline(invoiceId: string): Promise<TimelineEntry[]>;
+  /** `request_reextraction`, as the signed-in person. `asked` is false when the same request is already waiting. */
+  requestReading(invoiceId: string): Promise<{ asked: boolean; error: RepoError }>;
 }
 
 type Deps = { repo: ApprovalRepo };
@@ -138,6 +144,30 @@ export async function decide(input: Record<"orgId" | "taskId" | "extractionId" |
     if (!(await repo.findTask(parsed.data.orgId, parsed.data.taskId))) return { ok: false, reason: "not_found" };
     const { error } = await repo.decide(parsed.data);
     return error ? { ok: false, reason: decisionFailure(error) } : { ok: true, decision: parsed.data.decision };
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+}
+
+/** Everything that happened to one invoice, oldest first (rule 19). */
+export async function getTimeline(input: { invoiceId: unknown }, { repo }: Deps): Promise<TimelineEntry[]> {
+  const invoiceId = invoiceIdSchema.safeParse(input.invoiceId);
+  return invoiceId.success ? repo.listTimeline(invoiceId.data) : [];
+}
+
+const READING_CODES = ["not_found", "not_waiting", "run_in_progress", "invoice_run_limit", "daily_limit"] as const;
+export type ReadingRequestFailure = (typeof READING_CODES)[number] | "invalid_input" | "forbidden" | "unavailable";
+export type ReadingRequestResult = { ok: true; asked: boolean } | { ok: false; reason: ReadingRequestFailure };
+
+/** Asks the workflow to read a waiting invoice again (rule 14). Any member may; the database checks it. Never throws. */
+export async function requestReading(input: { invoiceId: unknown }, { repo }: Deps): Promise<ReadingRequestResult> {
+  const invoiceId = invoiceIdSchema.safeParse(input.invoiceId);
+  if (!invoiceId.success) return { ok: false, reason: "invalid_input" };
+  try {
+    const { asked, error } = await repo.requestReading(invoiceId.data);
+    if (!error) return { ok: true, asked };
+    if (error.message === "not_authenticated") return { ok: false, reason: "forbidden" };
+    return { ok: false, reason: READING_CODES.find((known) => known === error.message) ?? "unavailable" };
   } catch {
     return { ok: false, reason: "unavailable" };
   }

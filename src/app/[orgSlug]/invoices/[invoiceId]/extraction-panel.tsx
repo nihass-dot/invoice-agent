@@ -5,6 +5,7 @@ import { formatUploadedAt } from "@/features/invoices/format";
 import StatusMark from "@/vendor/react-bits/StatusMark";
 import { ReadingDetails } from "../../reading-details";
 import { ExtractionForm } from "./extraction-form";
+import { ReadingRequestForm } from "./reading-request-form";
 
 const RUN_MARKS = { running: "running", succeeded: "done", needs_review: "pending", failed: "failed" } as const;
 
@@ -17,11 +18,17 @@ export function ExtractionPanel({
   orgSlug,
   invoiceId,
   runs,
+  readBy,
+  waiting,
 }: {
   orgSlug: string;
   invoiceId: string;
   /** Newest first. */
   runs: ExtractionRun[];
+  /** Who reads it: a member's button before the approval starts, the workflow from then on. */
+  readBy: "member" | "workflow";
+  /** A person's decision is waited for, so another reading can be asked for. */
+  waiting: boolean;
 }) {
   const latest = latestResult(runs);
   const used = countedRuns(runs);
@@ -34,7 +41,8 @@ export function ExtractionPanel({
       <p className="text-sm text-muted">
         An AI reads the invoice and fills in the details below. It can be wrong: check them against the original.
       </p>
-      <ExtractionForm orgSlug={orgSlug} invoiceId={invoiceId} hasRuns={runs.length > 0} />
+      {readBy === "member" && <ExtractionForm orgSlug={orgSlug} invoiceId={invoiceId} hasRuns={runs.length > 0} />}
+      {readBy === "workflow" && <ReadingRequestForm orgSlug={orgSlug} invoiceId={invoiceId} open={waiting} />}
       <p className="text-xs text-muted" data-testid="extraction-count">
         {Math.min(used, MAX_COUNTED_RUNS)} of {MAX_COUNTED_RUNS} readings used for this invoice.
       </p>

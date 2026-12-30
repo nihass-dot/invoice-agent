@@ -1,4 +1,4 @@
-import { ArrowRight, FileText, TriangleAlert } from "lucide-react";
+import { ArrowRight, Clock, FileText, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { STATE_LABELS, type Dashboard, type InvoiceState } from "@/features/dashboard/service";
 import { formatUploadedAt } from "@/features/invoices/format";
@@ -8,18 +8,36 @@ import StatusMark from "@/vendor/react-bits/StatusMark";
 const SHOWN = 6;
 const LATEST_AT_LEAST = 3;
 
+const ICONS = {
+  read: "done",
+  needs_review: "warning",
+  failed: "failed",
+  reading: "running",
+  unread: "file",
+  queued: "file",
+  processing: "running",
+  awaiting_approval: "clock",
+  overdue: "warning",
+  approved: "done",
+  approved_auto: "done",
+  rejected: "failed",
+  needs_attention: "warning",
+} as const satisfies Record<InvoiceState, string>;
+
 function StateTile({ state }: { state: InvoiceState }) {
-  const look = state === "needs_review" || state === "failed";
+  const icon = ICONS[state];
+  const look = icon === "warning" || state === "failed";
   return (
     <span
       aria-hidden="true"
       className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${look ? "bg-carbon text-on-accent" : "bg-soft text-link"}`}
     >
-      {state === "needs_review" && <TriangleAlert className="size-5" />}
-      {state === "unread" && <FileText className="size-5" />}
-      {state === "read" && <StatusMark status="done" size={20} doneColor="currentColor" />}
-      {state === "failed" && <StatusMark status="failed" size={20} errorColor="currentColor" />}
-      {state === "reading" && <StatusMark status="running" size={20} />}
+      {icon === "warning" && <TriangleAlert className="size-5" />}
+      {icon === "file" && <FileText className="size-5" />}
+      {icon === "clock" && <Clock className="size-5" />}
+      {icon === "done" && <StatusMark status="done" size={20} doneColor="currentColor" />}
+      {icon === "failed" && <StatusMark status="failed" size={20} errorColor="currentColor" />}
+      {icon === "running" && <StatusMark status="running" size={20} />}
     </span>
   );
 }

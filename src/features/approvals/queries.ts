@@ -1,7 +1,7 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { urgency } from "./format";
 import { createApprovalRepo } from "./repo";
-import { getSettings, getTask, listQueue } from "./service";
+import { getSettings, getTask, getTimeline, listQueue } from "./service";
 
 /** One page of the invoices waiting for a decision (deciders only, enforced by the database). Server Components only. */
 export async function getApprovalQueue(orgId: string, page: unknown) {
@@ -16,6 +16,12 @@ export async function getApprovalTask(orgId: string, taskId: string) {
   const supabase = await createSupabaseServerClient();
   const task = await getTask({ orgId, taskId }, { repo: createApprovalRepo(supabase) });
   return task && { ...task, urgency: urgency(task, new Date()) };
+}
+
+/** An invoice's timeline, oldest first (members only, enforced by `list_timeline`). Server Components only. */
+export async function getInvoiceTimeline(invoiceId: string) {
+  const supabase = await createSupabaseServerClient();
+  return getTimeline({ invoiceId }, { repo: createApprovalRepo(supabase) });
 }
 
 /** How this organization's invoices are routed; any member may look. Server Components only. */

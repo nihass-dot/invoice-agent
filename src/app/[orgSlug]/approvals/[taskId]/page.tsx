@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { blockMessage, ruleReason } from "@/features/approvals/messages";
 import { approvalBlock, canDecide } from "@/features/approvals/permissions";
-import { getApprovalTask } from "@/features/approvals/queries";
+import { getApprovalTask, getInvoiceTimeline } from "@/features/approvals/queries";
 import { getCurrentUser } from "@/features/auth/queries";
 import { getInvoiceExtractions } from "@/features/extractions/queries";
 import { formatUploadedAt } from "@/features/invoices/format";
@@ -12,6 +12,7 @@ import { getInvoiceById } from "@/features/invoices/queries";
 import { getMembershipForSlug } from "@/features/organizations/queries";
 import { Reveal } from "../../../reveal";
 import { ReadingDetails } from "../../reading-details";
+import { TimelinePanel } from "../../timeline-panel";
 import { DecidersOnly } from "../deciders-only";
 import { UrgencyBadge } from "../urgency-badge";
 import { DecisionForm } from "./decision-form";
@@ -44,10 +45,11 @@ async function Task({ params }: Pick<PageProps<"/[orgSlug]/approvals/[taskId]">,
   // An unknown id and another organization's task show the same not-found page.
   const task = await getApprovalTask(membership.org.id, taskId);
   if (!task) notFound();
-  const [user, invoice, runs] = await Promise.all([
+  const [user, invoice, runs, timeline] = await Promise.all([
     getCurrentUser(),
     getInvoiceById(task.invoiceId),
     getInvoiceExtractions(task.invoiceId),
+    getInvoiceTimeline(task.invoiceId),
   ]);
   if (!invoice) notFound();
 
@@ -134,6 +136,8 @@ async function Task({ params }: Pick<PageProps<"/[orgSlug]/approvals/[taskId]">,
           </div>
         )}
       </section>
+
+      <TimelinePanel entries={timeline} />
     </Reveal>
   );
 }

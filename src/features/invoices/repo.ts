@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/db/database.types";
-import type { InvoiceDeleteRepo, InvoiceDetail, InvoiceQueryRepo, InvoiceRepo, InvoiceSummary } from "./service";
+import type { InvoiceDeleteRepo, InvoiceDetail, InvoiceQueryRepo, InvoiceRepo, InvoiceStatus, InvoiceSummary } from "./service";
 
 const BUCKET = "invoices";
 
@@ -60,7 +60,7 @@ export function createInvoiceQueryRepo(supabase: SupabaseClient<Database>): Invo
         sizeBytes: row.size_bytes,
         uploaderEmail: row.uploader_email,
         uploadedAt: row.uploaded_at,
-        status: "uploaded",
+        status: row.status as InvoiceStatus, // neither function returns a pending upload
       }));
       return { rows, total: Number(data[0]?.total_count ?? 0) };
     },
@@ -79,7 +79,7 @@ export function createInvoiceQueryRepo(supabase: SupabaseClient<Database>): Invo
         sha256: row.content_sha256,
         uploaderEmail: row.uploader_email,
         uploadedAt: row.uploaded_at,
-        status: "uploaded",
+        status: row.status as InvoiceStatus, // neither function returns a pending upload
       };
       return invoice;
     },

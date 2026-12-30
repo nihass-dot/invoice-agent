@@ -187,6 +187,13 @@ that adds it, so the statuses get their own migration (T2).
   - Amounts are typed without thousands separators, because "1,500" means different things in different countries.
   - Integration and browser tests bring an invoice to a person through the worker's own database functions
     (`waitForPerson` in `src/test/database.ts`), so they need no Temporal.
+- Decided while building T9:
+  - What an invoice's status is called depends on its run too: `processing` is "Waiting to start" until a worker picks the run
+    up, and `awaiting_approval` is shown as "Being processed" once somebody has decided and the workflow is finishing.
+  - "Overdue" is shown to owners and admins only; everybody else reads "Waiting for approval". Approvers see it in their queue.
+  - The timeline shows its words through fixed lookups, also when a stored word is unknown. Invoices without a run have none.
+  - Until T10 an invoice that is still `uploaded` keeps spec 003's button. While a person is waited for, the button asks the
+    workflow instead (same limits per minute as a reading). In every other status there is no button.
 - All tables have `org_id` and RLS with a policy test (rule of the repo); `11-tenant-table-rules.test.sql` must keep
   passing.
 

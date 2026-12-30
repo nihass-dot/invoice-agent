@@ -4,12 +4,14 @@ import { createInvoiceRepo } from "@/features/invoices/repo";
 import { uploadInvoice } from "@/features/invoices/service";
 import { createMemberRepo } from "@/features/members/repo";
 import type { OrgRole } from "@/features/organizations/service";
-import { ageTask, readAgain, waitForPerson, type WorkflowReading } from "@/test/database";
+import { ageTask, finishRun, readAgain, waitForPerson, type WorkflowReading } from "@/test/database";
 import { addMember, createOrgFixture, type OrgFixture } from "@/test/fixtures";
 import { createTestUser, type TestUser } from "@/test/integration";
 import { uniquePdf } from "@/test/samples";
 import { createApprovalRepo } from "./repo";
-import { decide, getSettings, getTask, listQueue, saveSettings } from "./service";
+import { decide, getSettings, getTask, getTimeline, listQueue, requestReading, saveSettings } from "./service";
+import { createDashboardRepo } from "../dashboard/repo";
+import { createInvoiceQueryRepo } from "../invoices/repo";
 
 // Spec 004 T8: the web side against the real local Supabase, as real signed-in people.
 // Run `npm run db:start` first, then `npm run test:integration`.
@@ -143,6 +145,38 @@ describe("the queue", () => {
 
   it("answers an unknown task like another organization's", async () => {
     expect(await getTask({ orgId: f.orgId, taskId: randomUUID() }, deps(f.owner))).toBeNull();
+  });
+});
+
+describe("the timeline and the statuses", () => {
+  it("record every step with who did it, for members only", async () => {
+    const { invoiceId, taskId } = await waiting(f.owner, { vendor: "Never In The Timeline" });
+    const progress = async (user: TestUser) => createDashboardRepo(user.client).listProgress(f.orgId, [invoiceId]);
+    expect(await progress(f.member)).toEqual([expect.objectContaining({ invoiceId, runStatus: "awaiting_human", outcome: null, task: expect.objectContaining({ id: taskId }) })]);
+    expect(await progress(f.stranger)).toEqual([]);
+    await press(f.owner, "owner", taskId, "approved", { reason: "Checked" });
+    await finishRun(invoiceId, "approved");
+
+    const timeline = await getTimeline({ invoiceId }, deps(f.member));
+    expect(timeline.map((entry) => entry.event)).toEqual([
+      "run_queued", "run_started", "extraction_started", "extraction_finished", "rules_decided", "ledger_hold", "task_created",
+      "decision_made", "ledger_post", "run_finished",
+    ]);
+    expect(timeline[7]).toMatchObject({ actorType: "user", actorEmail: f.owner.email, note: "Checked", detail: { self_approved: true } });
+    expect(JSON.stringify(timeline)).not.toContain("Never In The Timeline");
+    expect(await getTimeline({ invoiceId }, deps(f.stranger))).toEqual([]);
+
+    expect((await createInvoiceQueryRepo(f.member.client).find(invoiceId))?.status).toBe("approved");
+    expect(await progress(f.member)).toEqual([expect.objectContaining({ runStatus: "completed", outcome: "approved", task: null })]);
+  });
+
+  it("let any member ask for another reading, once, while a person is waited for", async () => {
+    const { invoiceId, taskId } = await waiting(f.approver);
+    expect(await requestReading({ invoiceId }, deps(f.stranger))).toEqual({ ok: false, reason: "not_found" });
+    expect(await requestReading({ invoiceId }, deps(f.member))).toEqual({ ok: true, asked: true });
+    expect(await requestReading({ invoiceId }, deps(f.approver))).toEqual({ ok: true, asked: false });
+    await press(f.owner, "owner", taskId, "rejected", { reason: "No" });
+    expect(await requestReading({ invoiceId }, deps(f.member))).toEqual({ ok: false, reason: "not_waiting" });
   });
 });
 

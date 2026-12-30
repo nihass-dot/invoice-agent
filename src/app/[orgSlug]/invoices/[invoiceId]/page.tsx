@@ -2,17 +2,20 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getInvoiceState } from "@/features/dashboard/queries";
+import { canDecide } from "@/features/approvals/permissions";
+import { getInvoiceTimeline } from "@/features/approvals/queries";
+import { getInvoiceStanding } from "@/features/dashboard/queries";
 import { STATE_LABELS } from "@/features/dashboard/service";
 import { contentTypeLabel, formatBytes, formatUploadedAt } from "@/features/invoices/format";
 import { getInvoiceExtractions } from "@/features/extractions/queries";
-import { canDeleteInvoice } from "@/features/invoices/permissions";
+import { canDeleteInvoice, isDeletable } from "@/features/invoices/permissions";
 import { getInvoiceById } from "@/features/invoices/queries";
 import { getMembershipForSlug } from "@/features/organizations/queries";
 import { DeleteForm } from "./delete-form";
 import { ExtractionPanel } from "./extraction-panel";
 import { TechnicalDetails } from "./technical-details";
 import { Reveal } from "../../../reveal";
+import { TimelinePanel } from "../../timeline-panel";
 
 export const metadata: Metadata = { title: "Invoice details" };
 
@@ -36,14 +39,17 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
   const invoice = await getInvoiceById(invoiceId);
   if (!invoice || invoice.orgId !== membership.org.id) notFound();
 
-  const runs = await getInvoiceExtractions(invoice.id);
+  const [runs, timeline] = await Promise.all([getInvoiceExtractions(invoice.id), getInvoiceTimeline(invoice.id)]);
+  const { state, reason, task } = await getInvoiceStanding(invoice, runs, membership.role);
+  // Rule 13: an overdue invoice is highlighted for owners and admins (nobody else gets the state `overdue`).
+  const highlighted = state === "overdue" || state === "needs_attention";
 
   const rows: [string, string][] = [
     ["File type", contentTypeLabel(invoice.contentType)],
     ["Size", formatBytes(invoice.sizeBytes)],
     ["Uploaded by", invoice.uploaderEmail ?? "Former member"],
     ["Uploaded", formatUploadedAt(invoice.uploadedAt)],
-    ["Status", STATE_LABELS[getInvoiceState(runs)]],
+    ["Status", STATE_LABELS[state]],
   ];
 
   return (
@@ -66,6 +72,20 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
           Download original
         </a>
       </div>
+      {(highlighted || (task && canDecide(membership.role))) && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm ${highlighted ? "border-amber-700" : "border-line"}`}
+          data-testid="approval-notice"
+          data-state={state}
+        >
+          <p>{highlighted ? reason : `This invoice waits for a decision until ${formatUploadedAt(task!.dueAt)}.`}</p>
+          {task && canDecide(membership.role) && (
+            <Link href={`/${orgSlug}/approvals/${task.id}`} className="text-link">
+              Open the approval
+            </Link>
+          )}
+        </div>
+      )}
       <dl className="card grid grid-cols-[max-content_1fr] gap-x-6 gap-y-3 text-sm" data-testid="invoice-details">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
@@ -74,10 +94,17 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
           </div>
         ))}
       </dl>
-      <ExtractionPanel orgSlug={membership.org.slug} invoiceId={invoice.id} runs={runs} />
+      <ExtractionPanel
+        orgSlug={membership.org.slug}
+        invoiceId={invoice.id}
+        runs={runs}
+        readBy={invoice.status === "uploaded" ? "member" : "workflow"}
+        waiting={task !== null}
+      />
+      <TimelinePanel entries={timeline} />
       <TechnicalDetails sha256={invoice.sha256} runs={runs} />
-      {/* Only owners and admins are offered delete; the action and the database check the role again. */}
-      {canDeleteInvoice(membership.role) && <DeleteForm orgSlug={membership.org.slug} invoiceId={invoice.id} />}
+      {/* Only owners and admins are offered delete, and only before an approval has started (spec 004 rule 18); the action and the database check the role again. */}
+      {canDeleteInvoice(membership.role) && isDeletable(invoice.status) && <DeleteForm orgSlug={membership.org.slug} invoiceId={invoice.id} />}
     </Reveal>
   );
 }

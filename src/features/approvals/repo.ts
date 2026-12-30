@@ -94,5 +94,25 @@ export function createApprovalRepo(supabase: SupabaseClient<Database>): Approval
       });
       return refusal(error);
     },
+
+    async listTimeline(invoiceId) {
+      const { data, error } = await supabase.rpc("list_timeline", { invoice: invoiceId });
+      if (error) throw new Error(`Could not load the timeline: ${error.message}`);
+      return data.map((row) => ({
+        id: row.entry_id,
+        run: row.run_number,
+        event: row.event,
+        actorType: row.actor_type,
+        actorEmail: row.actor_email,
+        detail: row.detail,
+        note: row.note,
+        at: row.created_at,
+      }));
+    },
+
+    async requestReading(invoiceId) {
+      const { data, error } = await supabase.rpc("request_reextraction", { invoice: invoiceId });
+      return { asked: data === true, ...refusal(error) };
+    },
   };
 }

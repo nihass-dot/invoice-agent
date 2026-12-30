@@ -44,8 +44,8 @@ async function InvoiceList({
   // A page past the end (an old bookmark after deletions) goes to the last page.
   if (list.clamped) redirect(href(list.page));
 
-  // The same states as the dashboard, from the readings of the invoices on this page.
-  const dashboard = await getDashboard(membership.org.id, list.rows);
+  // The same states as the dashboard, from the readings and approval runs of the invoices on this page.
+  const dashboard = await getDashboard(membership.org.id, list.rows, membership.role);
   const states = new Map(dashboard.rows.map((row) => [row.id, row.state]));
 
   // After a delete whose file could not be removed, the person who deleted it is told, with the reference an

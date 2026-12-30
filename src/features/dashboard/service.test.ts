@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import type { InvoiceSummary } from "../invoices/service";
-import { loadDashboard, summarize, type DashboardReading } from "./service";
+import type { InvoiceStatus, InvoiceSummary } from "../invoices/service";
+import { describeInvoice, loadDashboard, summarize as summarizeFor, type DashboardReading, type InvoiceProgress } from "./service";
 
 const now = new Date("2026-12-29T12:00:00Z");
 
@@ -22,6 +22,9 @@ const reading = (invoiceId: string, over: Partial<DashboardReading> = {}): Dashb
   problems: [],
   ...over,
 });
+
+const summarize = (invoices: InvoiceSummary[], readings: DashboardReading[], at: Date) =>
+  summarizeFor(invoices, readings, [], { now: at, seesOverdue: true });
 
 describe("summarize", () => {
   it("uses the newest reading of each invoice, whatever the order", () => {
@@ -74,12 +77,72 @@ describe("summarize", () => {
   });
 });
 
+describe("an invoice with an approval run", () => {
+  const open = { id: "t", dueAt: "2026-12-29T13:00:00Z", escalatedAt: null };
+  const run = (over: Partial<InvoiceProgress> = {}): InvoiceProgress => ({ invoiceId: "a", runStatus: "running", outcome: null, task: null, ...over });
+  const show = (status: InvoiceStatus, progress?: InvoiceProgress, seesOverdue = true, at = now) =>
+    describeInvoice(status, [reading("a", { status: "failed", errorCode: "timed_out" })], progress, { now: at, seesOverdue });
+
+  it("shows where the run stands, whatever became of the reading", () => {
+    const state = (...args: Parameters<typeof show>) => {
+      const shown = show(...args);
+      expect(shown.reason).toBeNull();
+      return shown.state;
+    };
+    expect(state("processing", run({ runStatus: "pending_start" }))).toBe("queued");
+    expect(state("processing", run())).toBe("processing");
+    expect(state("awaiting_approval", run({ task: open }))).toBe("awaiting_approval");
+    expect(state("awaiting_approval", run())).toBe("processing"); // decided a moment ago
+    expect(state("approved", run({ outcome: "approved" }))).toBe("approved");
+    expect(state("approved", run({ outcome: "approved_auto" }))).toBe("approved_auto");
+    expect(state("rejected", run({ outcome: "rejected" }))).toBe("rejected");
+  });
+
+  it("highlights an overdue invoice from its deadline on, for owners and admins only", () => {
+    const late = run({ task: open });
+    const due = new Date(open.dueAt);
+    expect(show("awaiting_approval", late, true, new Date(due.getTime() - 1)).state).toBe("awaiting_approval");
+    expect(show("awaiting_approval", late, true, due)).toEqual({ state: "overdue", reason: "Nobody has decided on this invoice in time." });
+    expect(show("awaiting_approval", late, false, due)).toEqual({ state: "awaiting_approval", reason: null });
+    expect(show("awaiting_approval", run({ task: { ...open, escalatedAt: "2026-12-29T11:00:00Z" } })).state).toBe("overdue");
+  });
+
+  it("says why an invoice needs attention", () => {
+    expect(show("needs_attention", run({ outcome: "expired" })).reason).toContain("Nobody decided in time");
+    expect(show("needs_attention", run({ outcome: "failed" })).reason).toContain("Something went wrong");
+  });
+
+  it("still answers when the run could not be found", () => {
+    for (const status of ["processing", "awaiting_approval", "approved", "rejected", "needs_attention"] as const) {
+      expect(show(status).state).toBe(status === "awaiting_approval" ? "processing" : status);
+    }
+  });
+
+  it("joins each invoice with its own run, and lists the ones that need a look first", () => {
+    const { rows, needsLook } = summarizeFor(
+      [invoice("ok"), { ...invoice("b"), status: "approved" }, { ...invoice("a"), status: "awaiting_approval" }],
+      [],
+      [run({ invoiceId: "b", outcome: "approved_auto" }), run({ task: { ...open, dueAt: "2026-12-29T11:00:00Z" } })],
+      { now, seesOverdue: true },
+    );
+    expect(rows.map(({ id, state }) => [id, state])).toEqual([["a", "overdue"], ["ok", "unread"], ["b", "approved_auto"]]);
+    expect(needsLook).toBe(1);
+  });
+});
+
 describe("loadDashboard", () => {
   it("asks for the readings of these invoices only, and not at all without invoices", async () => {
     const listReadings = vi.fn().mockResolvedValue([]);
-    await loadDashboard({ orgId: "org", invoices: [], now }, { repo: { listReadings } });
+    const listProgress = vi.fn().mockResolvedValue([]);
+    const deps = { repo: { listReadings, listProgress } };
+    const viewer = { now, seesOverdue: true };
+    await loadDashboard({ orgId: "org", invoices: [], ...viewer }, deps);
     expect(listReadings).not.toHaveBeenCalled();
-    await loadDashboard({ orgId: "org", invoices: [invoice("a")], now }, { repo: { listReadings } });
+    await loadDashboard({ orgId: "org", invoices: [invoice("a")], ...viewer }, deps);
     expect(listReadings).toHaveBeenCalledExactlyOnceWith("org", ["a"]);
+    // Approval runs are only looked up for invoices that have one.
+    expect(listProgress).not.toHaveBeenCalled();
+    await loadDashboard({ orgId: "org", invoices: [invoice("a"), { ...invoice("b"), status: "approved" }], ...viewer }, deps);
+    expect(listProgress).toHaveBeenCalledExactlyOnceWith("org", ["b"]);
   });
 });
