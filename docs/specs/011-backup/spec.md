@@ -18,13 +18,15 @@ and a second one puts them into a new project. CI proves both, every time, on in
 
 ## Rules and behavior
 ### What is in it
-1. **Rows:** every table in `public`, and the accounts (`auth.users`, `auth.identities`). Sessions, refresh tokens and one-time codes stay out:
-   after a restore everybody signs in again.
+1. **Rows:** every table in `public`, and the accounts (`auth.users`, `auth.identities`). Sessions and refresh tokens stay out:
+   after a restore everybody signs in again. Sign-in codes that were not used yet are columns of `auth.users`, so they are in the encrypted
+   dump; the restore empties them.
 2. **Files:** every object in the `invoices` bucket whose name is `<id>/<id>`. Other names are debris (spec 007).
 3. **Not in it:** the schema, policies, grants and the bucket, because the repository's migrations make them; settings of the
    Supabase project (sign-in, redirect addresses, mail server) and all keys; Temporal (spec 006 rule 29); Redis.
    The version of the schema is written beside the dump.
 4. The files are listed after the dump, so each finished invoice in the dump has its file, unless it was deleted in between.
+   Finished invoices that have no stored file are counted, and the number is in the last line of each backup. It should be 0.
 
 ### Secrecy
 5. **Encrypted first.** Rows, files and the list of names are encrypted with `age` for a public key before anything is written to the
@@ -53,7 +55,8 @@ and a second one puts them into a new project. CI proves both, every time, on in
 ### Restoring
 16. Restoring needs the private key and an empty project with the same migrations. Anything else is refused before a row is written.
 17. Rows go in as one transaction, without triggers. The number of rows per table is compared with the dump, the files with the
-    hashes in the database, and a finished invoice without a file is an error.
+    hashes in the database. A file that cannot be opened, or is not the one that was uploaded, does not stop the others: everything else is
+    restored, and then the restore fails with the numbers. An invoice that had no file when the backup was made is a warning, not a failure.
 18. **Practise it** before the first customer, and then every three months, into a throwaway project.
 
 ## Edge cases
@@ -61,6 +64,7 @@ and a second one puts them into a new project. CI proves both, every time, on in
 - A file is deleted while the backup runs: it is left out. A file that cannot be read for another reason fails the backup.
 - The destination is full or away: the backup fails, the old ones stay.
 - A file was replaced under the same name: its version is part of the key, so it is stored again.
+- Nothing has been uploaded yet: the backup holds the rows and no files.
 - The private key is lost: every backup is lost. Keep it in two places.
 
 ## Known and accepted
@@ -74,13 +78,15 @@ and a second one puts them into a new project. CI proves both, every time, on in
 
 ## Acceptance criteria
 1. Given invented data, when it is backed up, wiped and restored, then every table in `public`, the accounts and the identities have the same
-   rows with the same contents, and each file has the same hash and type.
+   rows with the same contents, and each file has the same hash and type. No sign-in code from before works.
 2. Given the destination, then nothing in it can be read without the private key, and no name there says whose it is.
 3. Given a second backup, then no file is stored twice.
 4. Given a deleted invoice, when the last set that needs its file is removed, then the file is gone too.
 5. Given a database that is in use, or a missing setting, then nothing is written and the exit code says so.
 6. Given the logs of all these runs, then they name no person, invoice or key.
 7. Given any workflow, then it has no backup secret and runs these scripts only as the test.
+8. Given no upload yet, then the backup works. Given a finished invoice without a file, then the backup counts it and the restore brings back the rest.
+   Given a file that is not the one that was uploaded, then everything is restored and the exit code is 1.
 
 ## Out of scope
 - Restoring one organization or one invoice; point-in-time recovery; backing up Temporal.

@@ -1,7 +1,7 @@
 -- Spec 004 rule 25: email reminders. Who gets one, once, the cap, retries, and who may see or call what.
 -- Inside a test time stands still, so the rows are moved instead.
 begin;
-select plan(41);
+select plan(44);
 
 -- o owner, a admin, p approver, q approver, m member, n approver without a confirmed address; z owner of another organization
 create function pg_temp.u(who text) returns uuid language sql immutable as $$ select ('2800a0a0-0000-0000-0000-' || lpad(to_hex(ascii(who)), 12, '0'))::uuid $$;
@@ -125,6 +125,15 @@ select pg_temp.later('61 minutes');
 select is(pg_temp.claimed(), '', 'unless an earlier try may have arrived');
 select lives_ok($$select public.wf_mark_reminder(id, 'sent') from public.reminder_emails$$, 'marking a finished one again changes nothing');
 select is(pg_temp.outcomes(), 'not_sent:2', 'as it was');
+select pg_temp.forget();
+
+select pg_temp.claimed(), pg_temp.mark_all('not_sent'), pg_temp.later('61 minutes') from generate_series(1, 2);
+select is(pg_temp.claimed(), 'o:2:0', 'refused twice: tried a third time');
+select pg_temp.mark_all('not_sent');
+select pg_temp.later('61 minutes');
+select is(pg_temp.claimed(), '', 'refused three times in a day: left alone');
+select pg_temp.later('22 hours');
+select is(pg_temp.claimed(), 'o:2:0', 'and tried again when the first refusal is a day old');
 select pg_temp.forget();
 
 -- The cap

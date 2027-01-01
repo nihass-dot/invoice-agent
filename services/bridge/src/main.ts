@@ -16,7 +16,7 @@ if (!settings.ok) {
   const end = quietRuntime(say);
   say("starting");
   try {
-    await runBridge(settings.config, stop.signal, () => say("running"));
+    await runBridge(settings.config, stop.signal, () => say("running"), say);
     say("stopped");
   } catch {
     // Not the error itself: it may hold an address or more. Whatever supervises the process starts it again.

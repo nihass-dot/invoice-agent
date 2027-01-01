@@ -27,7 +27,7 @@ shell is harder to test than TypeScript, so the whole path is tested for real in
 No migration. Nothing is written to the source database.
 
 ## Testing
-`jobs/backup/test/run.sh` in the CI job `Backup and restore`: criteria 1 to 6. `src/test/guardrails.test.ts`, "the backup (spec 011)": criterion 7,
+`jobs/backup/test/run.sh` in the CI job `Backup and restore`: criteria 1 to 6 and 8. `src/test/guardrails.test.ts`, "the backup (spec 011)": criterion 7,
 what the scripts print, and the pinned tools.
 
 ## Risks and rollback

@@ -40,19 +40,14 @@ docker run --rm --env-file C:\path\to\backup.env -v C:\approval-desk-backups:/ba
 ```
 Linux, so that the files are yours: add `--user "$(id -u):$(id -g)"` after `--rm`.
 
-It ends with `backup: done: set 20270102T020000Z, 12 files (12 new), 0 old sets removed`. It also removes sets in that folder older than
+It ends with `backup: done: set 20270102T020000Z, 12 files (12 new), 0 old sets removed, 0 finished invoices without a file`.
+If the last number is not 0, those invoices cannot be opened in the app either, and no restore can bring their files back: ask for them again. It also removes sets in that folder older than
 `BACKUP_KEEP_DAYS`.
 
 ## 4. Every night, on the server with Coolify
 1. At Backblaze: make a **private** bucket in another place than the server, and an application key for that bucket only, with read and write.
-2. In Coolify, add a service `backup` to the deployment that builds `jobs/backup` and only sleeps, with the settings above as its environment:
-   ```yaml
-   backup:
-     build: ./jobs/backup   # from the repository's root
-     command: sleep infinity
-     init: true
-     restart: unless-stopped
-   ```
+2. The `backup` service is already in `deploy/compose.yaml`; it only waits. In Coolify, fill in its names from `deploy/.env.example`, then deploy. There
+   the two values from Backblaze are called `BACKUP_B2_KEY_ID` and `BACKUP_B2_KEY`, and `BACKUP_TARGET` is `b2:<bucket>/approval-desk`.
 3. Open **Scheduled Tasks**, **Add**: name `nightly backup`, command `backup`, frequency `0 2 * * *` (the server's time), container `backup`, timeout `3600`.
    The default of 300 seconds is too short for the first run.
 4. Press **Execute now** and read its output. Switch on a notification for failed scheduled tasks.
@@ -61,10 +56,13 @@ It ends with `backup: done: set 20270102T020000Z, 12 files (12 new), 0 old sets 
 Coolify's pages: [overview](https://coolify.io/docs/core/automation/scheduled-tasks/overview),
 [create a task](https://coolify.io/docs/core/automation/scheduled-tasks/create-a-task).
 
-The container needs room in `/tmp` for the compressed dump and the largest invoice file.
+**When the backup outgrows its room.** `/tmp` holds the compressed, encrypted dump and two copies of the largest invoice file. It is 256 MB of memory,
+inside the service's limit of 512 MB. If a backup that used to work fails with "the database could not be dumped", or is killed, raise both in
+`deploy/compose.yaml`, under `backup`: `tmpfs` (`/tmp:size=512m`) and `memory` (by the same amount: `768M`). The size of
+`database.sql.gz.age` in the newest set says how close it is.
 
 ## 5. Restore
-On your own computer, never on the server.
+On your own computer, never on the server. On Linux, add `--user "$(id -u):$(id -g)"` after `--rm` in both commands, or the container cannot read your key.
 1. Find out which backup, and its version of the schema:
    ```
    docker run --rm --env-file C:\path\to\backup.env -v C:\approval-desk-backups:/backup approval-desk-backup restore list
@@ -77,8 +75,11 @@ On your own computer, never on the server.
    ```
    docker run --rm --env-file C:\path\to\restore.env -v C:\approval-desk-backups:/backup -v C:\path\to\key.txt:/key.txt:ro approval-desk-backup restore latest
    ```
-   It must end with `restore: done`. `0 of them unlike the hash in the database` means every file is the one that was uploaded.
-   If it fails after the rows are in, start again with another new project.
+   It must end with `restore: done`: then every file is the one that was uploaded.
+   - `warning: 2 finished invoices had no file when the backup was made`: nothing is wrong with the restore. Those files were lost before.
+   - `failed: the rest is restored, but ...`: some files could not be opened or are not the ones that were uploaded. Try an older set in another new project,
+     or go on without them.
+   - Any other failure after the rows are in: start again with another new project.
 5. Set up sign-in in the new project (`docs/dev-setup.md`, "Hosted Supabase project"), and give the web app, the bridge and the cleanup job its address and keys.
 6. Start with an empty Temporal. The bridge starts the waiting approvals again by itself.
 7. Delete again what was deleted after that backup. Everybody has to sign in again.
@@ -90,7 +91,7 @@ Exit code 2: the settings it names are missing or wrong. Exit code 1: the messag
 | Message | Usual cause |
 |---|---|
 | the database cannot be reached, or refuses the user | Not the session pooler, a wrong password, or a paused project |
-| the database could not be dumped | Supabase runs a newer PostgreSQL than the image |
+| the database could not be dumped | Supabase runs a newer PostgreSQL than the image, or `/tmp` is full (section 4) |
 | the list of invoice files, or an invoice file | S3 switched off, or a wrong S3 key or region |
 | the target cannot be read | A wrong key or bucket name |
 | the folder in BACKUP_TARGET is not there | The `-v` part is missing |
