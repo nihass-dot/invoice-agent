@@ -1,0 +1,6 @@
+# Only what the image needs (Dockerfile). See the web app's .dockerignore.
+*
+!requirements.txt
+!agent_service
+**/__pycache__
+**/.env*

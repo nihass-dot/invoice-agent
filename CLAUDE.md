@@ -5,19 +5,21 @@ durable workflows (Temporal) route them through human approval
 with SLA timers and rollback. Built spec-driven, architecture first, on free tiers.
 
 ## Stack
-- Web: Next.js (App Router, TypeScript) on Vercel/Cloudflare Pages
+- Web: Next.js (App Router, TypeScript), a container on our own server (ADR 0013)
 - Data/auth/storage: Supabase (Postgres + RLS, Auth, Storage). No ORM: `supabase-js` + generated types
 - Validation: Zod at every boundary
 - Workflows: Temporal, written with its TypeScript SDK; Zigflow YAML only for straight sequences (ADR 0003)
 - Agent services: Python + FastAPI (`services/agents/`), called by workflows over HTTP
-- Cache/rate limits/idempotency: Redis (Upstash free or in-cluster)
+- Cache/rate limits/idempotency: Redis, a private container next to the web app
 - Observability: OpenTelemetry -> Grafana Cloud free
-- Deploy: k3d locally, k3s later. CI: GitHub Actions
+- Deploy: one server with Coolify and Docker Compose (`deploy/`, ADR 0014); Supabase stays hosted. A person starts each release
+  (`docs/release.md`). CI: GitHub Actions
 
 ## Commands
 - `npm run dev` / `build` / `lint` / `typecheck` / `test` (Vitest) / `test:integration` (Vitest against local Supabase) / `test:e2e` (Playwright)
 - `npm run db:start` / `db:stop` / `db:reset` / `db:test` (pgTAP) / `db:types` (regenerate types)
 - `npx supabase migration new <name>` to add a migration
+- `node deploy/local.ts up` / `down`: the whole stack in containers on a laptop (`docs/dev-setup.md`)
 - Supabase CLI is a dev dependency: use `npx supabase ...`. Local config is `supabase/config.jsonc`.
 - Copy `.env.example` to `.env.local`; values come from `npm run db:start` output.
 

@@ -19,13 +19,23 @@ User ──► Next.js app ──► Supabase (Auth, Postgres+RLS, Storage)
 | Web app | UI, server actions, webhooks, auth session | Next.js App Router |
 | Database | Tenant data, audit log, RLS | Supabase Postgres |
 | File storage | Uploaded invoices | Supabase Storage |
-| Workflow engine | Durable orchestration, timers, signals | Temporal (self-hosted, own Postgres) |
+| Workflow engine | Durable orchestration, timers, signals | Temporal (on our server, own Postgres) |
 | Workflow definitions | The process as code | Temporal TypeScript SDK (ADR 0003) |
 | Bridge | Carries work from the outbox to the engine, does the workflow's steps | TypeScript on Node (ADR 0007) |
 | Agent services | Classify, extract, validate | FastAPI + LLM provider interface |
 | Cache/limits | Idempotency keys, rate limits | Redis |
 | Backup | Nightly encrypted copy of rows and files, and its restore | PostgreSQL tools, age, rclone (spec 011) |
 | Telemetry | Traces, metrics, logs | OpenTelemetry -> Grafana Cloud |
+
+## Where it runs (spec 006)
+Supabase is hosted. Everything else is `deploy/compose.yaml` on one server with Coolify (ADR 0013, 0014). Only the web app has a
+public address. Lines are networks; parts without a line cannot reach each other.
+```
+internet ── Coolify's proxy ── web ── redis
+internet ── bridge ── agent ── internet (the model)
+              └────── temporal ── temporal-db
+```
+GitHub Actions builds the three images for amd64 and arm64. A person starts each release (`docs/release.md`).
 
 ## Code layering (web app)
 ```
@@ -40,6 +50,7 @@ src/features/<x>/  components, actions.ts, service.ts, repo.ts, schema.ts, tests
 src/lib/           auth, db client, env, logger, otel, errors
 workflows/         The Zigflow and SDK spike
 services/agents/   FastAPI agent services
+deploy/            Compose file, laptop variant, smoke test (spec 006)
 services/bridge/   Outbox relay, workflow and its steps; holds the service-role key (ADR 0007)
 jobs/backup/       Nightly backup and restore (spec 011)
 supabase/          migrations, seed, policy tests

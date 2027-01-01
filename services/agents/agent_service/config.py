@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 MIN_TOKEN_LENGTH = 32
 KNOWN_PROVIDERS = frozenset({"fake", "gemini"})
 MAX_API_KEY_LENGTH = 200
+DEFAULT_MAX_PER_MINUTE = 30
+HIGHEST_MAX_PER_MINUTE = 600
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"  # checked against the model list on 2026-12-23; PROVIDER_MODEL overrides
 
 
@@ -21,6 +23,8 @@ class Settings:
     # Only the agent holds a provider key (ADR 0005). Never in repr, so no log line or traceback can show it.
     provider_api_key: str = field(default="", repr=False)
     provider_model: str = ""
+    # A bound on the model bill if the caller misbehaves (spec 006 rule 19).
+    max_per_minute: int = DEFAULT_MAX_PER_MINUTE
 
 
 def load_settings(env: Mapping[str, str]) -> Settings:
@@ -53,10 +57,15 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         if not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", model):  # it becomes part of the request path
             raise ConfigError("PROVIDER_MODEL may only contain letters, digits, '.', '-' and '_'")
 
+    per_minute = env.get("AGENT_MAX_PER_MINUTE", "") or str(DEFAULT_MAX_PER_MINUTE)
+    if not re.fullmatch(r"[0-9]{1,3}", per_minute) or not 1 <= int(per_minute) <= HIGHEST_MAX_PER_MINUTE:
+        raise ConfigError(f"AGENT_MAX_PER_MINUTE must be a whole number from 1 to {HIGHEST_MAX_PER_MINUTE}")
+
     return Settings(
         token=token,
         provider=provider,
         fake_markers=env.get("EXTRACTION_FAKE_MARKERS") == "1",
         provider_api_key=api_key if provider == "gemini" else "",
         provider_model=model,
+        max_per_minute=int(per_minute),
     )

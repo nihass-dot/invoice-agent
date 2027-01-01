@@ -21,6 +21,8 @@ A run that cannot go on is undone and needs attention.
 | `src/reminders.ts` | Emails the people who may decide, once per task and person (spec 004 rule 25). |
 | `src/mail.ts` | Sends one email. The only file that knows the provider. |
 | `src/waiting.ts` | A pause that can be cut short, and a time limit. |
+| `src/ping.ts` | Tells an outside monitor that the bridge works. |
+| `src/heartbeat.ts`, `src/healthcheck.ts` | Files that say how the relay is doing, and the container's health check that reads them. It ends a bridge that hangs. |
 
 ## Rules
 - Nothing is logged: no bodies, no invoice text, no keys. It says when it starts, runs and stops, and names settings, never values.
@@ -44,6 +46,7 @@ A run that cannot go on is undone and needs attention.
 | `BRIDGE_MAIL_FROM` | The sender's address, verified at Brevo |
 | `BRIDGE_APP_URL` | The web app's address, for the link in the email |
 | `BRIDGE_MAIL_DAILY_CAP` | Most reminders per UTC day, 1 to 100000. Default 200; Brevo's free plan allows 300 emails a day |
+| `BRIDGE_HEARTBEAT_DIR` | Optional absolute path, used in the container. After every round the relay touches `alive` there, and `ready` after a good one. `node src/healthcheck.ts <folder>` reads them (spec 006 rule 17) |
 | `WORKFLOW_TIME_SCALE` | For tests and demos: 0.01 makes the workflow's waits 100 times shorter. Refused when `NODE_ENV` is `production` |
 
 ## Switch on email reminders

@@ -1,0 +1,6 @@
+# Only what the image needs (Dockerfile). See the web app's .dockerignore.
+*
+!package.json
+!package-lock.json
+!src
+**/.env*

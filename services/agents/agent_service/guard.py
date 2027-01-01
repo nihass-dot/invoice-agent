@@ -1,4 +1,5 @@
-"""A pure ASGI middleware that runs BEFORE the multipart parser: shared-secret check, then a body-size limit.
+"""A pure ASGI middleware that runs BEFORE the multipart parser: shared-secret check, then a limit on
+requests per minute, then a body-size limit.
 
 Doing this here (and not in a FastAPI dependency) matters: FastAPI parses the request body before it resolves
 dependencies, so an unauthenticated caller could otherwise make the service buffer a large upload first.
@@ -6,6 +7,8 @@ dependencies, so an unauthenticated caller could otherwise make the service buff
 
 import hmac
 import json
+import time
+from collections import deque
 from collections.abc import Awaitable, Callable, MutableMapping
 from typing import Any
 
@@ -22,12 +25,34 @@ class _BodyTooLarge(Exception):
     pass
 
 
+class MinuteLimit:
+    """Counts in memory, so it holds for one process only. The service runs as one."""
+
+    def __init__(self, most: int, now: Callable[[], float] = time.monotonic) -> None:
+        self._most = most
+        self._now = now
+        self._taken: deque[float] = deque()
+
+    def take(self) -> bool:
+        """False when this minute is used up. A refused request is not counted."""
+        now = self._now()
+        while self._taken and now - self._taken[0] >= 60:
+            self._taken.popleft()
+        if len(self._taken) >= self._most:
+            return False
+        self._taken.append(now)
+        return True
+
+
 class GuardMiddleware:
-    def __init__(self, app: ASGIApp, *, token: str, max_body_bytes: int, open_paths: frozenset[str]) -> None:
+    def __init__(
+        self, app: ASGIApp, *, token: str, max_body_bytes: int, open_paths: frozenset[str], max_per_minute: int
+    ) -> None:
         self.app = app
         self._token = token.encode()
         self._max_body_bytes = max_body_bytes
         self._open_paths = open_paths
+        self._limit = MinuteLimit(max_per_minute)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope["path"] in self._open_paths:
@@ -37,6 +62,10 @@ class GuardMiddleware:
         headers = {key: value for key, value in reversed(scope["headers"])}  # the first header of a name wins
         if not self._authorized(headers.get(b"authorization", b"")):
             await _reply(send, 401, "unauthorized", "token", {"www-authenticate": "Bearer"})
+            return
+
+        if not self._limit.take():
+            await _reply(send, 429, "provider_quota", "rate_limit", {"retry-after": "60"})
             return
 
         declared = headers.get(b"content-length")

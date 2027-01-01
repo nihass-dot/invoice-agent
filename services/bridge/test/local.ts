@@ -98,7 +98,7 @@ export async function startAgent() {
   const own = [`${cwd}.venv/bin/python`, `${cwd}.venv/Scripts/python.exe`].find((path) => existsSync(path));
   const port = await freePort();
   const agent = { url: `http://127.0.0.1:${port}`, token: "t".repeat(40) };
-  const env = { AGENT_SERVICE_TOKEN: agent.token, EXTRACTION_PROVIDER: "fake", EXTRACTION_FAKE_MARKERS: "1" };
+  const env = { AGENT_SERVICE_TOKEN: agent.token, EXTRACTION_PROVIDER: "fake", EXTRACTION_FAKE_MARKERS: "1", AGENT_MAX_PER_MINUTE: "600" };
   const args = ["-m", "uvicorn", "--factory", "agent_service.main:create_app", "--host", "127.0.0.1", "--port", String(port)];
   const { stop } = await run(process.env.AGENT_PYTHON ?? own ?? "python3", args, { cwd, env }, async () => (await fetch(`${agent.url}/healthz`)).ok);
   return { ...agent, stop };

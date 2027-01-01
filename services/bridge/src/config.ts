@@ -30,6 +30,8 @@ const schema = z.object({
   BRIDGE_MAIL_FROM: z.email().optional(),
   BRIDGE_APP_URL: httpUrl.optional(),
   BRIDGE_MAIL_DAILY_CAP: z.coerce.number().int().min(1).max(100_000).default(200),
+  // Where to leave the files that the container's health check looks at (heartbeat.ts). Not set: no files.
+  BRIDGE_HEARTBEAT_DIR: z.string().regex(/^\//).optional(),
   NODE_ENV: z.string().optional(),
 }).refine((env) => env.NODE_ENV !== "production" || env.WORKFLOW_TIME_SCALE === 1, { path: ["WORKFLOW_TIME_SCALE"] })
   .superRefine((env, context) => {
@@ -47,6 +49,7 @@ export type Config = {
   timeScale: number;
   pingUrl?: string;
   mail?: { apiKey: string; from: string; appUrl: string; dailyCap: number };
+  heartbeatDir?: string;
 };
 
 /** The settings, or the names of the missing or invalid ones. Never their values. */
@@ -69,6 +72,7 @@ export function readConfig(
       timeScale: env.WORKFLOW_TIME_SCALE,
       pingUrl: env.BRIDGE_PING_URL,
       mail: apiKey && from && appUrl ? { apiKey, from, appUrl, dailyCap: env.BRIDGE_MAIL_DAILY_CAP } : undefined,
+      heartbeatDir: env.BRIDGE_HEARTBEAT_DIR,
     },
   };
 }
