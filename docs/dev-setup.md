@@ -86,6 +86,21 @@ hour becomes 3.6 seconds). In PowerShell, write `$env:NAME = "value"` instead of
 Sign-in emails in local development appear in Mailpit (http://127.0.0.1:54324). The e2e tests read
 them from its API, so `npm run db:start` must be running first.
 
+## The whole stack in containers (spec 006)
+The same containers as on the server, with the fake provider and the local Supabase stack. Needs about 4 GB of memory for Docker. Stop `npm run dev`
+and a locally started bridge first: the site uses port 3000, and two bridges would share the work.
+```bash
+npm run db:start
+node deploy/local.ts up                     # builds the last commit, not uncommitted changes; the first time takes minutes
+node deploy/smoke.ts --url http://localhost:3000 --sha "$(git rev-parse HEAD)" --full
+node deploy/local.ts down                   # stops it and deletes its data; Supabase is not touched
+```
+`up <commit>` starts an earlier commit, for example the running release against a database with new migrations. The full smoke test needs
+`npx playwright install chromium` once. On Linux, add `127.0.0.1 host.docker.internal` to `/etc/hosts`, or downloads do not open in the browser.
+To look at it: `docker compose --project-name approval-desk-local ps --all`, and `logs <part>`.
+
+Releasing to a server: `docs/release.md`.
+
 ## Branch protection on GitHub (issue #21)
 `main` is protected by the repository ruleset "Protect main" (Settings > Rules > Rulesets), active on the default
 branch:
@@ -93,8 +108,9 @@ branch:
 - these status checks must pass before merging, under these exact names: `Spec and docs check`,
   `Lint, typecheck, test`, `Database tests`, `End-to-end tests`.
 
-Three more CI checks run on every pull request but are not required yet; the repository owner can add them to the
-ruleset: `Agent service (Python)`, `Bridge service (TypeScript)` and `Approval workflow (Temporal)`. The last one holds the
+More CI checks run on every pull request but are not required yet; the repository owner can add them to the
+ruleset: `Agent service (Python)`, `Bridge service (TypeScript)` and `Approval workflow (Temporal)`. Later also `Dependency scan`,
+`Images (amd64)` and `Images (arm64)`. `Approval workflow (Temporal)` holds the
 bridge's tests against the real database, so look at it before merging anything that touches the bridge or its functions. A renamed CI job needs the same name changed in the ruleset, or merging is blocked.
 Only a repository admin can change these settings.
 
@@ -136,9 +152,9 @@ Local development never touches a hosted project. Before pointing a deployed app
 3. In the dashboard, Authentication settings: set **Site URL** to the app's URL, add the app URL
    (with `/**`) to **Redirect URLs**, and keep **Confirm email** turned **on**.
 4. Configure custom SMTP before real users sign in; the built-in mailer is heavily rate limited.
-5. Put the project URL and publishable key in the host's environment variables
-   (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_APP_URL`).
-   Never commit them, and never use the secret/service-role key in the web app.
+5. Put the project URL, the publishable key and the site's address in the repository variables on GitHub
+   (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_APP_URL`): they go into the web image when it is
+   built. Never commit them, and never use the secret/service-role key in the web app. The rest: `docs/release.md`.
 
 ## Troubleshooting
 

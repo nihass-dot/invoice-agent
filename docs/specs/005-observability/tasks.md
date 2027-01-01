@@ -29,7 +29,7 @@ Nothing starts before the spec is `reviewed` and ADR 0012 is accepted.
   - `e2e/telemetry.spec.ts` with the collector that does not filter. Measure the size of one invoice's trace and correct the plan's estimate.
   - Done when: one upload gives one trace across all three programs, and no marker is found in anything sent.
 - [ ] **T8: Switch on and sign off** (needs spec 006's deployment, and a Grafana account the owner makes)
-  - Read the free plan's limits again. The owner puts the two secrets into the cluster. Check one upload in Grafana, and that hosted Supabase passes the header on. Write
+  - Read the free plan's limits again. The owner puts the two secrets into Coolify. Check one upload in Grafana, and that hosted Supabase passes the header on. Write
     a short guide: find an invoice by `{ span.app.invoice_id = "<id>" }`, find errors by `{ span.app.outcome = "error" }`, check the month's usage.
   - Done when: that upload is one trace in Grafana, every criterion below names a test that exists, and the spec is `implemented`.
 
