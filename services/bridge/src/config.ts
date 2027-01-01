@@ -21,6 +21,8 @@ const schema = z.object({
   TEMPORAL_NAMESPACE: z.string().regex(/^[a-z0-9._-]+$/i).default("default"),
   // Makes the workflow's waits shorter in tests and demos. Never in production: a deadline there means what it says.
   WORKFLOW_TIME_SCALE: z.coerce.number().positive().max(1).default(1),
+  // Called about once a minute while the bridge works. Leave empty to have no outside monitor.
+  BRIDGE_PING_URL: httpUrl.optional(),
   NODE_ENV: z.string().optional(),
 }).refine((env) => env.NODE_ENV !== "production" || env.WORKFLOW_TIME_SCALE === 1, { path: ["WORKFLOW_TIME_SCALE"] });
 
@@ -31,6 +33,7 @@ export type Config = {
   pollMs: number;
   reconcileMs: number;
   timeScale: number;
+  pingUrl?: string;
 };
 
 /** The settings, or the names of the missing or invalid ones. Never their values. */
@@ -50,6 +53,7 @@ export function readConfig(
       pollMs: env.BRIDGE_POLL_MS,
       reconcileMs: env.BRIDGE_RECONCILE_MS,
       timeScale: env.WORKFLOW_TIME_SCALE,
+      pingUrl: env.BRIDGE_PING_URL,
     },
   };
 }

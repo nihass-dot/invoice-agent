@@ -9,7 +9,7 @@ import type { CreateOrgState } from "./types";
 
 const MESSAGES = {
   invalid_name: "Enter a name between 2 and 60 characters.",
-  limit_reached: "You have reached the limit of 10 organizations you can create.",
+  limit_reached: "You have reached the limit of 2 organizations you can create.",
   unavailable: "We couldn't create the organization. Please try again shortly.",
 } as const;
 

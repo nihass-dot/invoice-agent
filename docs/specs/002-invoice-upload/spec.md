@@ -35,6 +35,7 @@ build on.
    is not a duplicate and learns nothing about it.
 5. **Organization limits** (to stay inside free tiers): at most **200 invoices** and **200 MB** of stored
    files per organization. At the limit the upload is refused with a clear message and nothing is stored.
+   All organizations together hold at most **900 MB** (the free plan has 1 GB); past it every upload is refused.
    An upload in progress counts towards both limits, so one member may have at most **5 uploads in progress**
    at a time (a sixth is refused with a message to wait for the current ones to finish, or to ask an owner or admin for help if none is running), and cannot use up the
    organization's quota with unfinished uploads.

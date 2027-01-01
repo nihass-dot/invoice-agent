@@ -43,6 +43,7 @@ export type UploadFailure =
   | "too_many_pending"
   | "invoice_limit"
   | "storage_limit"
+  | "storage_full"
   | "forbidden"
   | "try_again"
   | "unavailable";
@@ -59,6 +60,7 @@ const CREATE_CODES: Record<string, UploadFailure> = {
   too_many_pending: "too_many_pending",
   invoice_limit: "invoice_limit",
   storage_limit: "storage_limit",
+  storage_full: "storage_full",
 };
 
 function createFailure(code: string, detail: string | null): UploadResult {

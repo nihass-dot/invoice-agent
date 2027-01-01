@@ -115,6 +115,9 @@ export function describeEntry(entry: TimelineEntry): { title: string; lines: str
     case "ledger_release":
       lines = [NO_MONEY];
       break;
+    case "reopened":
+      if (entry.note) lines = [`Reason: ${entry.note}`];
+      break;
     case "run_finished":
       title = lookUp(OUTCOMES, facts.outcome, title);
       break;

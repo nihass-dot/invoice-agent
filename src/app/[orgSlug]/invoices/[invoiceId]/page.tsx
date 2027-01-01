@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { canDecide } from "@/features/approvals/permissions";
+import { canDecide, canReopen } from "@/features/approvals/permissions";
 import { getInvoiceTimeline } from "@/features/approvals/queries";
 import { getInvoiceStanding } from "@/features/dashboard/queries";
 import { STATE_LABELS } from "@/features/dashboard/service";
@@ -13,6 +13,7 @@ import { getInvoiceById } from "@/features/invoices/queries";
 import { getMembershipForSlug } from "@/features/organizations/queries";
 import { DeleteForm } from "./delete-form";
 import { ExtractionPanel } from "./extraction-panel";
+import { ReopenForm } from "./reopen-form";
 import { TechnicalDetails } from "./technical-details";
 import { Reveal } from "../../../reveal";
 import { TimelinePanel } from "../../timeline-panel";
@@ -103,6 +104,11 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
         waiting={task !== null}
       />
       <TimelinePanel entries={timeline} />
+      <ReopenForm
+        orgSlug={membership.org.slug}
+        invoiceId={invoice.id}
+        open={canReopen({ role: membership.role, status: invoice.status, reopened: timeline.some((entry) => entry.event === "reopened") })}
+      />
       <TechnicalDetails sha256={invoice.sha256} runs={runs} />
       {/* Only owners and admins are offered delete, and only before an approval has started (spec 004 rule 18); the action and the database check the role again. */}
       {canDeleteInvoice(membership.role) && isDeletable(invoice.status) && <DeleteForm orgSlug={membership.org.slug} invoiceId={invoice.id} />}

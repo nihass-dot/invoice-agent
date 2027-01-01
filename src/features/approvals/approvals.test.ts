@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { amountText, parseAmount, urgency } from "./format";
 import { blockMessage, DECISION_MESSAGES, READING_REQUEST_MESSAGES, RULE_REASONS, ruleReason, SETTINGS_MESSAGES } from "./messages";
-import { approvalBlock, canDecide, canEditSettings } from "./permissions";
+import { approvalBlock, canDecide, canReopen, canEditSettings } from "./permissions";
 import { decisionSchema, settingsSchema } from "./schema";
-import { decide, getTask, getTimeline, listQueue, requestReading, saveSettings, type ApprovalRepo, type ApprovalTask, type QueueTask } from "./service";
+import { decide, getTask, getTimeline, listQueue, reopen, requestReading, saveSettings, type ApprovalRepo, type ApprovalTask, type QueueTask } from "./service";
 
 const orgId = "11111111-1111-4111-8111-111111111111";
 const taskId = "22222222-2222-4222-8222-222222222222";
@@ -30,6 +30,7 @@ function fakeRepo(over: Partial<ApprovalRepo> = {}) {
     saveSettings: vi.fn(async () => ({ error: null })),
     listTimeline: vi.fn(async () => []),
     requestReading: vi.fn(async () => ({ asked: true, error: null })),
+    reopen: vi.fn(async () => ({ error: null })),
     ...over,
   } satisfies ApprovalRepo;
 }
@@ -205,6 +206,51 @@ describe("another reading", () => {
   });
 });
 
+describe("opening an invoice again", () => {
+  const invoiceId = "00000000-0000-4000-8000-000000000001";
+
+  it("asks the database with the cleaned reason", async () => {
+    const repo = fakeRepo();
+    expect(await reopen({ invoiceId, reason: "  Wrong click  " }, "admin", { repo })).toEqual({ ok: true });
+    expect(repo.reopen).toHaveBeenCalledExactlyOnceWith(invoiceId, "Wrong click");
+  });
+
+  it("refuses a member and an approver before the database is asked", async () => {
+    const repo = fakeRepo();
+    for (const role of ["member", "approver"] as const) {
+      expect(await reopen({ invoiceId, reason: "why" }, role, { repo })).toEqual({ ok: false, reason: "forbidden" });
+    }
+    expect(repo.reopen).not.toHaveBeenCalled();
+  });
+
+  it("needs a reason of at most 500 characters and a real id, before the database is asked", async () => {
+    const repo = fakeRepo();
+    expect(await reopen({ invoiceId, reason: "   " }, "admin", { repo })).toEqual({ ok: false, reason: "reason_required" });
+    expect(await reopen({ invoiceId, reason: "a".repeat(501) }, "admin", { repo })).toEqual({ ok: false, reason: "reason_too_long" });
+    expect(await reopen({ invoiceId: "../x", reason: "why" }, "admin", { repo })).toEqual({ ok: false, reason: "invalid_input" });
+    expect(repo.reopen).not.toHaveBeenCalled();
+  });
+
+  it("turns each refusal into its reason, and anything else into 'unavailable'", async () => {
+    const refusal = (message: string) => reopen({ invoiceId, reason: "why" }, "owner", { repo: fakeRepo({ reopen: async () => ({ error: { message } }) }) });
+    for (const code of ["not_found", "forbidden", "not_reopenable", "reason_required", "reason_too_long"]) {
+      expect(await refusal(code)).toEqual({ ok: false, reason: code });
+    }
+    expect(await refusal("not_authenticated")).toEqual({ ok: false, reason: "forbidden" });
+    expect(await refusal("boom")).toEqual({ ok: false, reason: "unavailable" });
+    const down = fakeRepo({ reopen: async () => Promise.reject(new Error("down")) });
+    expect(await reopen({ invoiceId, reason: "why" }, "owner", { repo: down })).toEqual({ ok: false, reason: "unavailable" });
+  });
+
+  it("is offered once: to owners and admins when it needs attention, to owners alone when rejected", () => {
+    const offered = (status: string, reopened = false) => (["owner", "admin", "approver", "member"] as const).filter((role) => canReopen({ role, status, reopened }));
+    expect(offered("needs_attention")).toEqual(["owner", "admin"]);
+    expect(offered("rejected")).toEqual(["owner"]);
+    for (const status of ["approved", "processing", "awaiting_approval", "uploaded"]) expect(offered(status)).toEqual([]);
+    expect(offered("rejected", true)).toEqual([]);
+  });
+});
+
 describe("saving settings", () => {
   const form = { enabled: false, maxAmount: "0", currency: "USD", minConfidence: "90", slaHours: "48" };
   it("saves for admins and owners only", async () => {
@@ -238,8 +284,8 @@ describe("messages", () => {
     expect(blockMessage("own_invoice")).toMatch(/someone else has to approve/);
   });
 
-  it("explain all 13 rule reasons, and never show an unknown one as stored", () => {
-    expect(Object.keys(RULE_REASONS)).toHaveLength(13);
+  it("explain all 14 rule reasons, and never show an unknown one as stored", () => {
+    expect(Object.keys(RULE_REASONS)).toHaveLength(14);
     expect(ruleReason("above_limit")).toMatch(/above the limit/);
     for (const odd of ["<b>x</b>", "constructor", "__proto__"]) expect(ruleReason(odd)).toMatch(/needs a person/);
   });

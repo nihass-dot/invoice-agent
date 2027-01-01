@@ -55,7 +55,9 @@ written. No real money moves: payment is a simulated ledger (product brief).
    overall confidence and the confidence of the total and of the currency are each at least `min_confidence`; no
    problems. Anything else is `needs_human`, and the reasons are fixed words (`auto_disabled`, `extraction_failed`,
    `member_recorded`, `needs_review`, `missing_vendor`, `missing_total`, `negative_total`, `zero_total`, `missing_currency`,
-   `other_currency`, `above_limit`, `low_confidence`, `reopened`), never text from the invoice. The rules look at the newest
+   `other_currency`, `above_limit`, `possible_duplicate`, `low_confidence`, `reopened`), never text from the invoice.
+   `possible_duplicate`: another invoice of the organization that was not rejected, by its newest successful reading, has the same vendor,
+   invoice number (capitals and outer spaces ignored), total and currency. The rules look at the newest
    reading, whatever became of it, and decide once per run.
 6. **Failure to extract is not a rejection.** If extraction fails after its allowed attempts (spec 003 limits and
    codes), the invoice goes to a person with reason `extraction_failed`. A person can approve or reject it by reading
@@ -88,7 +90,9 @@ written. No real money moves: payment is a simulated ledger (product brief).
     owners and admins in the invoice list and on the invoice page, and the timeline records it. There is no email in
     this spec, so escalation is visible in the product only. If nobody decides within `2 x sla_hours` after `due_at`,
     the task is marked `expired` (until it is, a person's decision still counts, even a late one) and the invoice becomes `needs_attention` (never approved, never silently rejected). An owner or
-    admin can then reopen it once for a new human task (open question 4).
+    admin can then reopen it once for a new human task (open question 4). An **owner** can also reopen a **rejected**
+    invoice, once, and has to give a reason (1 to 500 characters), which the timeline shows. Either way an invoice is
+    reopened at most once, and the new run goes to a person whatever the rules say.
 14. **Repeating extraction.** While an invoice awaits a human, any member may ask for another reading (still limited by
     spec 003's 3 counted runs). The new result does not restart the SLA clock. An approver who had the old reading open
     gets rule 9's "this invoice changed".
@@ -202,9 +206,10 @@ written. No real money moves: payment is a simulated ledger (product brief).
 ## Out of scope
 - Real payments, Stripe, invoice export to accounting software (the ledger is a simulation).
 - Email, chat or push notifications; email intake (issue #30).
-- Correcting extracted values; line items; purchase-order matching; duplicate detection by meaning.
+- Correcting extracted values; line items; purchase-order matching; duplicate detection by meaning (beyond rule 5's
+  exact match of vendor, number, total and currency).
 - Multi-step or multi-person approvals (two approvers, dollar-band routing), delegation and out-of-office.
-- Reopening a rejected invoice (only `needs_attention`, once, rule 13).
+- Reopening an invoice a second time (rule 13).
 - Per-vendor rules, currency conversion, learning from past decisions.
 - Production deployment, observability dashboards (issues #25, #26); Redis rate limits.
 - A visual workflow editor; tenants editing the workflow itself.

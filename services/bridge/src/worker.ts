@@ -8,6 +8,7 @@ import { createAgentClient } from "./agent.ts";
 import type { Config } from "./config.ts";
 import { createDb } from "./db.ts";
 import { StepError } from "./errors.ts";
+import { createPing } from "./ping.ts";
 import { runReconciler } from "./reconcile.ts";
 import { runRelay } from "./relay.ts";
 import { createEngine, TASK_QUEUE } from "./temporal.ts";
@@ -74,7 +75,7 @@ export async function runBridge(config: Config, signal: AbortSignal, ready: () =
       const stopping = AbortSignal.any([signal, stop.signal]);
       const engine = createEngine(new Client({ connection, namespace, identity }), config.timeScale);
       const beside = Promise.all([
-        runRelay({ db, engine, pollMs: config.pollMs, signal: stopping }),
+        runRelay({ db, engine, pollMs: config.pollMs, signal: stopping, healthy: config.pingUrl ? createPing(config.pingUrl) : undefined }),
         runReconciler({ db, engine, cleanUp: activities.cleanUp, everyMs: config.reconcileMs, signal: stopping }),
       ]);
       try {

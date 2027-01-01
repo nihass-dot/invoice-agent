@@ -37,6 +37,7 @@ A run that cannot go on is undone and needs attention.
 | `TEMPORAL_NAMESPACE` | Default `default` |
 | `BRIDGE_POLL_MS` | How often to look for work, 100 to 60000. Default 1000 |
 | `BRIDGE_RECONCILE_MS` | How often to look for runs without a workflow, 100 to 3600000. Default 300000 (5 minutes) |
+| `BRIDGE_PING_URL` | Optional. Called about once a minute while the bridge works, so an outside monitor can email you when it stops. A free check at healthchecks.io does this. Treat the address as a secret |
 | `WORKFLOW_TIME_SCALE` | For tests and demos: 0.01 makes the workflow's waits 100 times shorter. Refused when `NODE_ENV` is `production` |
 
 ## Work on it

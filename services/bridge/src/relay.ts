@@ -46,13 +46,15 @@ export async function relayOnce({ db, engine, batch = BATCH, deliveryTimeoutMs =
 }
 
 /** Runs until `signal` is aborted and finishes the round it is in. Never throws: with the database away it waits longer each time. */
-export async function runRelay(deps: Deps & { pollMs: number; signal: AbortSignal; pause?: typeof pause }): Promise<void> {
+export async function runRelay(deps: Deps & { pollMs: number; signal: AbortSignal; pause?: typeof pause; healthy?: () => void }): Promise<void> {
   const wait = deps.pause ?? pause;
   let failures = 0;
   while (!deps.signal.aborted) {
     try {
       const report = await relayOnce(deps);
       failures = 0;
+      // The database answered and everything claimed reached the engine.
+      if (report.failed === 0) deps.healthy?.();
       if (report.claimed >= (deps.batch ?? BATCH)) continue; // there is probably more
       await wait(deps.pollMs, deps.signal);
     } catch {

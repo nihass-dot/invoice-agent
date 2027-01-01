@@ -110,6 +110,11 @@ export function createApprovalRepo(supabase: SupabaseClient<Database>): Approval
       }));
     },
 
+    async reopen(invoiceId, reason) {
+      const { error } = await supabase.rpc("reopen_invoice", { invoice: invoiceId, reason });
+      return refusal(error);
+    },
+
     async requestReading(invoiceId) {
       const { data, error } = await supabase.rpc("request_reextraction", { invoice: invoiceId });
       return { asked: data === true, ...refusal(error) };

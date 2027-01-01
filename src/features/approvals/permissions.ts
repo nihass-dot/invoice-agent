@@ -23,3 +23,13 @@ export function approvalBlock(input: {
   if (input.totalMinor === null || input.currency === null) return "missing_total";
   return input.totalMinor < 0 ? "negative_total" : null;
 }
+
+/**
+ * Rule 13: who may open a finished invoice again, once. One that needs attention: owner or admin. A rejected one: only
+ * an owner. `reopen_invoice` checks the same.
+ */
+export function canReopen(input: { role: OrgRole; status: string; reopened: boolean }): boolean {
+  if (input.reopened) return false;
+  if (input.status === "needs_attention") return input.role === "owner" || input.role === "admin";
+  return input.status === "rejected" && input.role === "owner";
+}

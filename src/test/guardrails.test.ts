@@ -406,7 +406,7 @@ describe("project guardrails", () => {
 
     it("calls the agent only in agent.ts", () => {
       expect(using(/authorization|extract-invoice/i)).toEqual(["agent.ts"]);
-      expect(using(/\bfetch\b/)).toEqual(["agent.ts", "db.ts"]);
+      expect(using(/\bfetch\b/)).toEqual(["agent.ts", "db.ts", "ping.ts"]); // ping.ts sends nothing
     });
 
     it("refuses redirects, caches nothing and bounds the call to the agent in time", () => {

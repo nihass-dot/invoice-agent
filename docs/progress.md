@@ -6,6 +6,12 @@ Update at the end of every working session. A new session reads this first.
 Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice upload) is implemented (T1 to T7); merged in PR #8 with CI green.
 
 ## Done
+- [x] 2027-01-01, limits and reopening: 2 organizations per person; 900 MB over all organizations; a same vendor,
+      number and total goes to a person (`possible_duplicate`); an owner can reopen a rejected invoice with a reason
+      (reopening now has a form on the invoice page); the bridge reads 4 at once and can ping an outside monitor
+      (`BRIDGE_PING_URL`); CI applies new migrations to a database with data (`supabase/upgrade/`).
+      Decided but not built: monthly invoice count, value corrections, nightly backup, email reminders and sign-in
+      codes, Turnstile
 - [x] Repo docs skeleton: constitution, brief, architecture, ADRs, spec template
 - [x] Spec 001 (org and auth) finalized: spec, plan, and tasks reviewed
 - [x] GitHub scaffolding: PR template, task issue template, CI (docs check + app job)

@@ -75,14 +75,19 @@ describe("describeEntry", () => {
     for (const event of ["ledger_hold", "ledger_post", "ledger_release"]) expect(say(event).lines).toEqual(["The books are simulated: no real money moves."]);
   });
 
-  it("never shows a stored word it does not know, nor a note outside a decision", () => {
+  it("never shows a stored word it does not know, nor a note outside a decision or a reopening", () => {
     const bad = "<img src=x>";
     const detail = { decision: bad, outcome: bad, reason: bad, code: bad, rules_version: `rules.v1${bad}`, reasons: [bad, "constructor"] };
     for (const event of [...Object.keys(EVENT_TITLES), bad, "constructor"]) {
-      const said = describeEntry(entry(event, { actorType: "rules", detail, note: event === "decision_made" ? null : bad }));
+      const said = describeEntry(entry(event, { actorType: "rules", detail, note: event === "decision_made" || event === "reopened" ? null : bad }));
       expect(typeof said.title).toBe("string");
       expect(JSON.stringify(said)).not.toMatch(/img|constructor/);
     }
+  });
+
+  it("shows why an invoice was opened again", () => {
+    expect(describeEntry(entry("reopened", { note: "Wrong click" })).lines).toEqual(["Reason: Wrong click"]);
+    expect(describeEntry(entry("reopened", { note: null })).lines).toEqual([]);
   });
 
   it("still shows an entry whose detail has the wrong shape, and keeps the facts that are right", () => {

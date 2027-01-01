@@ -10,10 +10,10 @@ import { getActor } from "@/features/organizations/queries";
 import { orgSlugSchema } from "@/features/organizations/schema";
 import { logEvent } from "@/lib/log";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { DECISION_MESSAGES, READING_REQUEST_MESSAGES, SETTINGS_MESSAGES } from "./messages";
+import { DECISION_MESSAGES, READING_REQUEST_MESSAGES, REOPEN_MESSAGES, SETTINGS_MESSAGES } from "./messages";
 import { createApprovalRepo } from "./repo";
-import { decide, requestReading, saveSettings } from "./service";
-import type { DecisionActionState, ReadingRequestState, SettingsActionState } from "./types";
+import { decide, reopen, requestReading, saveSettings } from "./service";
+import type { DecisionActionState, ReadingRequestState, ReopenState, SettingsActionState } from "./types";
 
 /** The signed-in person's verified membership for the organization in the form; null when they have none. */
 async function membershipFor(formData: FormData) {
@@ -112,4 +112,18 @@ export async function requestReadingAction(_previous: ReadingRequestState, formD
   refresh(`/${membership.org.slug}/invoices/${String(formData.get("invoiceId"))}`);
   if (!result.ok) return failed(READING_REQUEST_MESSAGES[result.reason]);
   return { status: "asked", message: READING_REQUEST_MESSAGES[result.asked ? "asked" : "already_asked"] };
+}
+
+/** Opens a finished invoice again (fields: `orgSlug`, `invoiceId`, `reason`). Never throws to the client. */
+export async function reopenAction(_previous: ReopenState, formData: FormData): Promise<ReopenState> {
+  const failed = (reason: keyof typeof REOPEN_MESSAGES): ReopenState => ({ status: "error", message: REOPEN_MESSAGES[reason] });
+  const membership = await membershipFor(formData);
+  if (membership === "unavailable") return failed("unavailable");
+  if (!membership) return failed("forbidden");
+
+  const supabase = await createSupabaseServerClient();
+  const result = await reopen({ invoiceId: formData.get("invoiceId"), reason: formData.get("reason") }, membership.role, { repo: createApprovalRepo(supabase) });
+  // Also after a refusal: it usually means that the page is out of date.
+  refresh(`/${membership.org.slug}/invoices/${String(formData.get("invoiceId"))}`);
+  return result.ok ? { status: "done" } : failed(result.reason);
 }
