@@ -23,8 +23,8 @@ const failure = async (promise: Promise<unknown>) => {
 describe("the allowlist", () => {
   it("is exactly the worker's functions", () => {
     expect([...FUNCTION_NAMES].sort()).toEqual([
-      "wf_active_runs", "wf_claim_outbox", "wf_create_task", "wf_escalate", "wf_evaluate_rules", "wf_expire", "wf_fail_extraction", "wf_finalize",
-      "wf_ledger", "wf_mark_delivered", "wf_note", "wf_record_extraction", "wf_run_state", "wf_start_extraction", "wf_start_run",
+      "wf_active_runs", "wf_claim_outbox", "wf_claim_reminders", "wf_create_task", "wf_escalate", "wf_evaluate_rules", "wf_expire", "wf_fail_extraction", "wf_finalize",
+      "wf_ledger", "wf_mark_delivered", "wf_mark_reminder", "wf_note", "wf_record_extraction", "wf_run_state", "wf_start_extraction", "wf_start_run",
     ]);
   });
 

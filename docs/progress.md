@@ -10,12 +10,14 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       a retention period is decided; a limit for what is approved automatically in a day (`above_daily_limit`; existing
       organizations start with their limit for one invoice); approvers, admins and owners can correct the values of a waiting
       invoice, beside what was read (spec 004 rule 24)
+- [x] 2027-01-02, backup and reminders: an encrypted backup of rows and invoice files with a tested restore (spec 011, `jobs/backup/`,
+      CI job `Backup and restore`), and email reminders for approvals that are due soon or overdue (spec 004 rule 25, off until
+      `BRIDGE_MAIL_*` is set). Open for the owner: the backup key, the B2 bucket, the Coolify task, a practice restore, the Brevo account
 - [x] 2027-01-01, limits and reopening: 2 organizations per person; 900 MB over all organizations; a same vendor,
       number and total goes to a person (`possible_duplicate`); an owner can reopen a rejected invoice with a reason
       (reopening now has a form on the invoice page); the bridge reads 4 at once and can ping an outside monitor
       (`BRIDGE_PING_URL`); CI applies new migrations to a database with data (`supabase/upgrade/`).
-      Decided but not built: nightly backup, email reminders and sign-in
-      codes, Turnstile
+      Decided but not built: Turnstile
 - [x] Repo docs skeleton: constitution, brief, architecture, ADRs, spec template
 - [x] Spec 001 (org and auth) finalized: spec, plan, and tasks reviewed
 - [x] GitHub scaffolding: PR template, task issue template, CI (docs check + app job)
@@ -270,5 +272,5 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - Fixed: invitation limit and sender check, late uploads, runs per day (40), a record of setting and member changes,
   security headers and cookies, sign-in outage screen, download redirect, no second model call when only saving
   failed, dependency scan and time limits in CI.
-- Still open from the audit: a test of migrations on existing data, and the product decisions (quota, backups,
-  retention, auto-approve checks, corrections, reminders).
+- Still open from the audit: how long invoices are kept (retention), and the daily use of auto-approve once a real model
+  has been measured.

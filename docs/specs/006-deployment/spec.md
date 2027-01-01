@@ -65,12 +65,13 @@ Everything must be free or nearly free.
     | Web, at build | none | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_APP_URL` | `src/lib/env.ts` |
     | Web, running | `REDIS_URL` | `PORT`, `HOSTNAME` (read by Next.js itself) | `src/lib/env.ts` |
     | Agent | `AGENT_SERVICE_TOKEN`, `PROVIDER_API_KEY` | `EXTRACTION_PROVIDER`, `PROVIDER_MODEL`, `AGENT_MAX_PER_MINUTE` (new) | `agent_service/config.py` |
-    | Bridge | `SUPABASE_SERVICE_ROLE_KEY`, `AGENT_SERVICE_TOKEN` | `SUPABASE_URL`, `AGENT_SERVICE_URL`, `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `BRIDGE_POLL_MS`, `BRIDGE_RECONCILE_MS`, `BRIDGE_PING_URL` (optional, treat as secret), `BRIDGE_HEARTBEAT_DIR` (new) | `services/bridge/src/config.ts` |
+    | Bridge | `SUPABASE_SERVICE_ROLE_KEY`, `AGENT_SERVICE_TOKEN`, `BRIDGE_MAIL_API_KEY` (optional) | `SUPABASE_URL`, `AGENT_SERVICE_URL`, `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `BRIDGE_POLL_MS`, `BRIDGE_RECONCILE_MS`, `BRIDGE_PING_URL` (optional, treat as secret), `BRIDGE_MAIL_FROM`, `BRIDGE_APP_URL`, `BRIDGE_MAIL_DAILY_CAP` (optional, spec 004 rule 25), `BRIDGE_HEARTBEAT_DIR` (new) | `services/bridge/src/config.ts` |
     | Temporal and its job | `POSTGRES_PWD` | `POSTGRES_SEEDS`, `POSTGRES_USER`, `NUM_HISTORY_SHARDS` | Temporal |
     | Temporal's Postgres | `POSTGRES_PASSWORD` (the same value) | `POSTGRES_USER` | Postgres |
     | Redis | `REDIS_PASSWORD` (the one inside `REDIS_URL`) | none | Redis |
     | Collector | named in spec 005 | named in spec 005 | spec 005 |
     | Deploy workflow | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `DEPLOY_SSH_KEY` | `SUPABASE_PROJECT_REF`, `DEPLOY_HOST`, `DEPLOY_HOST_KEY`, the three `NEXT_PUBLIC_*` | the workflow's first step |
+    | Backup (spec 011) | `PGPASSWORD`, `SUPABASE_S3_KEY_ID`, `SUPABASE_S3_SECRET`, the destination's key, `BACKUP_PING_URL` | `PGHOST`, `PGPORT`, `PGUSER`, `SUPABASE_S3_URL`, `SUPABASE_S3_REGION`, `BACKUP_TARGET`, `BACKUP_PUBLIC_KEY`, `BACKUP_KEEP_DAYS` | `jobs/backup/lib.sh` |
     | Cleanup workflow (spec 007) | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (unchanged) | `CLEANUP_APPLY` | `jobs/cleanup/env.ts` |
 
     The web app never gets the service-role key, the agent's address or secret, or Temporal's address. The agent never gets
@@ -138,8 +139,8 @@ Everything must be free or nearly free.
 22. **Migrations come first, so they must fit the version that is still running.** Add first; remove only in a later release,
     when nothing uses the old thing. Migrations go out with `npx supabase db push` and are never undone: a mistake is
     fixed by a new migration.
-23. **Backup before a migration.** Supabase's free plan has no automatic backups. Before a release with migrations the operator makes
-    a dump on their own computer and keeps it encrypted. It holds customers' data, so CI never makes or stores it.
+23. **Backup before a migration.** Supabase's free plan has no automatic backups. Before a release with migrations the operator runs
+    the backup of spec 011 once more and waits for `done`. It holds customers' data, so CI never makes or stores it.
 24. **The old bridge stops before the new one starts.** Two versions must not work on the same workflows. Uploads go on
     meanwhile, and their work waits in the outbox.
 25. **Changing the order of the workflow's steps while approvals wait.** A waiting approval is replayed by the new code. If
@@ -163,6 +164,7 @@ Everything must be free or nearly free.
     of such a change say so before it goes out.
 29. **Losing Temporal's data** loses no approval: the facts and deadlines are in Supabase, and the bridge starts a missing
     workflow again (spec 004). So Temporal's Postgres has no backup in this version. T7 proves it.
+    After a restore of Supabase (spec 011), start with an empty Temporal too.
 
 ## Edge cases
 - The machine restarts: k3s starts everything again. Deadlines that passed meanwhile fire once, late.
@@ -236,4 +238,4 @@ Everything must be free or nearly free.
 5. **May CI hold the database password for migrations?** Recommended: yes, in a GitHub environment that only `main` can use. The other
    way is that the operator runs `db push` by hand before each release.
 6. **Which domain**, and who renews it?
-7. **Is a short interruption of approvals at each release acceptable?** Recommended: yes (rule 24). Uploads are not affected.
+7. **Is a short interruption of approvals at each release acceptable?** Recommended: yes (rule 25). Uploads are not affected.

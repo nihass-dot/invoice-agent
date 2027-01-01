@@ -1,0 +1,2 @@
+# The scripts run in a Linux image, also when it is built from a Windows checkout.
+* text eol=lf

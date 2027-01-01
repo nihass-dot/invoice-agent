@@ -130,6 +130,9 @@ repository secrets `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` of the hosted 
 variables > Actions); without them it skips with a notice. It only lists what it would remove until the repository
 variable `CLEANUP_APPLY` is set to `true`. To stop it removing anything, change that variable or disable the workflow.
 
+## Backup (spec 011)
+How to take one, run it every night and restore it: `jobs/backup/README.md`. `bash jobs/backup/test/run.sh` tests it and **erases the local database**.
+
 ## Hosted Supabase project (when you deploy)
 Local development never touches a hosted project. Before pointing a deployed app at one:
 1. Use a project dedicated to this app (not one that holds other data).

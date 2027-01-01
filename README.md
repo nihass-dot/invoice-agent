@@ -17,7 +17,7 @@ This is a learning and portfolio project, built from written specs. It is not a 
   the file. An adapter for Google Gemini is written but has never been run against the real service
   ([ADR 0006](docs/adr/0006-gemini-first-real-provider.md)). So there is no accuracy figure, and the
   [evaluation report](docs/specs/003-invoice-extraction/eval.md) says so too.
-- No hosted version, no monitoring, no email notifications.
+- No hosted version and no monitoring. Email reminders and an encrypted nightly backup are built, but not switched on anywhere.
 - No real payments. The ledger is a simulation.
 
 Details: [docs/progress.md](docs/progress.md).

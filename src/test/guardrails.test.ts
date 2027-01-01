@@ -339,6 +339,38 @@ describe("project guardrails", () => {
     });
   });
 
+  // Spec 011: the backup holds every customer's data.
+  describe("the backup (spec 011)", () => {
+    const read = (...path: string[]) => readFileSync(join(process.cwd(), ...path), "utf8");
+    const scripts = ["lib.sh", "backup.sh", "restore.sh"].map((name) => ({ name, text: stripHash(read("jobs", "backup", name)) }));
+
+    it("never runs on real data in GitHub Actions, whose logs and artifacts are public", () => {
+      const folder = join(process.cwd(), ".github", "workflows");
+      for (const name of readdirSync(folder)) {
+        const workflow = stripHash(readFileSync(join(folder, name), "utf8"));
+        expect(workflow, name).not.toMatch(/secrets\.(BACKUP|PG|RCLONE|SUPABASE_S3)|pg_dump|supabase db dump/);
+        for (const line of workflow.split(/\r?\n/).filter((text) => text.includes("jobs/backup"))) {
+          expect(line.trim(), name).toMatch(/^run: (shellcheck -x -P SCRIPTDIR jobs\/backup\/|bash jobs\/backup\/test\/run\.sh$)/);
+        }
+      }
+    });
+
+    it("writes only through `say`, never traces, and shows what the tools say only for a database on this computer", () => {
+      for (const { name, text } of scripts) {
+        expect(text, name).not.toMatch(/\bset -[a-z]*x|\becho\b|xtrace/);
+        expect(text.match(/\bprintf\b.*/g)?.filter((line) => !line.includes(">>")) ?? [], name).toEqual(name === "lib.sh" ? ["printf '%s: %s\\n' \"$program\" \"$*\"; }"] : []);
+      }
+      expect(scripts[0].text).toMatch(/BACKUP_SHOW_ERRORS:-\}" = 1 \] && \[\[ "\$\{PGHOST:-\}" =~ \^\(127/);
+    });
+
+    it("downloads its tools by version and checksum", () => {
+      const image = read("jobs", "backup", "Dockerfile");
+      expect(image.match(/^FROM \S+@sha256:[0-9a-f]{64}/gm)).toHaveLength(2);
+      expect(image.match(/_sum=[0-9a-f]{64}/g)).toHaveLength(4);
+      expect(image.match(/sha256sum --check/g)).toHaveLength(2);
+    });
+  });
+
   // Issue #27: the demo seed gets the local stack's key, for accounts only.
   describe("the demo seed (issue #27)", () => {
     const DEMO = join(process.cwd(), "jobs", "demo");
@@ -406,7 +438,14 @@ describe("project guardrails", () => {
 
     it("calls the agent only in agent.ts", () => {
       expect(using(/authorization|extract-invoice/i)).toEqual(["agent.ts"]);
-      expect(using(/\bfetch\b/)).toEqual(["agent.ts", "db.ts", "ping.ts"]); // ping.ts sends nothing
+      expect(using(/\bfetch\b/)).toEqual(["agent.ts", "db.ts", "mail.ts", "ping.ts"]); // ping.ts sends nothing
+    });
+
+    it("knows the mail provider only in mail.ts, and gives an email nothing that was read from an invoice", () => {
+      expect(using(/brevo\.com|api-key/)).toEqual(["mail.ts"]);
+      const given = code("db.ts").split("wf_claim_reminders: z.array(")[1].split("}),")[0];
+      expect([...given.matchAll(/^\s+(\w+): /gm)].map((match) => match[1])).toEqual(["email_id", "recipient", "organization_name", "organization_slug", "waiting", "overdue"]);
+      expect(code("reminders.ts")).not.toMatch(/vendor|amount|total|file_?name|currency/i);
     });
 
     it("refuses redirects, caches nothing and bounds the call to the agent in time", () => {

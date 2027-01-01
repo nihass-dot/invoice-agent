@@ -47,6 +47,17 @@ describe("settings", () => {
     expect(readConfig({ ...good, [name]: value })).toEqual({ ok: false, problems: [name] });
   });
 
+  it("sends no reminders unless all it needs is set", () => {
+    const mail = { BRIDGE_MAIL_API_KEY: "mail-key", BRIDGE_MAIL_FROM: "desk@example.com", BRIDGE_APP_URL: "https://desk.example.com" };
+    expect(readConfig({ ...good, BRIDGE_MAIL_DAILY_CAP: "50" })).toMatchObject({ ok: true, config: { mail: undefined } });
+    expect(readConfig({ ...good, ...mail })).toMatchObject({
+      ok: true,
+      config: { mail: { apiKey: "mail-key", from: "desk@example.com", appUrl: "https://desk.example.com", dailyCap: 200 } },
+    });
+    for (const name of Object.keys(mail)) expect(readConfig({ ...good, ...mail, [name]: "" })).toEqual({ ok: false, problems: [name] });
+    expect(readConfig({ ...good, ...mail, BRIDGE_MAIL_FROM: "not an address" })).toEqual({ ok: false, problems: ["BRIDGE_MAIL_FROM"] });
+  });
+
   it("refuses shorter waits in production, and only there", () => {
     const scaled = { ...good, WORKFLOW_TIME_SCALE: "0.01" };
     expect(readConfig(scaled)).toMatchObject({ ok: true, config: { timeScale: 0.01 } });

@@ -4,13 +4,13 @@ Connects the database to the workflow engine (spec 004, ADR 0007). The web app o
 to Temporal and does the workflow's steps. It is the one long-running program that holds the Supabase service-role key.
 
 **State: task T10.** An upload queues its run. A run is started, read, checked by the rules, and approved automatically or by a person, or rejected.
-A person who does not answer is reminded, then the invoice is overdue, then expired, never approved.
+A person who does not answer is reminded (by email too, if that is set up), then the invoice is overdue, then expired, never approved.
 A run that cannot go on is undone and needs attention.
 
 | File | What it does |
 |---|---|
 | `src/config.ts` | The settings. The only file that reads the environment. |
-| `src/db.ts` | The only file that uses the key. Calls the 15 `wf_*` functions on its list, fetches one invoice file by its ids, refuses anything else. |
+| `src/db.ts` | The only file that uses the key. Calls the 17 `wf_*` functions on its list, fetches one invoice file by its ids, refuses anything else. |
 | `src/relay.ts` | Outbox to engine: claim, deliver, mark. A crash in between means a second, harmless delivery. |
 | `src/engine.ts`, `src/temporal.ts` | What the relay needs from an engine, and Temporal doing it. |
 | `src/workflows/` | The workflow: only order and waiting. Runs in Temporal's sandbox. |
@@ -18,6 +18,8 @@ A run that cannot go on is undone and needs attention.
 | `src/activities.ts` | The workflow's steps, as functions that take ids only. |
 | `src/agent.ts`, `src/answer.ts` | Calls the agent service and checks its answer. |
 | `src/reconcile.ts` | Finds runs whose workflow is gone: starts it again, or ends the run if the workflow was stopped. |
+| `src/reminders.ts` | Emails the people who may decide, once per task and person (spec 004 rule 25). |
+| `src/mail.ts` | Sends one email. The only file that knows the provider. |
 | `src/waiting.ts` | A pause that can be cut short, and a time limit. |
 
 ## Rules
@@ -38,7 +40,18 @@ A run that cannot go on is undone and needs attention.
 | `BRIDGE_POLL_MS` | How often to look for work, 100 to 60000. Default 1000 |
 | `BRIDGE_RECONCILE_MS` | How often to look for runs without a workflow, 100 to 3600000. Default 300000 (5 minutes) |
 | `BRIDGE_PING_URL` | Optional. Called about once a minute while the bridge works, so an outside monitor can email you when it stops. A free check at healthchecks.io does this. Treat the address as a secret |
+| `BRIDGE_MAIL_API_KEY` | Optional, secret. Brevo's API key. Without it, and the next two, no reminders are sent |
+| `BRIDGE_MAIL_FROM` | The sender's address, verified at Brevo |
+| `BRIDGE_APP_URL` | The web app's address, for the link in the email |
+| `BRIDGE_MAIL_DAILY_CAP` | Most reminders per UTC day, 1 to 100000. Default 200; Brevo's free plan allows 300 emails a day |
 | `WORKFLOW_TIME_SCALE` | For tests and demos: 0.01 makes the workflow's waits 100 times shorter. Refused when `NODE_ENV` is `production` |
+
+## Switch on email reminders
+1. Make a free account at brevo.com. Under **Senders**, add and verify the address the emails come from. Your own domain is better: emails from a
+   Gmail address are sent under an address of Brevo's.
+2. Make an API key and set the three settings above. Restart the bridge.
+3. Under **Settings**, **Automations**, **Transactional emails**, **Tracking**, switch on anonymous tracking. It cannot be switched off per email.
+4. For real customers, accept Brevo's data processing agreement and name Brevo in your privacy notice. It gets the address, the organization's name and a number.
 
 ## Work on it
 Node 22.18 or newer (it runs TypeScript directly, there is no build). In this folder:
