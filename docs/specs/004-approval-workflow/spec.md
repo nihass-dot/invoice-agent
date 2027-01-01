@@ -119,7 +119,7 @@ written. No real money moves: payment is a simulated ledger (product brief).
     and shown as plain text).
 20. **Audit log is append-only.** `audit_log` rows can only be inserted by the database functions of this spec, never
     updated or deleted, not even by owners (policy and grants tests). It is the source for the timeline.
-21. **Limits (free tier).** One active run per invoice; at most 100 runs started per organization per UTC day; the
+21. **Limits (free tier).** One active run per invoice; at most 40 runs started per organization per UTC day (below the 50 readings a day, so each run can be read); the
     queue page shows 25 tasks per page; a run's timeline holds at most 200 entries (after that, one final
     `timeline_truncated` entry is written and nothing more). Temporal runs self-hosted on its own small Postgres (ADR 0003).
 
@@ -151,6 +151,8 @@ written. No real money moves: payment is a simulated ledger (product brief).
 - Clock changes and daylight saving: all times are UTC instants; hours are real hours (rule 13).
 
 ## Known and accepted
+- A wrong agent token counts as "provider unavailable": it does not use up an invoice's readings, but the run still
+  goes to a person after three tries.
 - **Escalation is in-product only.** Without email, an overdue task is noticed only by someone who opens the app.
   Email and chat notifications are a later spec (issue #30 covers email intake, not notification).
 - **The values approved are the extraction's, uncorrected.** An approver can only approve what was read or reject it

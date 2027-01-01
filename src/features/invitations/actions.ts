@@ -15,6 +15,7 @@ const CREATE_MESSAGES = {
   invalid_input: "Enter a valid email address and choose a role.",
   forbidden: "You do not have permission to invite people with that role.",
   already_member: "That person is already a member of this organization.",
+  limit: "Your organization has created 50 invitations today. Try again tomorrow.",
   unavailable: "We couldn't create the invitation. Please try again shortly.",
 } as const;
 

@@ -19,7 +19,7 @@ answer instead of a second side effect.
 ## Rules and behavior
 1. **Limits (sliding window of 60 seconds).** Uploads: 10 per person, 30 per organization. Requests for another
    reading: 5 per person, 20 per organization. The person's window is checked first; a request refused for the person does not count
-   against the organization. Limits are per action, per organization (a person in two organizations has two windows).
+   against the organization. Limits are per action. The organization's window is its own; a person has one window across all their organizations, so creating more organizations does not raise it.
    A refused request still counts in the person's own window, so someone who keeps retrying stays refused until they
    pause for a minute.
 2. **A refused request** changes nothing (no row, no file, no run) and gets a plain message: "You have started a lot of

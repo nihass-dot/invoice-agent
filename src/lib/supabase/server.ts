@@ -3,6 +3,7 @@ import { io } from "next/cache";
 import { cookies } from "next/headers";
 import type { Database } from "@/lib/db/database.types";
 import { getEnv } from "@/lib/env";
+import { sessionCookieOptions } from "./cookie-options";
 
 /**
  * Supabase client for Server Components, Server Actions and Route Handlers that read the
@@ -22,6 +23,7 @@ export async function createSupabaseServerClient() {
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      cookieOptions: sessionCookieOptions(env.NEXT_PUBLIC_APP_URL),
       cookies: {
         getAll: () => cookieStore.getAll(),
         setAll: (cookiesToSet) => {

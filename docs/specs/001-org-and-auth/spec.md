@@ -61,5 +61,11 @@ audit-log UI (later), custom email templates, account deletion.
 - Sign-in method: magic link only (no password flows).
 - Invitations: copy-link in the UI, no outbound invitation email in the MVP.
 
+## Added on 2027-01-01 (audit)
+- Invitations are created only through `create_invitation`: at most 50 per organization and UTC day.
+- An invitation stops working if its sender is no longer allowed to send it (removed, or demoted).
+- Changes to members, roles and approval settings are recorded in `org_events` (append-only; owners and admins read it;
+  no screen shows it yet).
+
 ## Open questions
 - None blocking. Revisit invitation emails when custom SMTP is configured.

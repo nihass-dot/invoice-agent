@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/lib/db/database.types";
 import { getEnv } from "@/lib/env";
+import { sessionCookieOptions } from "./cookie-options";
 
 /**
  * Refreshes the session cookies for this request and reports whether the caller is signed in.
@@ -18,6 +19,7 @@ export async function updateSession(request: NextRequest) {
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      cookieOptions: sessionCookieOptions(env.NEXT_PUBLIC_APP_URL),
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (cookiesToSet, headers) => {
@@ -38,9 +40,12 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  const { data } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
+  // The sign-in service cannot be reached: let the page answer with its error screen instead of
+  // redirecting to sign-in. Every page still checks the user itself, and RLS guards the data.
+  const unreachable = error?.name === "AuthRetryableFetchError" || (error?.status ?? 0) >= 500;
 
-  return { response, isAuthenticated: Boolean(data?.claims) };
+  return { response, isAuthenticated: Boolean(data?.claims) || unreachable };
 }
 
 /** Copies cookies and headers set during session refresh onto a redirect response. */

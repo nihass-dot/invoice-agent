@@ -46,7 +46,7 @@ describe("download route", () => {
     mocks.getCurrentUser.mockResolvedValue(null);
     const response = await call();
     expect(response.status).toBe(307);
-    const location = new URL(response.headers.get("location")!);
+    const location = new URL(response.headers.get("location")!, "http://app.test");
     expect(location.pathname).toBe("/sign-in");
     expect(location.searchParams.get("next")).toBe(`/acme/invoices/${ID}/download`);
     expect(mocks.getMembershipForUser).not.toHaveBeenCalled();
@@ -102,6 +102,7 @@ describe("download route", () => {
   it("sends a signed-out visitor to sign in on the same origin the request came to", async () => {
     mocks.getCurrentUser.mockResolvedValue(null);
     const response = await call("acme", ID, "https://desk.example.com");
-    expect(new URL(response.headers.get("location")!).origin).toBe("https://desk.example.com");
+    // Relative, so the browser stays on whatever origin it used.
+    expect(response.headers.get("location")).toMatch(/^\/sign-in\?/);
   });
 });

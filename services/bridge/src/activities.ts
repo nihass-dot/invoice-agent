@@ -18,7 +18,16 @@ const LIMITS = new Set(["invoice_run_limit", "daily_limit"]);
 
 const failed = (code: string): Reading => ({ outcome: "failed", code, tryAgain: TRY_AGAIN.has(code) });
 
+const KEPT_ANSWERS = 100;
+
 export function createActivities({ db, agent }: { db: Db; agent: AgentClient }) {
+  // Answers that are paid for but not saved yet, by reading. A repeat of the step uses the answer instead of
+  // asking the model again. Memory only: after a restart the model is asked once more.
+  const unsaved = new Map<string, AgentResult>();
+  const keep = (reading: string, reply: AgentResult) => {
+    unsaved.set(reading, reply);
+    if (unsaved.size > KEPT_ANSWERS) unsaved.delete(unsaved.keys().next().value!);
+  };
   const ids = (ref: RunRef) => {
     const parsed = refSchema.safeParse(ref);
     if (!parsed.success) throw new StepError("invalid_input", false);
@@ -49,7 +58,10 @@ export function createActivities({ db, agent }: { db: Db; agent: AgentClient }) 
         return failed(error.code);
       }
       const { extraction_id: extraction, extraction_status: status } = reading;
-      if (status === "succeeded" || status === "needs_review") return { outcome: status };
+      if (status === "succeeded" || status === "needs_review") {
+        unsaved.delete(extraction);
+        return { outcome: status };
+      }
       // Failed in an earlier try of this same step whose answer got lost. Why is not told here. It may have been the
       // provider, so another step is worth it: the workflow allows 3 in all, and the database limits them as well.
       if (status === "failed") return { outcome: "failed", code: "failed_before", tryAgain: true };
@@ -66,18 +78,22 @@ export function createActivities({ db, agent }: { db: Db; agent: AgentClient }) 
         return failed(code);
       };
 
-      const bytes = await db.downloadInvoice({ orgId: reading.org_id, invoiceId: run.invoice });
-      if (!bytes) return fail("internal_error", "download_failed");
-      if (bytes.byteLength !== reading.size_bytes) return fail("file_mismatch", "size");
-
-      let reply: AgentResult;
-      try {
-        reply = await agent.extract({ bytes, sha256: reading.content_sha256, contentType: reading.content_type, requestId: extraction });
-      } catch {
-        reply = { ok: false, code: "provider_unavailable" };
+      let reply = unsaved.get(extraction);
+      if (!reply) {
+        const bytes = await db.downloadInvoice({ orgId: reading.org_id, invoiceId: run.invoice });
+        if (!bytes) return fail("internal_error", "download_failed");
+        if (bytes.byteLength !== reading.size_bytes) return fail("file_mismatch", "size");
+        try {
+          reply = await agent.extract({ bytes, sha256: reading.content_sha256, contentType: reading.content_type, requestId: extraction });
+        } catch {
+          reply = { ok: false, code: "provider_unavailable" };
+        }
+        if (reply.ok) keep(extraction, reply);
       }
       if (!reply.ok) {
-        const known = storedErrorCodeSchema.safeParse(reply.code);
+        // A wrong or just-changed token is our setup, not this file: like an outage, it does not use up
+        // one of the invoice's readings.
+        const known = storedErrorCodeSchema.safeParse(reply.code === "unauthorized" ? "provider_unavailable" : reply.code);
         return fail(known.success ? known.data : "internal_error", "agent");
       }
       const answer = agentAnswerSchema.safeParse(reply.body);
@@ -112,6 +128,7 @@ export function createActivities({ db, agent }: { db: Db; agent: AgentClient }) 
         if (error instanceof StepError && error.code === "already_finished") return fail("timed_out", "late");
         throw error;
       }
+      unsaved.delete(extraction);
       return { outcome: problems.length > 0 ? "needs_review" : "succeeded" };
     },
 

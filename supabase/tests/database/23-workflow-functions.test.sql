@@ -134,16 +134,16 @@ select throws_ok($$select public.wf_mark_delivered(gen_random_uuid())$$, 'not_fo
 select throws_ok($$select public.wf_mark_delivered((select outbox_id from got), 'Some text from outside')$$, 'invalid_error_code', 'only fixed words are kept as an error');
 select is_empty($$select b from unnest(array[0, 51, null]) b where pg_temp.err(format('select * from public.wf_claim_outbox(%L)', b)) <> 'invalid_batch'$$, 'between 1 and 50 at a time');
 
--- Rule 21: 100 starts per organization and day. Organization 3 has started 99 today and 5 yesterday, and has 3 waiting.
+-- Rule 21: 40 starts per organization and day. Organization 3 has started 39 today and 5 yesterday, and has 3 waiting.
 insert into public.invoices (id, org_id, file_name, content_type, size_bytes, content_sha256, status, uploaded_at)
-select pg_temp.i(n), pg_temp.org(3), 'f.pdf', 'application/pdf', 1000, encode(sha256(convert_to('many' || n, 'UTF8')), 'hex'), 'uploaded', now() from generate_series(3001, 3107) n;
-select count(public.enqueue_approval_run(pg_temp.i(n))) from generate_series(3001, 3107) n;
+select pg_temp.i(n), pg_temp.org(3), 'f.pdf', 'application/pdf', 1000, encode(sha256(convert_to('many' || n, 'UTF8')), 'hex'), 'uploaded', now() from (select generate_series(3001, 3039) union all select generate_series(3100, 3107)) g(n);
+select count(public.enqueue_approval_run(pg_temp.i(n))) from (select generate_series(3001, 3039) union all select generate_series(3100, 3107)) g(n);
 update public.workflow_outbox o set first_claimed_at = date_trunc('day', now() at time zone 'utc') at time zone 'utc' - case when right(o.invoice_id::text, 4)::int > 3099 then interval '1 second' else interval '0' end,
        delivered_at = date_trunc('day', now() at time zone 'utc') at time zone 'utc' - case when right(o.invoice_id::text, 4)::int > 3099 then interval '1 second' else interval '0' end
  where o.org_id = pg_temp.org(3) and right(o.invoice_id::text, 4)::int <= 3104;
 update public.workflow_outbox o set created_at = now() - (3200 - right(o.invoice_id::text, 4)::int) * interval '1 second' where o.org_id = pg_temp.org(3);
 select pg_temp.queued(4, 4);
-select set_eq('select invoice_id from public.wf_claim_outbox(50)', array[pg_temp.i(3105), pg_temp.i(4)], 'the 100th start of the day goes out, the 101st waits, and other organizations are not held up');
+select set_eq('select invoice_id from public.wf_claim_outbox(50)', array[pg_temp.i(3105), pg_temp.i(4)], 'the 40th start of the day goes out, the 41st waits, and other organizations are not held up');
 select is_empty('select * from public.wf_claim_outbox(50)', 'and still waits on the next try');
 update public.workflow_outbox set available_at = now() where invoice_id = pg_temp.i(3105);
 select set_eq('select invoice_id from public.wf_claim_outbox(50)', array[pg_temp.i(3105)], 'trying a start again does not count as another');

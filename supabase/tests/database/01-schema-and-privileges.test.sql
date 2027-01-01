@@ -31,7 +31,7 @@ select is(has_function_privilege('anon', 'public.is_org_member(uuid)', 'execute'
 -- Exactly the intended policies exist (no insert/delete policy on organizations, none for anon)
 select policies_are('public', 'organizations', array['organizations_select', 'organizations_update'], 'organizations policies');
 select policies_are('public', 'memberships', array['memberships_select', 'memberships_update', 'memberships_delete'], 'memberships policies');
-select policies_are('public', 'invitations', array['invitations_select', 'invitations_insert', 'invitations_revoke'], 'invitations policies');
+select policies_are('public', 'invitations', array['invitations_select', 'invitations_revoke'], 'invitations policies');
 
 select has_trigger('public', 'memberships', 'memberships_ensure_one_owner', 'last-owner trigger exists');
 select is(has_function_privilege('anon', 'public.org_role_of(uuid)', 'execute'), false, 'anon cannot call org_role_of');
