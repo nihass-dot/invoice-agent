@@ -1,6 +1,6 @@
 -- Spec 001 rule 1: the Auth hook refuses tokens for passwords and leaves every other sign-in alone.
 begin;
-select plan(7);
+select plan(8);
 
 select is(
   auth_hooks.refuse_passwords('{"authentication_method": "password", "claims": {"sub": "x"}}') #>> '{error,http_code}',
@@ -8,10 +8,13 @@ select is(
 select is(
   auth_hooks.refuse_passwords('{"authentication_method": "password", "claims": {"sub": "x"}}') -> 'claims',
   null, 'and gets no claims');
+select is(
+  auth_hooks.refuse_passwords('{"authentication_method": "token_refresh", "claims": {"sub": "x", "amr": [{"method": "password", "timestamp": 1}]}}') #>> '{error,http_code}',
+  '403', 'a session that began with a password is not renewed');
 select results_eq(
   $$select auth_hooks.refuse_passwords(e) = e from (values
       ('{"authentication_method": "otp", "claims": {"sub": "x"}}'::jsonb),
-      ('{"authentication_method": "token_refresh", "claims": {"sub": "x"}}'::jsonb)) t (e)$$,
+      ('{"authentication_method": "token_refresh", "claims": {"sub": "x", "amr": [{"method": "otp", "timestamp": 1}]}}'::jsonb)) t (e)$$,
   $$values (true), (true)$$, 'codes, links and refreshes pass unchanged');
 
 select ok(has_function_privilege('supabase_auth_admin', 'auth_hooks.refuse_passwords(jsonb)', 'execute'), 'Supabase Auth may call it');

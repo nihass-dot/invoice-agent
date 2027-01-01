@@ -19,7 +19,7 @@ test.describe("route protection", () => {
 
   test("public pages stay reachable without a session", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Approval Desk" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Invoices read, checked and signed off" })).toBeVisible();
   });
 
   test("the sign-in form rejects an invalid email in the browser", async ({ page }) => {
@@ -143,6 +143,17 @@ test.describe("magic-link sign-in", () => {
     await requesting.close();
     await scanner.close();
     await other.close();
+  });
+
+  test("the button works before the page's script has loaded", async ({ page, browser }) => {
+    const email = uniqueEmail("noscript");
+    await page.goto("/sign-in");
+    await requestLink(page, email);
+    const context = await browser.newContext({ baseURL: "http://localhost:3000", javaScriptEnabled: false });
+    const plain = await context.newPage();
+    await openSignInLink(plain, email);
+    await expect(plain).toHaveURL(/\/onboarding$/);
+    await context.close();
   });
 
   test("the code from the email signs in with the keyboard alone, after a wrong one is refused", async ({ page }) => {

@@ -11,7 +11,7 @@ import { Reveal } from "../../reveal";
 // out of search indexes.
 export const metadata: Metadata = {
   title: "Invitation",
-  referrer: "no-referrer",
+  referrer: "same-origin",
   robots: { index: false, follow: false },
 };
 

@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-test("placeholder home page renders", async ({ page }) => {
+test("the home page renders", async ({ page }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Approval Desk" }),
+    page.getByRole("heading", { name: "Invoices read, checked and signed off" }),
   ).toBeVisible();
 });
 

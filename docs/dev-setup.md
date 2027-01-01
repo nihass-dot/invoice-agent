@@ -172,6 +172,8 @@ Do not copy the local rate limits: they are raised for the tests.
    | Token refreshes per 5 minutes and address | 150 | 600 | each signed-in person refreshes about once an hour |
 
    Leave **IP address forwarding** off: it works only with a secret key, which the web app must not have.
+   The sign-in link's address holds a token that works until it is used or 15 minutes old. Do not write query strings of
+   `/auth/confirm` to the proxy's access log (Traefik's access log is off unless it is switched on).
 6. **In the app's environment** set `REDIS_URL`, and `CLIENT_ADDRESS_HEADER=x-real-ip` when it runs behind Coolify's Traefik
    and its port cannot be reached around the proxy. Behind Cloudflare that header would name Cloudflare: use
    `cf-connecting-ip` instead, and only if the server accepts traffic from Cloudflare alone.

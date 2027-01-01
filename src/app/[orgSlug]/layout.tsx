@@ -81,7 +81,11 @@ async function OrgGuard({
             </NavLink>
           )}
         </nav>
-        <form action={signOutAction}>
+        <form action={signOutAction} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 md:flex-col md:items-stretch">
+          {/* A sign-in link works on any device, so every page says whose account this is (spec 001). */}
+          <p className="min-w-0 px-2 text-xs wrap-anywhere text-muted" data-testid="signed-in-as">
+            {user.email}
+          </p>
           <button type="submit" className="btn-secondary py-1 md:w-full">
             Sign out
           </button>

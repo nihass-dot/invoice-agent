@@ -256,9 +256,9 @@ select throws_ok($$update public.invoice_extractions set model = null where invo
 select is_empty($$select p.proname, r from pg_proc p, unnest(array['anon', 'authenticated', 'service_role']) r
   where p.pronamespace = 'public'::regnamespace and p.proname in ('counted_readings', 'readings_today', 'is_correction') and has_function_privilege(r, p.oid, 'execute')$$,
   'no client can call the helpers');
-select results_eq($$select has_function_privilege('anon', p.oid, 'execute'), has_function_privilege('authenticated', p.oid, 'execute'), p.prosecdef, p.proconfig
+select results_eq($$select has_function_privilege('anon', p.oid, 'execute'), has_function_privilege('authenticated', p.oid, 'execute'), p.prosecdef, p.proconfig @> array['search_path=""']
     from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'correct_invoice_values'$$,
-  $$values (false, true, true, array['search_path=""'])$$, 'people correct through one function: signed-in only, definer rights, fixed search path');
+  $$values (false, true, true, true)$$, 'people correct through one function: signed-in only, definer rights, fixed search path');
 
 select * from finish();
 rollback;

@@ -81,7 +81,8 @@ applies. An attacker with many addresses or a lot of time gets further. Eight di
 accepts 6 to 10, so that is a setting (`docs/dev-setup.md`).
 
 **Accepted with a link that works on any device.** Somebody can send you the link from their own sign-in email; pressing its
-button signs you in to their account. The button makes this a deliberate step, and the page after it names the account.
+button signs you in to their account. The button makes this a deliberate step, the page
+warns when you are already signed in, and every page of an organization names the account.
 
 **Passwords.** Supabase has no switch for them. A database function called before every token (the Custom Access Token hook)
 refuses `password` sign-ins. A password can still be stored in Supabase's tables; it opens nothing while the hook is on.
