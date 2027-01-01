@@ -21,7 +21,7 @@ export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
       <div className="flex flex-col gap-1">
         <h1 className="text-3xl font-semibold tracking-tight">Sign in</h1>
         <p className="text-muted">
-          Enter your email and we will send you a link. No password needed.
+          Enter your email and we will send you a code and a link. No password needed.
         </p>
       </div>
       <Suspense fallback={<FormSkeleton />}>

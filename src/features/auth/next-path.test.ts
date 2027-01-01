@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_AFTER_SIGN_IN, safeNextPath } from "./next-path";
+import { DEFAULT_AFTER_SIGN_IN, nextPathFromCallback, safeNextPath } from "./next-path";
 
 describe("safeNextPath", () => {
   it("keeps ordinary same-site paths, including query strings", () => {
@@ -72,5 +72,20 @@ describe("safeNextPath", () => {
 
   it("normalizes dot segments but stays on site", () => {
     expect(safeNextPath("/acme/../billing")).toBe("/billing");
+  });
+});
+
+describe("nextPathFromCallback", () => {
+  const callback = (next: string) => `http://localhost:3000/auth/callback?next=${encodeURIComponent(next)}`;
+
+  it("keeps the page the person asked for, with its own query", () => {
+    expect(nextPathFromCallback(callback("/acme/invoices?page=2"))).toBe("/acme/invoices?page=2");
+  });
+
+  it("never leads off this site, whatever address it is given", () => {
+    for (const raw of [callback("https://evil.example"), callback("//evil.example"), "https://evil.example/x", "http://[", "", undefined, ["/a"]]) {
+      expect(nextPathFromCallback(raw)).toBe(DEFAULT_AFTER_SIGN_IN);
+    }
+    expect(nextPathFromCallback("https://evil.example/?next=%2Facme")).toBe("/acme");
   });
 });

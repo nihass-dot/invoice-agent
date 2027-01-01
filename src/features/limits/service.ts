@@ -1,4 +1,5 @@
-import { IDEMPOTENCY_TTL_MS, LIMITS, type LimitedAction } from "./policy";
+import { createHash } from "node:crypto";
+import { IDEMPOTENCY_TTL_MS, LIMITS, SIGN_IN_LIMITS, type LimitedAction, type SignInAction, type Window } from "./policy";
 import { idempotencyKeySchema } from "./schema";
 
 /** What the limits need from Redis. Implemented in store.ts, faked in tests. Every method may throw. */
@@ -20,12 +21,39 @@ export type LimitDeps = {
   /** A unique id for one hit (so two hits in the same millisecond both count). */
   newId?: () => string;
   /** Called when Redis fails or is slow: the request goes ahead (spec 008 rule 4). */
-  onUnavailable?: (action: LimitedAction) => void;
+  onUnavailable?: (action: LimitedAction | SignInAction) => void;
 };
 
 export type LimitCheck = { ok: true } | { ok: false; reason: "rate_limited"; scope: "user" | "org" };
 
 const PENDING = "pending";
+
+type ScopedWindow<Scope> = { scope: Scope; id: string; window: Window };
+
+/**
+ * Counts one request in each window in turn and names the first that already held its maximum; later windows are then
+ * not touched. Null when none did, when there is no Redis, or when Redis fails. Never throws.
+ */
+async function firstFullWindow<Scope extends string>(
+  action: LimitedAction | SignInAction,
+  windows: ScopedWindow<Scope>[],
+  deps: LimitDeps,
+): Promise<Scope | null> {
+  const { store } = deps;
+  if (!store) return null;
+  const now = (deps.now ?? Date.now)();
+  const newId = deps.newId ?? (() => crypto.randomUUID());
+  try {
+    for (const { scope, id, window } of windows) {
+      const hits = await store.hit(`rl:${action}:${scope}:${id}`, window.windowMs, now, newId());
+      if (hits > window.max) return scope;
+    }
+    return null;
+  } catch {
+    deps.onUnavailable?.(action);
+    return null;
+  }
+}
 
 /**
  * Counts one request against the person's limit, then the organization's (spec 008 rules 1 and 2). Refused when either
@@ -37,21 +65,33 @@ export async function checkLimits(
   who: { userId: string; orgId: string },
   deps: LimitDeps,
 ): Promise<LimitCheck> {
-  const { store } = deps;
-  if (!store) return { ok: true };
-  const now = (deps.now ?? Date.now)();
-  const newId = deps.newId ?? (() => crypto.randomUUID());
-  const limits = LIMITS[action];
-  try {
-    const userHits = await store.hit(`rl:${action}:user:${who.userId}`, limits.user.windowMs, now, newId());
-    if (userHits > limits.user.max) return { ok: false, reason: "rate_limited", scope: "user" };
-    const orgHits = await store.hit(`rl:${action}:org:${who.orgId}`, limits.org.windowMs, now, newId());
-    if (orgHits > limits.org.max) return { ok: false, reason: "rate_limited", scope: "org" };
-    return { ok: true };
-  } catch {
-    deps.onUnavailable?.(action);
-    return { ok: true };
-  }
+  const scope = await firstFullWindow(
+    action,
+    [
+      { scope: "user" as const, id: who.userId, window: LIMITS[action].user },
+      { scope: "org" as const, id: who.orgId, window: LIMITS[action].org },
+    ],
+    deps,
+  );
+  return scope ? { ok: false, reason: "rate_limited", scope } : { ok: true };
+}
+
+/** Redis keeps no readable addresses. The hash can still be checked against a guess, so it is not anonymous. */
+const hashed = (value: string) => createHash("sha256").update(value).digest("hex");
+
+/**
+ * Counts one sign-in request against the visitor's address, then the email address (spec 008 rule 7). Names the limit
+ * that refuses it, or null when it may go ahead. An unknown value is not counted.
+ */
+export function signInLimitReached(
+  action: SignInAction,
+  who: { clientAddress: string | null; email: string | null },
+  deps: LimitDeps,
+): Promise<"client" | "email" | null> {
+  const windows: ScopedWindow<"client" | "email">[] = [];
+  if (who.clientAddress) windows.push({ scope: "client", id: hashed(who.clientAddress), window: SIGN_IN_LIMITS[action].client });
+  if (who.email) windows.push({ scope: "email", id: hashed(who.email), window: SIGN_IN_LIMITS[action].email });
+  return firstFullWindow(action, windows, deps);
 }
 
 export type Idempotent<R> =

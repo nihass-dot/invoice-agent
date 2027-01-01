@@ -5,6 +5,7 @@ import { requestMagicLinkAction } from "@/features/auth/actions";
 import { initialSignInState } from "@/features/auth/types";
 import { Notice } from "../arrival";
 import { SubmitButton } from "../submit-button";
+import { CodeForm } from "./code-form";
 
 export function SignInForm({
   next,
@@ -20,13 +21,20 @@ export function SignInForm({
 
   if (state.status === "sent") {
     return (
-      <Notice className="flex flex-col gap-2">
-        <h2 className="text-xl font-semibold">Check your email</h2>
-        <p className="text-muted">
-          We sent a sign-in link to <strong>{state.email}</strong>. Open it on
-          this device to finish signing in. It works once and expires soon.
-        </p>
-      </Notice>
+      <div className="flex flex-col gap-5">
+        <Notice className="flex flex-col gap-2">
+          <h2 className="text-xl font-semibold">Check your email</h2>
+          <p className="text-muted">
+            We sent a code and a link to <strong>{state.email}</strong>. Type the
+            code here, or open the link. They work once and expire soon.
+          </p>
+        </Notice>
+        <CodeForm email={state.email} next={next} />
+        {/* A full page load on purpose: it brings back the empty email form. */}
+        <a href={`/sign-in?next=${encodeURIComponent(next)}`} className="text-link text-sm">
+          Use another address or send a new email
+        </a>
+      </div>
     );
   }
 

@@ -1,6 +1,12 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { uniqueEmail, waitForMagicLink } from "./mailpit";
 
+/** Opens the newest sign-in email's link in this browser and presses its button. */
+export async function openSignInLink(page: Page, email: string, options?: Parameters<typeof waitForMagicLink>[1]) {
+  await page.goto(await waitForMagicLink(email, options));
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
 /** Signs a brand-new user in through the real magic-link flow. Returns the email used. */
 export async function signInNewUser(page: Page, label: string): Promise<string> {
   const email = uniqueEmail(label);
@@ -8,7 +14,7 @@ export async function signInNewUser(page: Page, label: string): Promise<string> 
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
-  await page.goto(await waitForMagicLink(email));
+  await openSignInLink(page, email);
   await expect(page).toHaveURL(/\/onboarding$/);
   return email;
 }

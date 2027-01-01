@@ -4,4 +4,9 @@ export type SignInState =
   | { status: "sent"; email: string }
   | { status: "error"; message: string };
 
+/** State of the two ways to finish: typing the code, or pressing the button on the link's page. Success redirects. */
+export type VerifySignInState = { status: "idle" } | { status: "error"; message: string };
+
+export const initialVerifySignInState: VerifySignInState = { status: "idle" };
+
 export const initialSignInState: SignInState = { status: "idle" };

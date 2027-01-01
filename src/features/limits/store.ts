@@ -1,7 +1,7 @@
 import { createClient } from "redis";
 import { getServerEnv } from "@/lib/env";
 import { logEvent } from "@/lib/log";
-import { STORE_TIMEOUT_MS, type LimitedAction } from "./policy";
+import { STORE_TIMEOUT_MS, type LimitedAction, type SignInAction } from "./policy";
 import type { LimitStore } from "./service";
 
 type Redis = ReturnType<typeof createClient>;
@@ -115,7 +115,12 @@ export function getLimitStore(): LimitStore | null {
   return shared;
 }
 
+/** The header that holds the visitor's address, or null when the operator has not named one (then it is not trusted). */
+export function getClientAddressHeader(): string | null {
+  return getServerEnv().CLIENT_ADDRESS_HEADER ?? null;
+}
+
 /** Logged when Redis fails and a request goes ahead without a limit check (spec 008 rule 4). */
-export function reportUnavailable(action: LimitedAction): void {
+export function reportUnavailable(action: LimitedAction | SignInAction): void {
   logEvent("rate_limit_unavailable", { action });
 }

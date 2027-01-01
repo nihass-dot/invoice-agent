@@ -257,10 +257,14 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - Technical details are closed by default; one date style and one set of role names; an only owner is told they cannot leave.
 - Keyboard and screen reader pass of the remaining flows (issue #56).
 
+## Sign-in and browser protection (2027-01-02)
+- The sign-in email carries a code and a link to our own page with a button, so a mail scanner cannot use it up (spec 001).
+- Passwords are refused by a Supabase Auth hook; a Content-Security-Policy is set; sign-in has its own limits (spec 008).
+- The hosted project needs manual steps for all of this: `docs/dev-setup.md`, "Sign-in settings of the hosted project".
+
 ## Audit fixes (2027-01-01, branch `fix/audit-findings`)
 - Fixed: invitation limit and sender check, late uploads, runs per day (40), a record of setting and member changes,
   security headers and cookies, sign-in outage screen, download redirect, no second model call when only saving
   failed, dependency scan and time limits in CI.
-- Still open from the audit: a test of migrations on existing data, a full script policy, the sign-in link being
-  opened by mail scanners, the shared sign-in limit per server address, and the product decisions (quota, backups,
+- Still open from the audit: a test of migrations on existing data, and the product decisions (quota, backups,
   retention, auto-approve checks, corrections, reminders).

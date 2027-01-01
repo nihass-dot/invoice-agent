@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { uniqueEmail, waitForMagicLink } from "./helpers/mailpit";
+import { openSignInLink } from "./helpers/auth";
+import { uniqueEmail, waitForMagicLink, waitForSignInCode } from "./helpers/mailpit";
 
 async function requestLink(page: import("@playwright/test").Page, email: string) {
   await page.getByLabel("Email").fill(email);
@@ -39,7 +40,7 @@ test.describe("magic-link sign-in", () => {
     await expect(page).toHaveURL(/\/sign-in\?next=%2Fonboarding$/);
 
     await requestLink(page, email);
-    await page.goto(await waitForMagicLink(email));
+    await openSignInLink(page, email);
 
     await expect(page).toHaveURL(/\/onboarding$/);
     await expect(page.getByTestId("signed-in-email")).toHaveText(email);
@@ -56,7 +57,7 @@ test.describe("magic-link sign-in", () => {
 
     await page.goto(`/sign-in?next=${encodeURIComponent("https://evil.example/steal")}`);
     await requestLink(page, email);
-    await page.goto(await waitForMagicLink(email));
+    await openSignInLink(page, email);
 
     // Lands on the default page of THIS site, never on the external URL.
     await expect(page).toHaveURL(/localhost:3000\/onboarding$/);
@@ -67,7 +68,7 @@ test.describe("magic-link sign-in", () => {
 
     await page.goto("/sign-in");
     await requestLink(page, email);
-    await page.goto(await waitForMagicLink(email));
+    await openSignInLink(page, email);
     await expect(page).toHaveURL(/\/onboarding$/);
 
     await page.goto("/sign-in");
@@ -85,7 +86,7 @@ test.describe("magic-link sign-in", () => {
     const pageA = await a.newPage();
     await pageA.goto("/sign-in");
     await requestLink(pageA, email);
-    await pageA.goto(await waitForMagicLink(email));
+    await openSignInLink(pageA, email);
     await expect(pageA).toHaveURL(/\/onboarding$/);
 
     // Device B signs in as the same user and signs out everywhere (global scope).
@@ -93,7 +94,7 @@ test.describe("magic-link sign-in", () => {
     const pageB = await b.newPage();
     await pageB.goto("/sign-in");
     await requestLink(pageB, email);
-    await pageB.goto(await waitForMagicLink(email, { minMessages: 2 }));
+    await openSignInLink(pageB, email, { minMessages: 2 });
     await expect(pageB).toHaveURL(/\/onboarding$/);
     await pageB.getByRole("button", { name: "Sign out" }).click();
     await expect(pageB).toHaveURL(/\/sign-in$/);
@@ -107,28 +108,61 @@ test.describe("magic-link sign-in", () => {
     await b.close();
   });
 
-  test("a link opened in a browser that did not request it shows a friendly message", async ({
+  test("opening the link signs nobody in, as a mail scanner would; the button does, on any device", async ({
     browser,
   }) => {
     const email = uniqueEmail("other-device");
 
     const requesting = await browser.newContext();
     const requestPage = await requesting.newPage();
-    await requestPage.goto("/sign-in");
+    await requestPage.goto("/sign-in?next=%2Fonboarding%3Ffrom%3Dlink");
     await requestLink(requestPage, email);
     const link = await waitForMagicLink(email);
 
-    // A different browser has no code verifier cookie, so the exchange must fail gracefully.
+    const scanner = await browser.newContext();
+    const scannerPage = await scanner.newPage();
+    await scannerPage.goto(link);
+    await expect(scannerPage.getByRole("button", { name: "Sign in" })).toBeVisible();
+    await scannerPage.goto("/onboarding");
+    await expect(scannerPage).toHaveURL(/\/sign-in\?next=%2Fonboarding$/);
+
     const other = await browser.newContext();
     const otherPage = await other.newPage();
     await otherPage.goto(link);
+    await otherPage.getByRole("button", { name: "Sign in" }).click();
+    await expect(otherPage).toHaveURL(/\/onboarding\?from=link$/);
+    await expect(otherPage.getByTestId("signed-in-email")).toHaveText(email);
 
-    await expect(otherPage).toHaveURL(/\/sign-in\?.*error=link_invalid/);
-    // Match by text: Next.js adds its own role="alert" route announcer, so the role is ambiguous.
-    await expect(otherPage.getByText(/invalid, expired/i)).toBeVisible();
+    // The link is used up now.
+    await scannerPage.goto(link);
+    await scannerPage.getByRole("button", { name: "Sign in" }).click();
+    await expect(scannerPage.getByText(/expired or was already used/)).toBeVisible();
+    await scannerPage.getByRole("link", { name: "Ask for a new email" }).click();
+    await expect(scannerPage.getByLabel("Email")).toBeVisible();
 
     await requesting.close();
+    await scanner.close();
     await other.close();
+  });
+
+  test("the code from the email signs in with the keyboard alone, after a wrong one is refused", async ({ page }) => {
+    const email = uniqueEmail("typed-code");
+    await page.goto("/sign-in?next=%2Fonboarding%3Ffrom%3Dcode");
+    await requestLink(page, email);
+    const code = await waitForSignInCode(email);
+    const wrong = code === "000000" ? "111111" : "000000";
+
+    const field = page.getByLabel("Code from the email");
+    await expect(field).toHaveAttribute("autocomplete", "one-time-code");
+    await field.fill(wrong);
+    await field.press("Enter");
+    await expect(page.getByText(/code is wrong or has expired/)).toBeVisible();
+    await expect(field).toHaveAccessibleDescription(/wrong or has expired/);
+
+    await field.fill(code);
+    await field.press("Enter");
+    await expect(page).toHaveURL(/\/onboarding\?from=code$/);
+    await expect(page.getByTestId("signed-in-email")).toHaveText(email);
   });
 
   test("a made-up callback code is rejected without signing anyone in", async ({ page }) => {

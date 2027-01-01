@@ -55,6 +55,9 @@ const serverEnvSchema = z.object({
   // Spec 008: the Redis behind request limits and idempotency keys (Upstash's TLS URL, a local or in-cluster Redis).
   // Optional: without it requests are not rate limited, and the database limits still apply.
   REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
+  // Spec 008: the request header in which our own proxy writes the visitor's address (Traefik: `x-real-ip`). Set it only
+  // when every request passes that proxy, since a visitor can send any header. Without it there is no limit per address.
+  CLIENT_ADDRESS_HEADER: z.string().regex(/^[A-Za-z][A-Za-z0-9-]*$/).optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -77,6 +80,7 @@ let cachedServer: ServerEnv | undefined;
 export function getServerEnv(): ServerEnv {
   cachedServer ??= parseServerEnv({
     REDIS_URL: process.env.REDIS_URL,
+    CLIENT_ADDRESS_HEADER: process.env.CLIENT_ADDRESS_HEADER,
   });
   return cachedServer;
 }
