@@ -113,7 +113,7 @@ export function UploadForm({ orgSlug }: { orgSlug: string }) {
         )}
         <div role="status">
         {answer.status === "done" && !pending && (
-          <p className="text-green-800 dark:text-green-400" data-testid="upload-done">
+          <p className="text-link" data-testid="upload-done">
             Invoice uploaded.{" "}
             <Link href={`/${orgSlug}/invoices/${answer.invoiceId}`} className="text-link">
               View it

@@ -108,7 +108,7 @@ export function CorrectionForm({
                     </p>
                   )}
                   {error && (
-                    <p id={`${id}-error`} className="text-red-700 dark:text-red-400">
+                    <p id={`${id}-error`} className="text-danger">
                       {error}
                     </p>
                   )}
@@ -126,7 +126,7 @@ export function CorrectionForm({
         ref={result}
         role="status"
         tabIndex={-1}
-        className={`text-sm ${state.status === "error" && !pending ? "text-red-700 dark:text-red-400" : ""}`}
+        className={`text-sm ${state.status === "error" && !pending ? "text-danger" : ""}`}
         data-testid="correction-result"
       >
         {pending ? "Saving your correction." : state.status === "done" ? CORRECTION_MESSAGES.done : state.status === "error" ? state.message : ""}

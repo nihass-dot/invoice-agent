@@ -100,7 +100,7 @@ export function DecisionForm({
         ref={result}
         role="status"
         tabIndex={-1}
-        className={`text-sm ${state.status === "error" && !pending ? "text-red-700 dark:text-red-400" : ""}`}
+        className={`text-sm ${state.status === "error" && !pending ? "text-danger" : ""}`}
         data-testid="decision-result"
       >
         {pending

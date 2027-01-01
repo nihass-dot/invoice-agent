@@ -43,7 +43,7 @@ export function SignInForm({
       {linkProblem && state.status === "idle" && (
         <p
           role="alert"
-          className="rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-900"
+          className="note"
         >
           That sign-in link is invalid, expired, or was opened on a different
           device. Request a new one below.
@@ -64,7 +64,7 @@ export function SignInForm({
       </label>
 
       {state.status === "error" && !pending && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm text-danger">
           {state.message}
         </p>
       )}

@@ -76,7 +76,7 @@ export function SettingsForm({ orgSlug, ...values }: { orgSlug: string } & Value
             {hint}
           </p>
           {errors[name] && (
-            <p id={`${name}-error`} className="text-red-700 dark:text-red-400">
+            <p id={`${name}-error`} className="text-danger">
               {errors[name]}
             </p>
           )}
@@ -86,7 +86,7 @@ export function SettingsForm({ orgSlug, ...values }: { orgSlug: string } & Value
       <button type="submit" aria-disabled={pending} className="btn-primary self-start">
         Save settings
       </button>
-      <p role="status" className={`text-sm ${state.status === "error" && !pending ? "text-red-700 dark:text-red-400" : ""}`} data-testid="settings-result">
+      <p role="status" className={`text-sm ${state.status === "error" && !pending ? "text-danger" : ""}`} data-testid="settings-result">
         {pending ? "Saving." : state.status === "done" ? "Settings saved." : state.status === "error" ? state.message : ""}
       </p>
     </form>

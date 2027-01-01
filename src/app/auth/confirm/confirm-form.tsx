@@ -18,7 +18,7 @@ export function ConfirmForm({ tokenHash, next }: { tokenHash: string; next: stri
 
       {state.status === "error" && !pending && (
         <div className="flex flex-col gap-2 text-sm">
-          <p role="alert" className="text-red-700 dark:text-red-400">
+          <p role="alert" className="text-danger">
             {state.message}
           </p>
           <Link href={`/sign-in?next=${encodeURIComponent(next)}`} className="text-link">

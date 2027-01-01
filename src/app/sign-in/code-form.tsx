@@ -32,7 +32,7 @@ export function CodeForm({ email, next }: { email: string; next: string }) {
       </label>
 
       {failed && (
-        <p id="code-error" role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p id="code-error" role="alert" className="text-sm text-danger">
           {state.message}
         </p>
       )}
