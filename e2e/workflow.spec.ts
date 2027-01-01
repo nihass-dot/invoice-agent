@@ -95,6 +95,7 @@ test("a small, clear invoice is approved with nobody involved, and says so", asy
   await page.goto(`${orgPath}/settings/approvals`);
   await page.getByLabel("Approve simple invoices automatically").check();
   await page.getByLabel("Approve automatically up to").fill("1234.56");
+  await page.getByLabel("Most to approve automatically in a day").fill("100000");
   await page.getByLabel("Currency").fill("EUR");
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(page.getByTestId("settings-result")).toHaveText("Settings saved.");

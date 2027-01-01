@@ -123,6 +123,45 @@ test.describe("approvals", () => {
     await expect(page.getByTestId("task-outcome")).toContainText("The owner who uploaded this invoice approved it.");
   });
 
+  test("an owner corrects a misread total with the keyboard, and what was read stays visible", async ({ browser }) => {
+    const { page, email, orgPath } = await newOwner(browser);
+    const { invoiceId, taskId } = await waitingInvoice(page, orgPath);
+    await page.goto(`${orgPath}/approvals/${taskId}`);
+    await page.getByText("Correct these details").focus();
+    await page.keyboard.press("Enter");
+
+    const total = page.getByLabel("Total", { exact: true });
+    await expect(total).toHaveValue("200.00");
+    await total.fill("2,500");
+    await total.press("Enter");
+    const result = page.getByTestId("correction-result");
+    await expect(result).toContainText("Nothing was saved");
+    await expect(total).toBeFocused();
+    await expect(total).toHaveAccessibleDescription(/without commas/);
+    await expect(total).toHaveValue("2,500"); // what was typed survives
+
+    await total.fill("2500");
+    await page.getByLabel("Tax", { exact: true }).focus();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Save correction" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(result).toContainText("Correction saved");
+    await expect(result).toBeFocused();
+    await expect(page.getByTestId("field-total_minor-value")).toHaveText("US$2,500.00");
+    await expect(page.getByTestId("field-total_minor-read-as")).toHaveText("Read as: US$200.00");
+    await expect(page.getByTestId("corrected-by")).toContainText(`Corrected by a person (${email})`);
+    await expect(page.locator('[data-event="values_corrected"]')).toContainText("Changed: Total");
+
+    await page.goto(`${orgPath}/invoices/${invoiceId}`);
+    await expect(page.getByTestId("extraction-correction")).toContainText("Total: US$200.00 changed to US$2,500.00");
+    await expect(page.getByRole("button", { name: "Ask for another reading" })).toHaveCount(0);
+
+    await page.goto(`${orgPath}/approvals/${taskId}`);
+    await page.getByRole("button", { name: "Approve" }).click();
+    await expect(page.getByTestId("decision-result")).toHaveText("You approved this invoice.");
+    await expect(page.getByTestId("correction")).toHaveCount(0);
+  });
+
   test("a member cannot decide, an uploader can only reject, and an outsider sees nothing", async ({ browser }) => {
     test.setTimeout(90_000); // four people sign in
     const owner = await newOwner(browser);
@@ -158,6 +197,7 @@ test.describe("approvals", () => {
     await expect(page.getByLabel("Hours to decide")).toHaveValue("48");
     await page.getByLabel("Approve simple invoices automatically").check();
     await page.getByLabel("Approve automatically up to").fill("250.50");
+    await page.getByLabel("Most to approve automatically in a day").fill("1000");
     await page.getByLabel("Hours to decide").fill("200");
     await page.getByRole("button", { name: "Save settings" }).click();
     await expect(page.getByTestId("settings-result")).toContainText("Nothing was saved");
@@ -171,6 +211,7 @@ test.describe("approvals", () => {
     await page.reload();
     await expect(page.getByLabel("Approve simple invoices automatically")).toBeChecked();
     await expect(page.getByLabel("Approve automatically up to")).toHaveValue("250.50");
+    await expect(page.getByLabel("Most to approve automatically in a day")).toHaveValue("1000.00");
     await expect(page.getByLabel("Hours to decide")).toHaveValue("24");
   });
 });

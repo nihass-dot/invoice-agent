@@ -104,7 +104,7 @@ middle of an approval.
 - A wrong reading cannot be corrected. An approver can only approve or reject it.
 - A deadline that passes is visible in the app only. Nobody gets a message.
 - An invoice nobody decided on can be opened again in the database, but there is no button for it yet.
-- Files up to 4 MB, PDFs up to 10 pages, 200 invoices per organization.
+- Files up to 4 MB, PDFs up to 10 pages, 200 invoices a month and 200 MB of files per organization.
 - Never send real customers' invoices through a free Gemini key: Google may use them.
 
 ## More

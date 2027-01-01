@@ -22,8 +22,8 @@ export function addOrg(settings: Partial<typeof automatic> = {}): string {
   orgs.push(org);
   sql(`insert into public.organizations (id, name, slug, created_by) values ('${org}', 'Flow', 'flow-${org.slice(0, 8)}', '${uploader}');
     insert into public.memberships (org_id, user_id, role) values ('${org}', '${uploader}', 'owner'), ('${org}', '${approver}', 'approver') on conflict do nothing;
-    insert into public.approval_settings (org_id, auto_approve_enabled, auto_approve_max_minor, min_confidence, currency, sla_hours)
-      values ('${org}', ${s.enabled}, ${s.max}, ${s.confidence}, '${s.currency}', ${s.hours});`);
+    insert into public.approval_settings (org_id, auto_approve_enabled, auto_approve_max_minor, auto_approve_daily_max_minor, min_confidence, currency, sla_hours)
+      values ('${org}', ${s.enabled}, ${s.max}, 1000000000, ${s.confidence}, '${s.currency}', ${s.hours});`);
   return org;
 }
 

@@ -6,11 +6,15 @@ Update at the end of every working session. A new session reads this first.
 Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice upload) is implemented (T1 to T7); merged in PR #8 with CI green.
 
 ## Done
+- [x] 2027-01-02, limits and corrections: the 200 invoices count per calendar month (UTC), storage stays a lifetime limit until
+      a retention period is decided; a limit for what is approved automatically in a day (`above_daily_limit`; existing
+      organizations start with their limit for one invoice); approvers, admins and owners can correct the values of a waiting
+      invoice, beside what was read (spec 004 rule 24)
 - [x] 2027-01-01, limits and reopening: 2 organizations per person; 900 MB over all organizations; a same vendor,
       number and total goes to a person (`possible_duplicate`); an owner can reopen a rejected invoice with a reason
       (reopening now has a form on the invoice page); the bridge reads 4 at once and can ping an outside monitor
       (`BRIDGE_PING_URL`); CI applies new migrations to a database with data (`supabase/upgrade/`).
-      Decided but not built: monthly invoice count, value corrections, nightly backup, email reminders and sign-in
+      Decided but not built: nightly backup, email reminders and sign-in
       codes, Turnstile
 - [x] Repo docs skeleton: constitution, brief, architecture, ADRs, spec template
 - [x] Spec 001 (org and auth) finalized: spec, plan, and tasks reviewed

@@ -99,6 +99,7 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
         orgSlug={membership.org.slug}
         invoiceId={invoice.id}
         runs={runs}
+        timeline={timeline}
         hasApproval={invoice.status !== "uploaded"}
         processing={invoice.status === "processing"}
         waiting={task !== null}

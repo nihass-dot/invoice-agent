@@ -1,6 +1,7 @@
 // Spec 004 rule 19: what one timeline entry says, in plain words. Pure. Stored words are only ever looked up here, never
 // shown; the one free text is the reason a person typed with their decision.
 import { z } from "zod";
+import { FIELD_LABELS } from "../extractions/format";
 import { ruleReason } from "./messages";
 
 export type TimelineEntry = {
@@ -26,9 +27,11 @@ const detailSchema = z
     code: word,
     rules_version: word,
     reasons: z.array(z.string()).catch([]).default([]),
+    fields: z.array(z.string()).catch([]).default([]),
+    extraction_id: word,
     self_approved: z.boolean().catch(false).default(false),
   })
-  .catch({ reasons: [], self_approved: false });
+  .catch({ reasons: [], fields: [], self_approved: false });
 
 const NO_MONEY = "The books are simulated: no real money moves.";
 
@@ -45,6 +48,7 @@ export const EVENT_TITLES: Record<string, string> = {
   overdue: "Overdue: nobody has decided yet",
   expired: "The time to decide ran out",
   decision_made: "A person decided",
+  values_corrected: "A person corrected the details",
   reextraction_requested: "Another reading was asked for",
   reopened: "Opened again for a new decision",
   ledger_hold: "Amount reserved",
@@ -89,6 +93,12 @@ function whoDid(entry: TimelineEntry, version: string | undefined): string {
   return version && /^rules\.v\d+$/.test(version) ? `Automatic rules (${version})` : "Automatic rules";
 }
 
+/** Who made a correction, from its line on the timeline. Null when the timeline was full by then. */
+export function correctedBy(entries: TimelineEntry[], extractionId: string): string | null {
+  const entry = entries.find(({ event, detail }) => event === "values_corrected" && detailSchema.parse(detail).extraction_id === extractionId);
+  return entry ? whoDid(entry, undefined) : null;
+}
+
 /** What happened, any details worth a line each, and who or what did it. Never throws. */
 export function describeEntry(entry: TimelineEntry): { title: string; lines: string[]; who: string } {
   const facts = detailSchema.parse(entry.detail);
@@ -110,6 +120,11 @@ export function describeEntry(entry: TimelineEntry): { title: string; lines: str
       if (facts.self_approved) lines.push("The owner who uploaded this invoice approved it.");
       if (entry.note) lines.push(`Reason: ${entry.note}`);
       break;
+    case "values_corrected": {
+      const changed = facts.fields.filter((name) => Object.hasOwn(FIELD_LABELS, name));
+      if (changed.length > 0) lines = [`Changed: ${changed.map((name) => FIELD_LABELS[name as keyof typeof FIELD_LABELS]).join(", ")}`];
+      break;
+    }
     case "ledger_hold":
     case "ledger_post":
     case "ledger_release":

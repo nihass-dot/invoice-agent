@@ -50,4 +50,4 @@ export const DEMO_PLAN: DemoPlan = {
 };
 
 /** The approval settings, as typed into the settings form. The limit is just above what the stand-in reader always answers. */
-export const DEMO_RULES = { enabled: true, maxAmount: "1500", currency: "EUR", minConfidence: "90", slaHours: "48" };
+export const DEMO_RULES = { enabled: true, maxAmount: "1500", dailyMaxAmount: "15000", currency: "EUR", minConfidence: "90", slaHours: "48" };

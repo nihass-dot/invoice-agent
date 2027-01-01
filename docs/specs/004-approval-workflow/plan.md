@@ -226,6 +226,24 @@ Error codes (user-facing): `not_authenticated`, `not_found`, `forbidden`, `alrea
 `invalid_settings`, `invalid_page`, `not_waiting`, `not_reopenable`, and for another reading spec 003's `run_in_progress`,
 `invoice_run_limit` and `daily_limit`. `already_decided` carries the task's status in the error detail.
 
+- Decided with the day's limit and corrections (`20270102090000_monthly_limit_cap_corrections.sql`):
+  - `auto_approve_daily_max_minor` is on `approval_settings` and copied onto `approval_runs`. `wf_evaluate_rules` takes an
+    advisory lock per organization, held to the end of its transaction, before it adds up the day. It is taken after the run's
+    lock and only for an invoice that would otherwise pass, so nothing waits in a circle. The version stays `rules.v1`, as when
+    `possible_duplicate` was added; the reasons and the run's copied settings say what was applied.
+  - `update_approval_settings` takes the new amount as an optional last argument: without it the stored amount stays, so a page
+    from before the release can still save.
+  - A correction is a row in `invoice_extractions` (`recorded_by = 'person'`, `corrected_from`), written only by
+    `correct_invoice_values(task, extraction, ...)`. The alternative, a table of its own, would have needed a second id in the
+    task, the decision, the stale check, the ledger and the duplicate check. The price is that whatever counts or chooses readings
+    must leave corrections out or put them first: `counted_readings`, `readings_today`, `is_correction` and `newest_result` are
+    the only places that know how. A check on the table keeps confidence and model out of a person's row.
+  - Codes: `not_authenticated`, `not_found`, `forbidden`, `already_decided`, `stale_extraction`, `own_invoice`,
+    `invalid_values`, `nothing_changed`, `correction_limit`; `request_reextraction` gains `values_corrected`.
+  - The workflow did not change: a request to read again that is delivered after a correction ends as `not_active`.
+  - Tests: pgTAP `27-monthly-limit-daily-cap-corrections.test.sql`, `approvals.int.test.ts` (two invoices judged at once),
+    `e2e/approvals.spec.ts` (a correction with the keyboard).
+
 ## Contracts
 - Zod in `src/features/approvals/schema.ts`: decision input (`decision`, `reason`, `extraction_id`), settings input
   (ranges of rule 4), timeline and task rows (read from generated types, narrowed by Zod).

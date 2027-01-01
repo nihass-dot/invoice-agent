@@ -58,7 +58,8 @@ this spec moves money or changes an invoice's status.
    latest run is the one shown first.
 8. **Limits (free tier).** At most **3 counted runs per invoice** and **50 runs per organization per day** (UTC). Runs
    that failed only because the provider was unavailable or out of quota do not count towards the 3 per invoice
-   (the person did nothing wrong), but every run counts towards the 50 per day. A
+   (the person did nothing wrong), but every run counts towards the 50 per day. A person's correction of the values (spec 004
+   rule 24) is kept beside the readings and counts towards neither. A
    member can have at most **2 runs in progress**. A run that stays `running` for more than 5 minutes is treated as
    failed (`timed_out`) the next time anyone looks, so it cannot block the limits forever.
 9. **One run at a time per invoice.** Starting a run while another is in progress for the same invoice is

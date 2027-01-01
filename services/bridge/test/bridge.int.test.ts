@@ -33,7 +33,7 @@ beforeAll(async () => {
   requireLocalStack();
   sql(`insert into auth.users (id, email) values ('${user}', '${user}@example.com');
     insert into public.organizations (id, name, slug, created_by) values ('${org}', 'Bridge', 'bridge-${org.slice(0, 8)}', '${user}');
-    insert into public.approval_settings (org_id, auto_approve_enabled, auto_approve_max_minor) values ('${org}', true, 10000);
+    insert into public.approval_settings (org_id, auto_approve_enabled, auto_approve_max_minor, auto_approve_daily_max_minor) values ('${org}', true, 10000, 1000000);
     ${addInvoice(invoice, createHash("sha256").update(file).digest("hex"))} ${addInvoice(other, createHash("sha256").update(other).digest("hex"))}`);
   const { error } = await createClient(url, key, { auth: { persistSession: false } }).storage.from("invoices").upload(`${org}/${invoice}`, file, { contentType: "application/pdf" });
   expect(error).toBeNull();

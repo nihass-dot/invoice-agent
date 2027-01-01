@@ -16,6 +16,7 @@ describe("upload messages", () => {
     expect(UPLOAD_MESSAGES.unsupported_type).toMatch(/PDF, PNG and JPEG/);
     expect(UPLOAD_MESSAGES.too_large).toMatch(/4 MB/);
     expect(UPLOAD_MESSAGES.invoice_limit).toMatch(/200 invoices/);
+    expect(UPLOAD_MESSAGES.invoice_limit).toMatch(/1st of next month/);
     expect(UPLOAD_MESSAGES.storage_limit).toMatch(/200 MB/);
   });
 });

@@ -15,10 +15,11 @@ async function safeSave(previous: SettingsActionState, formData: FormData): Prom
   }
 }
 
-type Values = { enabled: boolean; maxAmount: string; currency: string; minConfidence: number; slaHours: number };
+type Values = { enabled: boolean; maxAmount: string; dailyMaxAmount: string; currency: string; minConfidence: number; slaHours: number };
 
 const FIELDS: { name: SettingsField; label: string; hint: string; inputMode: "decimal" | "numeric" | "text" }[] = [
   { name: "maxAmount", label: "Approve automatically up to", hint: "In the currency below, such as 500.00. With 0, a person decides on every invoice.", inputMode: "decimal" },
+  { name: "dailyMaxAmount", label: "Most to approve automatically in a day", hint: "The total of all invoices in one day (UTC), in the same currency. Above it, a person decides. With 0, nothing is approved automatically.", inputMode: "decimal" },
   { name: "currency", label: "Currency", hint: "Three letters, such as USD. An invoice in another currency goes to a person.", inputMode: "text" },
   { name: "minConfidence", label: "Lowest confidence (%)", hint: "From 50 to 100. When the reader was less sure than this, a person decides.", inputMode: "numeric" },
   { name: "slaHours", label: "Hours to decide", hint: "From 1 to 168. After this time, a waiting invoice is overdue.", inputMode: "numeric" },

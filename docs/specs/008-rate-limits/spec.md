@@ -5,7 +5,7 @@
 - Related ADRs: 0001 (tenancy and RLS), 0009 (Redis for request limits)
 
 ## Goal
-The database already caps what an organization can hold and spend (200 invoices, 200 MiB, 5 pending uploads per
+The database already caps what an organization can hold and spend (200 invoices a month, 200 MiB, 5 pending uploads per
 member, 3 counted runs per invoice, 50 runs per organization per day). Nothing stops a burst of requests inside those
 caps, and a double-submitted form can start the same work twice. This spec adds short-window request limits per person
 and per organization for uploads and extraction starts, and one-time keys so a repeated submission gets the first
