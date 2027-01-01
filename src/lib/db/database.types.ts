@@ -285,14 +285,14 @@ isOneToOne: false
                   ]
                 },"org_events": {
                   Row: {
-                    "action": string,"actor_id": string | null,"created_at": string,"detail": Json,"id": number,"org_id": string
+                    "action": string,"actor_id": string | null,"created_at": string,"detail": NonNullable<Json>,"id": number,"org_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "action": string,"actor_id"?: string | null,"created_at"?: string,"detail"?: Json,"id"?: never,"org_id": string
+                    "action": string,"actor_id"?: string | null,"created_at"?: string,"detail"?: NonNullable<Json>,"id"?: never,"org_id": string
                   }
                   Update: {
-                    "action"?: string,"actor_id"?: string | null,"created_at"?: string,"detail"?: Json,"id"?: never,"org_id"?: string
+                    "action"?: string,"actor_id"?: string | null,"created_at"?: string,"detail"?: NonNullable<Json>,"id"?: never,"org_id"?: string
                   }
                   Relationships: [
                     {
