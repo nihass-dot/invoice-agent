@@ -57,6 +57,8 @@ export async function runBridge(config: Config, signal: AbortSignal, ready: () =
   const { address, namespace } = config.temporal;
   // Otherwise the SDK would put this computer's name into the history.
   const identity = "bridge";
+  const beat = config.heartbeatDir ? createHeartbeat(config.heartbeatDir) : undefined;
+  beat?.("alive"); // from here on, a start that hangs is noticed too
   const connection = await Connection.connect({ address });
   try {
     const native = await NativeConnection.connect({ address });
@@ -77,7 +79,6 @@ export async function runBridge(config: Config, signal: AbortSignal, ready: () =
       const stop = new AbortController();
       const stopping = AbortSignal.any([signal, stop.signal]);
       const engine = createEngine(new Client({ connection, namespace, identity }), config.timeScale);
-      const beat = config.heartbeatDir ? createHeartbeat(config.heartbeatDir) : undefined;
       const ping = config.pingUrl ? createPing(config.pingUrl) : undefined;
       const healthy = () => {
         beat?.("ready");

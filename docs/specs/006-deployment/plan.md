@@ -52,6 +52,7 @@ can change without notice: T10 checks these points on the server before the firs
 | "Raw (deploy file as-is)" leaves the file alone; proxy labels and networks are then ours | https://coolify.io/docs/applications/builds/docker-compose |
 | Also in raw mode it makes a network named after the application's id, joins the proxy to it, and writes `SOURCE_COMMIT` and `COOLIFY_RESOURCE_UUID` where Compose reads them | source: `app/Jobs/ApplicationDeploymentJob.php`. The two names: https://coolify.io/docs/applications/configuration/environment-variables |
 | It pulls images before it stops the running version, then stops all of it, then starts the new one | source: as above. No rolling updates for Compose: https://coolify.io/docs/applications/deployments/rolling-updates |
+| It stops every container after the application's own stop grace period (default 30 seconds), whatever the file says | source: `graceful_shutdown_container` in `app/Jobs/ApplicationDeploymentJob.php` |
 | Rolling back in the dashboard lists images that Coolify tagged, so for us going back is deploying the earlier commit | https://coolify.io/docs/applications/deployments/rollbacks |
 | "Manual deployments only" turns off deploying on a push (the default is on) | https://coolify.io/docs/applications/configuration/advanced |
 | A private registry needs `docker login` on the server; the token is stored there readable, not encrypted | https://coolify.io/docs/applications/builds/docker-registries |
@@ -61,6 +62,9 @@ can change without notice: T10 checks these points on the server before the firs
 | Ports 8000, 6001, 6002 can be closed once the dashboard has a domain; a published port can bypass `ufw` | https://coolify.io/docs/core/infrastructure/servers/firewall |
 | Two-factor sign-in per user; the API is off until an administrator turns it on | https://coolify.io/docs/core/security/authentication/2fa, https://coolify.io/docs/api/authorization |
 | Its own backup holds settings and encrypted secrets, not our data; the key `APP_KEY` must be kept separately | https://coolify.io/docs/core/backup-and-recovery/instance-backup |
+
+**Published images are built a second time**, for both processors at once, from the same commit. So what CI started and looked at is an equal
+build, not the same file. The smoke test after a release is what checks the released ones.
 
 Coolify's own key `exclude_from_hc` is not used: in raw mode Docker Compose would refuse it.
 
@@ -100,7 +104,7 @@ Existing job names stay as they are (the branch ruleset uses them).
 | Job | When | Does | Secrets |
 |---|---|---|---|
 | `Images (amd64)`, `Images (arm64)` | pull request, `main` | builds three images, starts and checks them (`deploy/check-images.sh`, criteria 3, 4) | none |
-| `Publish images` | `main`, after all other jobs | builds for both processors and pushes; skips a tag that exists | `GITHUB_TOKEN`; the only job with `packages: write` |
+| `Publish images` | `main`, after all other jobs | builds four images (the backup of spec 011 too) for both processors and pushes; skips a tag that exists | `GITHUB_TOKEN`; the only job with `packages: write` |
 | `Dependency scan` (exists) | pull request, `main` | `npm audit` for the web app and the bridge, `pip-audit` for the agent; fails on high | none |
 | `Deployment (Compose)` (T7) | pull request touching `deploy/`, an image, or a migration; `main` | local Supabase, `deploy/local.ts`, the full smoke test, the network test | local throwaway values |
 | `Approval workflow (Temporal)` (exists) | as today | also replays the saved histories of earlier versions (T9) | as today |

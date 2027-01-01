@@ -30,8 +30,10 @@ const compose = parse(read("deploy/compose.yaml"), { merge: true }) as { service
 const services = Object.entries(compose.services);
 const ONCE = ["temporal-schema", "temporal-namespace"];
 const lasting = services.filter(([name]) => !ONCE.includes(name));
+/** Only waits for its nightly task, so there is nothing to ask it. */
+const WAITING = "backup";
 
-const DOCKERFILES = ["Dockerfile", "services/agents/Dockerfile", "services/bridge/Dockerfile"];
+const DOCKERFILES = ["Dockerfile", "services/agents/Dockerfile", "services/bridge/Dockerfile", "jobs/backup/Dockerfile"];
 const WORKFLOWS = ["ci.yml", "cleanup.yml"].map((name) => ({ name, text: read(`.github/workflows/${name}`) }));
 const ci = parse(WORKFLOWS[0]!.text) as Workflow;
 
@@ -49,7 +51,7 @@ describe("images", () => {
       ...[...WORKFLOWS[0]!.text.matchAll(/\b(?:tonistiigi\/binfmt|moby\/buildkit)\S*/g)].map((match) => match[0]),
     ];
     expect(foreign.length).toBeGreaterThan(3);
-    expect(bases).toHaveLength(6);
+    expect(bases).toHaveLength(8);
     expect(inCi).toHaveLength(3);
     expect([...foreign, ...bases, ...inCi].filter((image) => !pinned.test(image))).toEqual([]);
   });
@@ -60,6 +62,7 @@ describe("images", () => {
       "ghcr.io/nihass-dot/approval-desk-web:${SOURCE_COMMIT:?}-production",
       "ghcr.io/nihass-dot/approval-desk-agent:${SOURCE_COMMIT:?}",
       "ghcr.io/nihass-dot/approval-desk-bridge:${SOURCE_COMMIT:?}",
+      "ghcr.io/nihass-dot/approval-desk-backup:${SOURCE_COMMIT:?}",
     ]);
     for (const text of [read("deploy/compose.yaml"), ...DOCKERFILES.map(read)]) expect(text).not.toMatch(/:latest\b/);
   });
@@ -67,7 +70,7 @@ describe("images", () => {
   it("runs ours as a normal user, and lets only listed files into the build", () => {
     for (const path of DOCKERFILES) {
       const last = read(path).split(/^FROM /m).at(-1)!;
-      expect(last, path).toMatch(/^USER (node|agent)\r?$/m);
+      expect(last, path).toMatch(/^USER (node|agent|postgres)\r?$/m);
       const ignore = read(path.replace("Dockerfile", ".dockerignore")).split(/\r?\n/).filter((line) => line && !line.startsWith("#"));
       expect(ignore[0], path).toBe("*");
       expect(ignore.at(-1), path).toBe("**/.env*");
@@ -76,7 +79,7 @@ describe("images", () => {
 
   it("puts no secret into a build", () => {
     const args = DOCKERFILES.flatMap((path) => [...read(path).matchAll(/^ARG (\w+)/gm)].map((match) => match[1]));
-    expect(args).toEqual(["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "NEXT_PUBLIC_APP_URL", "NEXT_DEPLOYMENT_ID"]);
+    expect(args).toEqual(["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "NEXT_PUBLIC_APP_URL", "NEXT_DEPLOYMENT_ID", "TARGETARCH", "AGE", "RCLONE"]);
   });
 });
 
@@ -85,7 +88,8 @@ describe("secrets", () => {
     web: ["REDIS_PASSWORD"],
     redis: ["REDIS_PASSWORD"],
     agent: ["AGENT_SERVICE_TOKEN", "PROVIDER_API_KEY"],
-    bridge: ["SUPABASE_SERVICE_ROLE_KEY", "AGENT_SERVICE_TOKEN", "BRIDGE_PING_URL"],
+    bridge: ["SUPABASE_SERVICE_ROLE_KEY", "AGENT_SERVICE_TOKEN", "BRIDGE_PING_URL", "BRIDGE_MAIL_API_KEY"],
+    backup: ["PGPASSWORD", "SUPABASE_S3_KEY_ID", "SUPABASE_S3_SECRET", "BACKUP_B2_KEY", "BACKUP_PING_URL"],
     temporal: ["TEMPORAL_DB_PASSWORD"],
     "temporal-db": ["TEMPORAL_DB_PASSWORD"],
     "temporal-schema": ["TEMPORAL_DB_PASSWORD"],
@@ -102,7 +106,7 @@ describe("secrets", () => {
   it("writes no secret down: a setting that looks like one takes its value from the server", () => {
     for (const [name, service] of services) {
       for (const [setting, value] of Object.entries(service.environment ?? {})) {
-        if (/TOKEN|KEY|PASSWORD|PWD|PING_URL/.test(setting)) expect(value, `${name} ${setting}`).toMatch(/^\$\{\w+:[?-]\}$/);
+        if (/TOKEN|KEY|SECRET|PASSWORD|PWD|PING_URL/.test(setting)) expect(value, `${name} ${setting}`).toMatch(/^\$\{\w+:[?-]\}$/);
       }
     }
   });
@@ -133,12 +137,13 @@ describe("the network", () => {
       "temporal-db": ["temporal", "temporal-db", "temporal-schema"],
       "agent-internet": ["agent"],
       "bridge-internet": ["bridge"],
+      "backup-internet": ["backup"],
     });
   });
 
-  it("gives the internet only to the web app, the agent and the bridge", () => {
+  it("gives the internet only to the web app, the agent, the bridge and the backup", () => {
     const open = Object.entries(compose.networks).filter(([, network]) => !network?.internal).map(([name]) => name);
-    expect(open).toEqual(["proxy", "agent-internet", "bridge-internet"]);
+    expect(open).toEqual(["proxy", "agent-internet", "bridge-internet", "backup-internet"]);
   });
 
   it("gives only the web app a public address, and publishes no port", () => {
@@ -166,7 +171,7 @@ describe("running", () => {
 
   it("every lasting part has a health check and starts again by itself", () => {
     for (const [name, service] of lasting) {
-      expect(service.healthcheck?.test.length, name).toBeGreaterThan(1);
+      if (name !== WAITING) expect(service.healthcheck?.test.length, name).toBeGreaterThan(1);
       expect(service.restart, name).toBe("unless-stopped");
     }
     for (const name of ONCE) expect(compose.services[name]!.restart).toBe("no");

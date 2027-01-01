@@ -17,6 +17,9 @@ services:
   bridge:
     image: approval-desk-bridge:${SOURCE_COMMIT:?}
     extra_hosts: ["host.docker.internal:host-gateway"]
+  # Not on a laptop: `bash jobs/backup/test/run.sh` tries it there.
+  backup:
+    profiles: [never]
 
 networks:
   proxy: !override {}

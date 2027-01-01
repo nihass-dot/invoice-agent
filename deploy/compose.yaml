@@ -27,6 +27,8 @@ services:
     image: ghcr.io/nihass-dot/approval-desk-web:${SOURCE_COMMIT:?}-production
     environment:
       REDIS_URL: redis://default:${REDIS_PASSWORD:?}@redis:6379
+      # Coolify's proxy writes the visitor's address here. Another name only when Cloudflare stands in front (docs/dev-setup.md).
+      CLIENT_ADDRESS_HEADER: ${CLIENT_ADDRESS_HEADER:-x-real-ip}
     networks: [proxy, web-redis]
     tmpfs: ["/tmp", "/app/.next/cache:uid=1000,gid=1000"]
     # No depends_on: without Redis the app works, only without limits (ADR 0009).
@@ -117,6 +119,11 @@ services:
       BRIDGE_POLL_MS: ${BRIDGE_POLL_MS:-5000}
       BRIDGE_PING_URL: ${BRIDGE_PING_URL:-}
       BRIDGE_HEARTBEAT_DIR: /tmp
+      # Email reminders: all three, or none.
+      BRIDGE_MAIL_API_KEY: ${BRIDGE_MAIL_API_KEY:-}
+      BRIDGE_MAIL_FROM: ${BRIDGE_MAIL_FROM:-}
+      BRIDGE_APP_URL: ${BRIDGE_APP_URL:-}
+      BRIDGE_MAIL_DAILY_CAP: ${BRIDGE_MAIL_DAILY_CAP:-200}
     networks: [bridge-agent, bridge-temporal, bridge-internet]
     tmpfs: ["/tmp"]
     depends_on:
@@ -134,6 +141,36 @@ services:
       resources:
         limits: { cpus: "0.5", memory: 768M, pids: 200 }
         reservations: { memory: 384M }
+
+  # Waits. Coolify's scheduled task runs `backup` in it every night (spec 011, jobs/backup/README.md). Without its settings the
+  # task fails and names them; the site does not need them.
+  backup:
+    <<: *common
+    image: ghcr.io/nihass-dot/approval-desk-backup:${SOURCE_COMMIT:?}
+    command: ["sleep", "infinity"]
+    init: true
+    environment:
+      PGHOST: ${PGHOST:-}
+      PGPORT: ${PGPORT:-5432}
+      PGUSER: ${PGUSER:-}
+      PGPASSWORD: ${PGPASSWORD:-}
+      SUPABASE_S3_URL: ${SUPABASE_S3_URL:-}
+      SUPABASE_S3_REGION: ${SUPABASE_S3_REGION:-}
+      SUPABASE_S3_KEY_ID: ${SUPABASE_S3_KEY_ID:-}
+      SUPABASE_S3_SECRET: ${SUPABASE_S3_SECRET:-}
+      BACKUP_TARGET: ${BACKUP_TARGET:-}
+      BACKUP_PUBLIC_KEY: ${BACKUP_PUBLIC_KEY:-}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+      BACKUP_PING_URL: ${BACKUP_PING_URL:-}
+      RCLONE_CONFIG_B2_TYPE: b2
+      RCLONE_CONFIG_B2_ACCOUNT: ${BACKUP_B2_KEY_ID:-}
+      RCLONE_CONFIG_B2_KEY: ${BACKUP_B2_KEY:-}
+    networks: [backup-internet]
+    # The encrypted dump and one invoice file at a time. It counts as this part's memory.
+    tmpfs: ["/tmp:size=256m"]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 512M, pids: 200 }
 
   temporal:
     <<: *common
@@ -179,7 +216,8 @@ services:
     tmpfs: ["/tmp", "/var/run/postgresql:uid=70,gid=70"]
     shm_size: 128m
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "temporal"]
+      # Over the network: while it prepares an empty volume, it answers on its socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "temporal"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -255,9 +293,10 @@ networks:
   bridge-agent: { internal: true }
   bridge-temporal: { internal: true }
   temporal-db: { internal: true }
-  # Each to itself: both need the internet, and not each other.
+  # Each to itself: they need the internet, and not each other.
   agent-internet: {}
   bridge-internet: {}
+  backup-internet: {}
 
 volumes:
   temporal-data: {}

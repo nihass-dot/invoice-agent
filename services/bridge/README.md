@@ -46,7 +46,7 @@ A run that cannot go on is undone and needs attention.
 | `BRIDGE_MAIL_FROM` | The sender's address, verified at Brevo |
 | `BRIDGE_APP_URL` | The web app's address, for the link in the email |
 | `BRIDGE_MAIL_DAILY_CAP` | Most reminders per UTC day, 1 to 100000. Default 200; Brevo's free plan allows 300 emails a day |
-| `BRIDGE_HEARTBEAT_DIR` | Optional absolute path, used in the container. After every round the relay touches `alive` there, and `ready` after a good one. `node src/healthcheck.ts <folder>` reads them (spec 006 rule 17) |
+| `BRIDGE_HEARTBEAT_DIR` | Optional absolute path, used in the container. The bridge touches `alive` there at its start and after every round, and `ready` after a good one. `node src/healthcheck.ts <folder>` reads them (spec 006 rule 17) |
 | `WORKFLOW_TIME_SCALE` | For tests and demos: 0.01 makes the workflow's waits 100 times shorter. Refused when `NODE_ENV` is `production` |
 
 ## Switch on email reminders

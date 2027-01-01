@@ -19,4 +19,6 @@ export interface Engine {
   signal(workflowId: string, signal: Signal): Promise<"delivered" | "no_workflow">;
   /** `missing`: the engine does not know this id. `ended`: it does, and nothing more will happen. */
   look(workflowId: string): Promise<"running" | "ended" | "missing">;
+  /** Whether the engine is there at all. Throws when it is not. */
+  ping(): Promise<void>;
 }

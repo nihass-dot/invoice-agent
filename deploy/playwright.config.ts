@@ -6,6 +6,6 @@ export default defineConfig({
   testMatch: "full-path.spec.ts",
   reporter: "list",
   timeout: 180_000,
-  use: { baseURL: "http://localhost:3000" },
+  use: { baseURL: process.env.SMOKE_URL ?? "http://localhost:3000" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });

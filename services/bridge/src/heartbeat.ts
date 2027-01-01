@@ -1,4 +1,4 @@
-// Two files whose age says how the relay is doing: `alive` after every round, `ready` only after a good one. So the
+// Two files whose age says how the relay is doing: `alive` at the start and after every round, `ready` only after a good one. So the
 // bridge can be checked from inside its container without opening a port (spec 006 rule 17).
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -28,7 +28,7 @@ export type Health = "ready" | "not ready" | "hung";
 
 export function readHealth(dir: string, now = Date.now()): Health {
   const alive = age(dir, "alive", now);
-  if (alive === null) return "not ready"; // still starting
+  if (alive === null) return "not ready"; // not even started
   if (alive > STALE_AFTER_MS) return "hung";
   const ready = age(dir, "ready", now);
   return ready !== null && ready <= STALE_AFTER_MS ? "ready" : "not ready";

@@ -75,6 +75,9 @@ async function up(revision: string): Promise<void> {
       TEMPORAL_DB_PASSWORD: madeUp(),
       BRIDGE_POLL_MS: "1000",
       BRIDGE_PING_URL: "",
+      BRIDGE_MAIL_API_KEY: "",
+      BRIDGE_MAIL_FROM: "",
+      BRIDGE_APP_URL: "",
     },
   });
   await waitUntilReady();

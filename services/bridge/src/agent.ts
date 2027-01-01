@@ -8,6 +8,9 @@ export type AgentCall = {
   requestId: string;
 };
 
+/** The agent refuses for now because of its own limit a minute. It did not look at the file, so nothing was paid. */
+export const AGENT_FULL = "agent_full";
+
 /** The agent's answer, not yet trusted: `body` is parsed JSON of unknown shape. */
 export type AgentResult = { ok: true; body: unknown } | { ok: false; code: string };
 
@@ -97,7 +100,10 @@ export function createAgentClient(config: Config): AgentClient {
         return body === undefined ? { ok: false, code: "invalid_answer" } : { ok: true, body };
       }
       const refusal = agentErrorSchema.safeParse(body);
-      if (refusal.success) return { ok: false, code: refusal.data.error.code };
+      if (refusal.success) {
+        const { code, detail } = refusal.data.error;
+        return { ok: false, code: code === "provider_quota" && detail === "rate_limit" ? AGENT_FULL : code };
+      }
       // No readable refusal: a proxy or a crashed server answered. An outage looks like this; a rejected request does not.
       return { ok: false, code: response.status >= 500 ? "provider_unavailable" : "internal_error" };
     },

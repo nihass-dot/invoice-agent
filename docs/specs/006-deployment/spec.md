@@ -33,12 +33,13 @@ Revised 2027-01-02: one server with Coolify and Docker Compose, instead of k3d a
    | Temporal's schema and namespace jobs | `temporalio/admin-tools` | no | no; each runs once per deployment |
    | Temporal's Postgres | `postgres` | no | yes, one volume |
    | Redis | `redis` | no | no |
+   | Backup (spec 011), asleep except at night | built here | no | no |
    | OpenTelemetry Collector (optional, spec 005) | see spec 005 | no | no |
 
    One container of each. Coolify itself and its proxy run on the same server.
 2. **Private by network, not by promise.** Two parts can talk only if they share a network, and each pair that must talk has its own:
    proxy and web; web and Redis; bridge and agent; bridge and Temporal; Temporal, its schema job and its Postgres. These have no way to
-   the internet, except the first. The agent and the bridge each have one more network, alone on it, for the internet. No part
+   the internet, except the first. The agent, the bridge and the backup each have one network, alone on it, for the internet. No part
    publishes a port (`ports:`), because a published port bypasses the server's firewall.
 
    What this does not do: Docker networks do not limit which internet address or port is called, so "agent to Gemini only" and
@@ -52,8 +53,8 @@ Revised 2027-01-02: one server with Coolify and Docker Compose, instead of k3d a
    never change; Temporal's guide for small installs says 512. Closed workflows are kept 7 days. Its web page is not installed.
 
 ### Images
-5. **Three images**, built only by GitHub Actions from `main`, for `linux/amd64` and `linux/arm64`, and pushed to GitHub's registry (GHCR):
-   `ghcr.io/nihass-dot/approval-desk-web`, `-agent` and `-bridge`. So the same release runs on either server. The server only
+5. **Four images**, built only by GitHub Actions from `main`, for `linux/amd64` and `linux/arm64`, and pushed to GitHub's registry (GHCR):
+   `ghcr.io/nihass-dot/approval-desk-web`, `-agent`, `-bridge` and `-backup`. So the same release runs on either server. The server only
    pulls: building there would starve what runs. Images for a laptop are built on the laptop and never pushed.
 6. **The tag is the full commit SHA.** A tag is never moved and `latest` is not used. Images we do not build are pinned to an exact
    version and digest.
@@ -110,7 +111,8 @@ Revised 2027-01-02: one server with Coolify and Docker Compose, instead of k3d a
     | Temporal | 1 | 384 MB | 1024 MB |
     | Temporal's Postgres | 0.5 | 256 MB | 512 MB |
     | Redis | 0.1 | 32 MB | 96 MB |
-    | **Together** | | **1504 MB** | **3424 MB** |
+    | Backup, asleep except at night | 0.5 | none | 512 MB |
+    | **Together** | | **1504 MB** | **3936 MB** |
     | Collector, if used | 0.2 | 96 MB | 256 MB |
 
     Coolify asks for at least 2 cores and 2 GB for itself. So 2 cores and 8 GB are enough on paper, and Oracle's 12 GB leave room.
@@ -132,22 +134,22 @@ Revised 2027-01-02: one server with Coolify and Docker Compose, instead of k3d a
     | Temporal | its port answers; the namespace job then proves that it works |
     | Postgres, Redis | `pg_isready`, `redis-cli ping` |
 
-    **The bridge's heartbeat.** After every round the relay touches the file `alive`, whether or not the round worked, and
-    the file `ready` only if it worked. The bridge counts as healthy while `ready` is younger than 3 minutes. Docker never restarts a
+    **The bridge's heartbeat.** At its start and after every round the bridge touches the file `alive`, whether or not the round worked, and
+    the file `ready` only if it worked and Temporal answers. The bridge counts as healthy while `ready` is younger than 3 minutes. Docker never restarts a
     container for being unhealthy, so the check itself ends a bridge whose `alive` is older than 3 minutes, and its restart policy
     starts it again. (A failing relay still does a round at least once a minute.) So the bridge still opens no port.
 
     **Being told.** With `BRIDGE_PING_URL` set, the bridge calls it about once a minute while its rounds work, and a free outside
-    monitor (Healthchecks.io) emails the owner when the calls stop. It also notices that the whole server is gone. An engine that is
-    away while there is no work to deliver is not noticed this way.
+    monitor (Healthchecks.io) emails the owner when the calls stop. It also notices that the whole server is gone.
 
     **Reading at once.** The bridge asks the agent for at most 4 readings at a time; the engine retries the others.
-18. **Stopping.** On SIGTERM each part finishes the work in hand. The bridge gets 60 seconds, the web app 30, the agent 50.
+18. **Stopping.** On SIGTERM each part finishes the work in hand. The bridge gets 60 seconds, the web app 30, the agent 50. Coolify uses its
+    own setting for all parts instead, so the operator sets that to 60 (`docs/release.md`).
 
 ### The agent's own limit
 19. The agent accepts at most `AGENT_MAX_PER_MINUTE` requests a minute (1 to 600, default 30), counted in memory after the token check. Above
-    that it answers 429 with the existing code `provider_quota` and the detail `rate_limit`, before it reads the file. The bridge already
-    tries again later on that code. `/healthz` is never limited. This protects the model bill if the bridge or its token misbehaves.
+    that it answers 429 with the existing code `provider_quota` and the detail `rate_limit`, before it reads the file. To the bridge
+    that is a reading that waits, not a failed one: it asks nobody for 20 seconds and then goes on, so a backlog of any size is read in the end. `/healthz` is never limited. This protects the model bill if the bridge or its token misbehaves.
 
 ### Releasing
 20. **A release is one commit** on `main` whose CI is green. A person starts it by hand; nothing deploys on merge ("Auto deploy" is
@@ -220,8 +222,8 @@ Revised 2027-01-02: one server with Coolify and Docker Compose, instead of k3d a
 10. Given the agent, then its container is checked at `GET /healthz`.
 11. Given a bridge whose relay hangs, then it is restarted; given Supabase or Temporal is away, then it is not restarted by its check but is
     not healthy.
-12. Given more than `AGENT_MAX_PER_MINUTE` requests in a minute, then the agent answers 429 `provider_quota`, and the workflow
-    tries again later.
+12. Given more than `AGENT_MAX_PER_MINUTE` requests in a minute, then the agent answers 429 `provider_quota`, and the invoice
+    waits without using up one of its attempts.
 13. Given a release, then migrations, deployment and smoke test happen in that order, a failed step stops the rest, and no workflow can deploy.
 14. Given the database after the new migrations, then the previous release still passes its smoke test.
 15. Given a release, then the old bridge has stopped before the new one starts, and an approval waiting meanwhile

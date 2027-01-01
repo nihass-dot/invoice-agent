@@ -148,6 +148,17 @@ describe("project guardrails", () => {
     expect(offenders(others, /getServerEnv|REDIS_URL|CLIENT_ADDRESS_HEADER/)).toEqual([]);
   });
 
+  it("lets no organization take the name of a page", () => {
+    const pages = readdirSync(join(SRC, "app")).filter((name) => {
+      const folder = join(SRC, "app", name);
+      return !name.startsWith("[") && statSync(folder).isDirectory() && walk(folder).some((file) => /[\\/](page|route)\.tsx?$/.test(file));
+    });
+    const migrations = join(process.cwd(), "supabase", "migrations");
+    const definitions = readdirSync(migrations).sort().map((name) => readFileSync(join(migrations, name), "utf8")).filter((sql) => sql.includes("function public.reserved_org_slugs()\nreturns") || sql.includes("function public.reserved_org_slugs()\r\nreturns"));
+    expect(pages).toContain("healthz");
+    expect(pages.filter((page) => !definitions.at(-1)!.includes(`'${page}'`))).toEqual([]);
+  });
+
   it("keeps browser code away from the repo and the server environment", () => {
     const clientFiles = appCode.filter((file) => /^\s*["']use client["']/m.test(readFileSync(file, "utf8")));
     expect(clientFiles.length).toBeGreaterThan(0); // the rule must have something to check
@@ -356,7 +367,7 @@ describe("project guardrails", () => {
         const workflow = stripHash(readFileSync(join(folder, name), "utf8"));
         expect(workflow, name).not.toMatch(/secrets\.(BACKUP|PG|RCLONE|SUPABASE_S3)|pg_dump|supabase db dump/);
         for (const line of workflow.split(/\r?\n/).filter((text) => text.includes("jobs/backup"))) {
-          expect(line.trim(), name).toMatch(/^run: (shellcheck -x -P SCRIPTDIR jobs\/backup\/|bash jobs\/backup\/test\/run\.sh$)/);
+          expect(line.trim(), name).toMatch(/^run: (shellcheck -x -P SCRIPTDIR jobs\/backup\/|bash jobs\/backup\/test\/run\.sh$)|^docker build --tag backup:check jobs\/backup$|^for part in .* backup:jobs\/backup; do$/);
         }
       }
     });

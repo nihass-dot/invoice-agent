@@ -7,6 +7,7 @@ import { pause, TimeUp, withinTime } from "./waiting.ts";
 const BATCH = 10;
 // A claim lasts one minute; a delivery that takes longer would overlap with the next one.
 const DELIVERY_TIMEOUT_MS = 20_000;
+const PING_TIMEOUT_MS = 10_000;
 const MAX_PAUSE_MS = 60_000;
 
 type Work = Answer<"wf_claim_outbox">[number];
@@ -45,9 +46,16 @@ export async function relayOnce({ db, engine, batch = BATCH, deliveryTimeoutMs =
   return { claimed: claimed.length, delivered, failed: claimed.length - delivered };
 }
 
+/** Without work to deliver, a round does not notice that the engine is away. Deadlines do not pass then, so it is asked. */
+const engineAnswers = (engine: Engine) =>
+  withinTime(engine.ping(), PING_TIMEOUT_MS).then(
+    () => true,
+    () => false,
+  );
+
 /**
  * Runs until `signal` is aborted and finishes the round it is in. Never throws: with the database away it waits longer each
- * time. Calls `alive` after every round, and `healthy` only after one in which everything worked.
+ * time. Calls `alive` after every round, and `healthy` only after one in which everything worked and the engine answers.
  */
 export async function runRelay(deps: Deps & { pollMs: number; signal: AbortSignal; pause?: typeof pause; alive?: () => void; healthy?: () => void }): Promise<void> {
   const wait = deps.pause ?? pause;
@@ -57,8 +65,7 @@ export async function runRelay(deps: Deps & { pollMs: number; signal: AbortSigna
       const report = await relayOnce(deps);
       failures = 0;
       deps.alive?.();
-      // The database answered and everything claimed reached the engine.
-      if (report.failed === 0) deps.healthy?.();
+      if (deps.healthy && report.failed === 0 && (await engineAnswers(deps.engine))) deps.healthy();
       if (report.claimed >= (deps.batch ?? BATCH)) continue; // there is probably more
       await wait(deps.pollMs, deps.signal);
     } catch {
