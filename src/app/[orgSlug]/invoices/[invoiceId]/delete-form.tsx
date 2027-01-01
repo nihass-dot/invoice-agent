@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { deleteInvoiceAction } from "@/features/invoices/actions";
 import { initialDeleteActionState } from "@/features/invoices/types";
+import { SubmitButton } from "../../../submit-button";
 
 /**
  * Two steps, so a stray click cannot delete: first the button, then an explicit confirmation. Owners and admins only.
@@ -47,20 +48,16 @@ export function DeleteForm({ orgSlug, invoiceId }: { orgSlug: string; invoiceId:
       <p role="alert" className="text-sm" data-testid="delete-warning">
         This permanently deletes the invoice and its file. The same file can be uploaded again afterwards.
       </p>
-      {state.status === "error" && state !== seen && (
+      {state.status === "error" && state !== seen && !pending && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-400" data-testid="delete-error">
           {state.message}
         </p>
       )}
       <div className="flex gap-3">
-        <button
-          type="submit"
-          disabled={pending}
-          className="btn-danger"
-        >
-          {pending ? "Deleting..." : "Yes, delete it"}
-        </button>
-        <button ref={cancel} type="button" disabled={pending} onClick={() => setConfirming(false)} className="text-sm underline">
+        <SubmitButton pending={pending} waiting="Deleting..." className="btn-danger">
+          Yes, delete it
+        </SubmitButton>
+        <button ref={cancel} type="button" aria-disabled={pending || undefined} onClick={() => !pending && setConfirming(false)} className="text-sm underline">
           Cancel
         </button>
       </div>

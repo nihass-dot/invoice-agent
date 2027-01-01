@@ -124,6 +124,6 @@ export async function leaveOrganizationAction(
   const result = await withRepo((repo) => leaveOrganization({ orgId: actor.orgId }, actor.who, { repo }));
 
   // Left: this organization's pages are no longer visible to them, so go to their other options.
-  if (result.ok) redirect("/onboarding");
+  if (result.ok) redirect("/onboarding?notice=left");
   return toState(result, actor.slug, LEAVE_MESSAGES);
 }

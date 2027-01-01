@@ -27,7 +27,7 @@ test.describe("invitations", () => {
     // The link is shown once, in full, on this origin.
     const link = page.getByTestId("invitation-link");
     await expect(link).toHaveValue(/^http:\/\/localhost:3000\/invite\/[A-Za-z0-9_-]{43}$/);
-    await expect(page.getByRole("status")).toContainText(invitee);
+    await expect(page.getByTestId("invite-result")).toContainText(invitee);
     await page.getByRole("button", { name: "Copy link" }).click();
     await expect(page.getByRole("button", { name: /Copied|Select and copy/ })).toBeVisible();
 

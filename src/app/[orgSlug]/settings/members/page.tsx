@@ -10,6 +10,7 @@ import { canInviteRole, canManageInvitations } from "@/features/invitations/perm
 import { getMembershipForSlug } from "@/features/organizations/queries";
 import { ROLE_LABELS } from "@/features/organizations/roles";
 import type { OrgRole } from "@/features/organizations/service";
+import { Announcer } from "./announcer";
 import { InviteForm } from "./invite-form";
 import { LeaveButton, RemoveButton, RoleForm } from "./member-controls";
 import { RevokeButton } from "./revoke-button";
@@ -50,6 +51,7 @@ async function Invitations({
       <h2 id="people-heading" className="text-xl font-semibold">
         People
       </h2>
+      <Announcer testId="people-result">
       <ul className="flex flex-col divide-y divide-line" data-testid="member-list">
         {members.map((member) => {
           const isSelf = member.userId === user?.id;
@@ -111,6 +113,7 @@ async function Invitations({
           );
         })}
       </ul>
+      </Announcer>
     </section>
   );
 
@@ -142,6 +145,7 @@ async function Invitations({
         <h2 id="pending-heading" className="text-xl font-semibold">
           Pending invitations
         </h2>
+        <Announcer testId="pending-result">
         {pending.length === 0 ? (
           <p className="text-muted" data-testid="no-pending">
             No pending invitations.
@@ -169,6 +173,7 @@ async function Invitations({
             ))}
           </ul>
         )}
+        </Announcer>
       </section>
     </Reveal>
   );

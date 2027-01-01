@@ -6,9 +6,24 @@ import {
   leaveOrganizationAction,
   removeMemberAction,
 } from "@/features/members/actions";
-import { initialMemberActionState } from "@/features/members/types";
+import { initialMemberActionState, type MemberActionState } from "@/features/members/types";
 import { ROLE_LABELS } from "@/features/organizations/roles";
 import type { OrgRole } from "@/features/organizations/service";
+import { SubmitButton } from "../../../submit-button";
+import { useAnnounce } from "./announcer";
+
+/** Runs the action and says `done()` when it worked. Not in an effect: a removed person's row is gone by then. */
+function useSaying(
+  action: (previous: MemberActionState, formData: FormData) => Promise<MemberActionState>,
+  done: (formData: FormData) => string,
+) {
+  const announce = useAnnounce();
+  return async (previous: MemberActionState, formData: FormData) => {
+    const answer = await action(previous, formData);
+    if (answer.status === "done") announce(done(formData));
+    return answer;
+  };
+}
 
 function ErrorText({ message }: { message: string }) {
   return (
@@ -32,7 +47,10 @@ export function RoleForm({
   /** Roles the signed-in user may set for this person (always includes the current role). */
   options: OrgRole[];
 }) {
-  const [state, formAction, pending] = useActionState(changeMemberRoleAction, initialMemberActionState);
+  const [state, formAction, pending] = useActionState(
+    useSaying(changeMemberRoleAction, (formData) => `${email} now has the role ${ROLE_LABELS[formData.get("role") as OrgRole]}.`),
+    initialMemberActionState,
+  );
   // The menu must never keep showing a choice the server refused. It starts from `current` (the server's role, which
   // the action reloads, also after a refusal) and is rebuilt from it after every refusal. React also resets the form
   // after each submission, which goes back to the same `defaultValue`. Not a controlled select: a form reset would
@@ -61,15 +79,10 @@ export function RoleForm({
           </option>
         ))}
       </select>
-      <button
-        type="submit"
-        disabled={pending}
-        aria-label={`Save role for ${email}`}
-        className="btn-secondary py-1"
-      >
-        {pending ? "Saving..." : "Save"}
-      </button>
-      {state.status === "error" && <ErrorText message={state.message} />}
+      <SubmitButton pending={pending} waiting="Saving..." aria-label={`Save role for ${email}`} className="btn-secondary py-1">
+        Save
+      </SubmitButton>
+      {state.status === "error" && !pending && <ErrorText message={state.message} />}
     </form>
   );
 }
@@ -83,21 +96,19 @@ export function RemoveButton({
   userId: string;
   email: string;
 }) {
-  const [state, formAction, pending] = useActionState(removeMemberAction, initialMemberActionState);
+  const [state, formAction, pending] = useActionState(
+    useSaying(removeMemberAction, () => `${email} was removed from the organization.`),
+    initialMemberActionState,
+  );
 
   return (
     <form action={formAction} className="flex items-center gap-2">
       <input type="hidden" name="orgSlug" value={orgSlug} />
       <input type="hidden" name="userId" value={userId} />
-      <button
-        type="submit"
-        disabled={pending}
-        aria-label={`Remove ${email}`}
-        className="text-sm text-red-700 underline disabled:opacity-60 dark:text-red-400"
-      >
-        {pending ? "Removing..." : "Remove"}
-      </button>
-      {state.status === "error" && <ErrorText message={state.message} />}
+      <SubmitButton pending={pending} waiting="Removing..." aria-label={`Remove ${email}`} className="text-sm text-red-700 underline aria-disabled:opacity-60 dark:text-red-400">
+        Remove
+      </SubmitButton>
+      {state.status === "error" && !pending && <ErrorText message={state.message} />}
     </form>
   );
 }
@@ -108,14 +119,10 @@ export function LeaveButton({ orgSlug }: { orgSlug: string }) {
   return (
     <form action={formAction} className="flex items-center gap-2">
       <input type="hidden" name="orgSlug" value={orgSlug} />
-      <button
-        type="submit"
-        disabled={pending}
-        className="text-sm text-red-700 underline disabled:opacity-60 dark:text-red-400"
-      >
-        {pending ? "Leaving..." : "Leave organization"}
-      </button>
-      {state.status === "error" && <ErrorText message={state.message} />}
+      <SubmitButton pending={pending} waiting="Leaving..." className="text-sm text-red-700 underline aria-disabled:opacity-60 dark:text-red-400">
+        Leave organization
+      </SubmitButton>
+      {state.status === "error" && !pending && <ErrorText message={state.message} />}
     </form>
   );
 }

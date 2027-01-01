@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { createOrganizationAction } from "@/features/organizations/actions";
 import { initialCreateOrgState } from "@/features/organizations/types";
+import { SubmitButton } from "../submit-button";
 
 export function CreateOrgForm() {
   const [state, formAction, pending] = useActionState(
@@ -25,19 +26,15 @@ export function CreateOrgForm() {
         />
       </label>
 
-      {state.status === "error" && (
+      {state.status === "error" && !pending && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-400">
           {state.message}
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="btn-primary"
-      >
-        {pending ? "Creating..." : "Create organization"}
-      </button>
+      <SubmitButton pending={pending} waiting="Creating..." className="btn-primary">
+        Create organization
+      </SubmitButton>
     </form>
   );
 }

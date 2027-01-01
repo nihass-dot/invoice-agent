@@ -206,6 +206,13 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       that they exist. CI also replays every workflow it ran. Not covered: approvals still waiting when
       the workflow's code changes (see "Known and accepted" in the spec). New guardrails: no way from the web app to the
       engine, no SQL in the bridge, no shorter deadlines in production.
+- [ ] Issue #56 (built; open until somebody has listened with NVDA): every flow works with the keyboard alone and every result is in a place a screen reader reads out (spec 009
+      rule 6, `e2e/keyboard.spec.ts`). The list for listening is in `docs/specs/009-ui-refresh/tasks.md`.
+- [x] Issue #25: spec 005 (observability) written, status `draft`. Nothing is built.
+- [x] Issue #26: spec 006 (deployment) written, status `draft`, with ADR 0013 (the web app runs in the cluster), `proposed`.
+      Nothing is built. Its open questions are the owner's to answer before T1.
+- [x] Issue #27: `npm run demo:seed`, the walkthrough `docs/demo.md`, a new `README.md` and `docs/case-study.md`. The demo uses
+      the stand-in reader: no real model has been measured (003 T6b, issue #51).
 
 ## Next
 - [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
@@ -242,3 +249,4 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - Signed-in pages checked in light and dark at 360 to 1280 px (issue #55): lowest text contrast 5.7 to 1, nothing cut off.
 - The invoice list and invoice page show the same reading states as the dashboard, not the stored `uploaded`.
 - Technical details are closed by default; one date style and one set of role names; an only owner is told they cannot leave.
+- Keyboard and screen reader pass of the remaining flows (issue #56).

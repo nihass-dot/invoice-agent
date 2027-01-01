@@ -298,7 +298,7 @@ test.describe("invoices", () => {
 
     await owner.page.getByRole("button", { name: "Delete invoice" }).click();
     await owner.page.getByRole("button", { name: "Yes, delete it" }).click();
-    await expect(owner.page).toHaveURL(new RegExp(`${orgPath}/invoices$`));
+    await expect(owner.page).toHaveURL(new RegExp(`${orgPath}/invoices\\?notice=deleted$`));
     await expect(owner.page.getByTestId("no-invoices")).toBeVisible();
 
     // Gone for everyone: the page and the download are the same not-found, and the member's list is empty.

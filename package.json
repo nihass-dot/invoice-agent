@@ -16,7 +16,9 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
-    "db:types": "supabase gen types typescript --local > src/lib/db/database.types.ts"
+    "db:types": "supabase gen types typescript --local > src/lib/db/database.types.ts",
+    "demo:env": "node --disable-warning=ExperimentalWarning jobs/demo/write-env.ts",
+    "demo:seed": "node --disable-warning=ExperimentalWarning jobs/demo/run.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
