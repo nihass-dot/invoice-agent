@@ -524,6 +524,7 @@ isOneToOne: false
 "org_id": string,
 "outcome": string | null,
 "reason": string | null,
+"reopen_reason": string | null,
 "reopened": boolean,
 "rules_decided_at": string | null,
 "rules_decision": string | null,
