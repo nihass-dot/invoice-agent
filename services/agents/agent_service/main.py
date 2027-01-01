@@ -35,6 +35,7 @@ def create_app(settings: Settings | None = None, provider: ExtractionProvider | 
         token=settings.token,
         max_body_bytes=MAX_BODY_BYTES,
         open_paths=frozenset({"/healthz"}),
+        max_per_minute=settings.max_per_minute,
     )
 
     @app.exception_handler(AgentError)

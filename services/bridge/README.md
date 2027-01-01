@@ -19,6 +19,8 @@ A run that cannot go on is undone and needs attention.
 | `src/agent.ts`, `src/answer.ts` | Calls the agent service and checks its answer. |
 | `src/reconcile.ts` | Finds runs whose workflow is gone: starts it again, or ends the run if the workflow was stopped. |
 | `src/waiting.ts` | A pause that can be cut short, and a time limit. |
+| `src/ping.ts` | Tells an outside monitor that the bridge works. |
+| `src/heartbeat.ts`, `src/healthcheck.ts` | Files that say how the relay is doing, and the container's health check that reads them. It ends a bridge that hangs. |
 
 ## Rules
 - Nothing is logged: no bodies, no invoice text, no keys. It says when it starts, runs and stops, and names settings, never values.
@@ -38,6 +40,7 @@ A run that cannot go on is undone and needs attention.
 | `BRIDGE_POLL_MS` | How often to look for work, 100 to 60000. Default 1000 |
 | `BRIDGE_RECONCILE_MS` | How often to look for runs without a workflow, 100 to 3600000. Default 300000 (5 minutes) |
 | `BRIDGE_PING_URL` | Optional. Called about once a minute while the bridge works, so an outside monitor can email you when it stops. A free check at healthchecks.io does this. Treat the address as a secret |
+| `BRIDGE_HEARTBEAT_DIR` | Optional absolute path, used in the container. After every round the relay touches `alive` there, and `ready` after a good one. `node src/healthcheck.ts <folder>` reads them (spec 006 rule 17) |
 | `WORKFLOW_TIME_SCALE` | For tests and demos: 0.01 makes the workflow's waits 100 times shorter. Refused when `NODE_ENV` is `production` |
 
 ## Work on it

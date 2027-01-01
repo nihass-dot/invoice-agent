@@ -23,6 +23,8 @@ const schema = z.object({
   WORKFLOW_TIME_SCALE: z.coerce.number().positive().max(1).default(1),
   // Called about once a minute while the bridge works. Leave empty to have no outside monitor.
   BRIDGE_PING_URL: httpUrl.optional(),
+  // Where to leave the files that the container's health check looks at (heartbeat.ts). Not set: no files.
+  BRIDGE_HEARTBEAT_DIR: z.string().regex(/^\//).optional(),
   NODE_ENV: z.string().optional(),
 }).refine((env) => env.NODE_ENV !== "production" || env.WORKFLOW_TIME_SCALE === 1, { path: ["WORKFLOW_TIME_SCALE"] });
 
@@ -34,6 +36,7 @@ export type Config = {
   reconcileMs: number;
   timeScale: number;
   pingUrl?: string;
+  heartbeatDir?: string;
 };
 
 /** The settings, or the names of the missing or invalid ones. Never their values. */
@@ -54,6 +57,7 @@ export function readConfig(
       reconcileMs: env.BRIDGE_RECONCILE_MS,
       timeScale: env.WORKFLOW_TIME_SCALE,
       pingUrl: env.BRIDGE_PING_URL,
+      heartbeatDir: env.BRIDGE_HEARTBEAT_DIR,
     },
   };
 }

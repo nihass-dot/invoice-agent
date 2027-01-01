@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  // A server with only the files it needs, for the container image (spec 006).
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   // No other site may frame the app, and no file is read as another type. A full script policy needs

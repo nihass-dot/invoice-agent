@@ -1,0 +1,263 @@
+# The whole of Approval Desk except Supabase, on one server (spec 006, ADR 0014).
+#
+# Coolify must run this file as it is: Advanced > Docker compose > Compose deployment > "Raw (deploy file as-is)". In its
+# normal mode it gives every container all variables, secrets included, and joins them all to one network. That would
+# undo what this file is for. Nothing here may use `ports:`: a published port bypasses the server's firewall.
+#
+# A value marked with `:?` stops the deployment when it is missing. All names are in .env.example. Coolify sets SOURCE_COMMIT
+# and COOLIFY_RESOURCE_UUID itself.
+
+x-common: &common
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-temporal-db-address: &temporal-db-address
+  POSTGRES_SEEDS: temporal-db
+  POSTGRES_USER: temporal
+  POSTGRES_PWD: ${TEMPORAL_DB_PASSWORD:?}
+
+services:
+  web:
+    <<: *common
+    image: ghcr.io/nihass-dot/approval-desk-web:${SOURCE_COMMIT:?}-production
+    environment:
+      REDIS_URL: redis://default:${REDIS_PASSWORD:?}@redis:6379
+    networks: [proxy, web-redis]
+    tmpfs: ["/tmp", "/app/.next/cache:uid=1000,gid=1000"]
+    # No depends_on: without Redis the app works, only without limits (ADR 0009).
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 512M, pids: 200 }
+        reservations: { memory: 256M }
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${COOLIFY_RESOURCE_UUID:?}
+      traefik.http.services.approval-desk.loadbalancer.server.port: "3000"
+      traefik.http.routers.approval-desk.rule: Host(`${APP_DOMAIN:?}`)
+      traefik.http.routers.approval-desk.entrypoints: https
+      traefik.http.routers.approval-desk.tls: "true"
+      traefik.http.routers.approval-desk.tls.certresolver: letsencrypt
+      traefik.http.routers.approval-desk.service: approval-desk
+      traefik.http.routers.approval-desk-http.rule: Host(`${APP_DOMAIN:?}`)
+      traefik.http.routers.approval-desk-http.entrypoints: http
+      traefik.http.routers.approval-desk-http.middlewares: approval-desk-to-https
+      traefik.http.routers.approval-desk-http.service: approval-desk
+      traefik.http.middlewares.approval-desk-to-https.redirectscheme.scheme: https
+      traefik.http.middlewares.approval-desk-to-https.redirectscheme.permanent: "true"
+
+  redis:
+    <<: *common
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    user: "999:1000"
+    # Counters and short-lived keys only, so nothing is written to disk.
+    command: ["sh", "-c", "exec redis-server --save '' --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru --requirepass \"$$REDIS_PASSWORD\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    networks: [web-redis]
+    tmpfs: ["/data", "/tmp"]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits: { cpus: "0.1", memory: 96M, pids: 200 }
+        reservations: { memory: 32M }
+
+  agent:
+    <<: *common
+    image: ghcr.io/nihass-dot/approval-desk-agent:${SOURCE_COMMIT:?}
+    environment:
+      AGENT_SERVICE_TOKEN: ${AGENT_SERVICE_TOKEN:?}
+      AGENT_MAX_PER_MINUTE: ${AGENT_MAX_PER_MINUTE:-30}
+      EXTRACTION_PROVIDER: gemini
+      PROVIDER_API_KEY: ${PROVIDER_API_KEY:?}
+      PROVIDER_MODEL: ${PROVIDER_MODEL:-}
+    networks: [bridge-agent, agent-internet]
+    # An uploaded file larger than 1 MB is kept here while it is read.
+    tmpfs: ["/tmp:size=64m"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    stop_grace_period: 50s
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 512M, pids: 200 }
+        reservations: { memory: 192M }
+
+  bridge:
+    <<: *common
+    image: ghcr.io/nihass-dot/approval-desk-bridge:${SOURCE_COMMIT:?}
+    # The health check ends a bridge that hangs. That only works when the bridge is not process 1.
+    init: true
+    environment:
+      SUPABASE_URL: ${SUPABASE_URL:?}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?}
+      AGENT_SERVICE_URL: http://agent:8001
+      AGENT_SERVICE_TOKEN: ${AGENT_SERVICE_TOKEN:?}
+      TEMPORAL_ADDRESS: temporal:7233
+      BRIDGE_POLL_MS: ${BRIDGE_POLL_MS:-5000}
+      BRIDGE_PING_URL: ${BRIDGE_PING_URL:-}
+      BRIDGE_HEARTBEAT_DIR: /tmp
+    networks: [bridge-agent, bridge-temporal, bridge-internet]
+    tmpfs: ["/tmp"]
+    depends_on:
+      agent: { condition: service_healthy }
+      temporal-namespace: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "node", "src/healthcheck.ts", "/tmp"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 5s
+    stop_grace_period: 60s
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 768M, pids: 200 }
+        reservations: { memory: 384M }
+
+  temporal:
+    <<: *common
+    image: temporalio/server:1.33.0@sha256:186e82429c2c22489a82cd1ef38f22b101d3b9e06a4e1d88b662061587182518
+    # The server wants a file with dynamic settings, and the image has none. We change nothing, so it is empty.
+    command: ["sh", "-c", "echo '{}' > /tmp/dynamic.yaml && exec /etc/temporal/entrypoint.sh"]
+    environment:
+      <<: *temporal-db-address
+      DB: postgres12
+      # Can never be changed once the database exists (spec 006 rule 4).
+      NUM_HISTORY_SHARDS: "512"
+      BIND_ON_IP: 0.0.0.0
+      # The server's parts talk to each other inside this one container. It is on two networks, so it cannot guess.
+      TEMPORAL_BROADCAST_ADDRESS: 127.0.0.1
+      DYNAMIC_CONFIG_FILE_PATH: /tmp/dynamic.yaml
+      LOG_LEVEL: warn
+    networks: [bridge-temporal, temporal-db]
+    tmpfs: ["/tmp"]
+    depends_on:
+      temporal-schema: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "7233"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+      start_interval: 3s
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 1024M, pids: 200 }
+        reservations: { memory: 384M }
+
+  temporal-db:
+    <<: *common
+    image: postgres:16.16-alpine3.25@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    user: "70:70"
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: ${TEMPORAL_DB_PASSWORD:?}
+    networks: [temporal-db]
+    volumes: ["temporal-data:/var/lib/postgresql/data"]
+    tmpfs: ["/tmp", "/var/run/postgresql:uid=70,gid=70"]
+    shm_size: 128m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "temporal"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 512M, pids: 200 }
+        reservations: { memory: 256M }
+
+  # Runs once per deployment, and changes nothing when the two databases are already as this version needs them.
+  temporal-schema:
+    <<: *common
+    image: temporalio/admin-tools:1.33.0@sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f
+    restart: "no"
+    environment:
+      <<: *temporal-db-address
+      SQL_PASSWORD: ${TEMPORAL_DB_PASSWORD:?}
+    command:
+      - sh
+      - -ec
+      - |
+        tool() { temporal-sql-tool --plugin postgres12 --ep "$$POSTGRES_SEEDS" -p 5432 -u "$$POSTGRES_USER" --db "$$@"; }
+        prepare() {
+          tool "$$1" create
+          tool "$$1" setup-schema -v 0.0
+          tool "$$1" update-schema -d "/etc/temporal/schema/postgresql/v12/$$2/versioned"
+        }
+        prepare temporal temporal
+        prepare temporal_visibility visibility
+    networks: [temporal-db]
+    tmpfs: ["/tmp"]
+    depends_on:
+      temporal-db: { condition: service_healthy }
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M, pids: 200 }
+
+  # Runs once per deployment. Finished workflows are kept for 7 days.
+  temporal-namespace:
+    <<: *common
+    image: temporalio/admin-tools:1.33.0@sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f
+    restart: "no"
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      HOME: /tmp
+    command:
+      - sh
+      - -ec
+      - |
+        for attempt in $$(seq 1 30); do
+          temporal operator namespace describe -n default > /dev/null 2>&1 && exit 0
+          temporal operator namespace create -n default --retention 7d > /dev/null 2>&1 || sleep 3
+        done
+        echo "Temporal did not make its namespace" >&2
+        exit 1
+    networks: [bridge-temporal]
+    tmpfs: ["/tmp"]
+    depends_on:
+      temporal: { condition: service_healthy }
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M, pids: 200 }
+
+# Two parts can talk only when they share a network. `internal` networks have no way to the internet.
+networks:
+  # Made by Coolify for this application, and joined by its proxy. Only the web app is on it with the proxy.
+  proxy:
+    external: true
+    name: ${COOLIFY_RESOURCE_UUID:?}
+  web-redis: { internal: true }
+  bridge-agent: { internal: true }
+  bridge-temporal: { internal: true }
+  temporal-db: { internal: true }
+  # Each to itself: both need the internet, and not each other.
+  agent-internet: {}
+  bridge-internet: {}
+
+volumes:
+  temporal-data: {}

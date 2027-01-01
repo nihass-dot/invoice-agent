@@ -22,6 +22,7 @@ and records the answer itself.
 | 422 | `file_mismatch` | the bytes are not the declared type (`detail: type`) or hash (`detail: hash`) |
 | 502 | `invalid_answer` | the model's reply was not exactly the expected JSON object (`detail: not_json` or `shape`) |
 | 503, 429 | `provider_unavailable`, `provider_quota` | the model provider could not answer |
+| 429 | `provider_quota` (`detail: rate_limit`) | more than `AGENT_MAX_PER_MINUTE` requests in a minute (1 to 600, default 30), checked after the secret and before the body is read. Counted in memory, so run one process. `/healthz` is never limited |
 | 500 | `internal_error` | anything unexpected (no internals are returned) |
 
 The codes after `bad_request` are the ones the database stores for a failed run.
@@ -84,6 +85,8 @@ For browser and workflow tests only, `EXTRACTION_FAKE_MARKERS=1` lets a PDF comm
 provider. It is off unless set to exactly `1`: an uploaded file is
 attacker-controlled, so a marker must never choose a code path in a real deployment.
 Never commit the secret.
+
+As a container: `Dockerfile`, started by `deploy/compose.yaml` (spec 006).
 
 ## Try it with Postman
 Import `docs/postman/approval-desk.postman_collection.json`. It has two requests, health and extract, and
