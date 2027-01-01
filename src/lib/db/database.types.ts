@@ -283,6 +283,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"org_events": {
+                  Row: {
+                    "action": string,"actor_id": string | null,"created_at": string,"detail": Json,"id": number,"org_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor_id"?: string | null,"created_at"?: string,"detail"?: Json,"id"?: never,"org_id": string
+                  }
+                  Update: {
+                    "action"?: string,"actor_id"?: string | null,"created_at"?: string,"detail"?: Json,"id"?: never,"org_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "org_events_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"organizations": {
                   Row: {
                     "created_at": string,"created_by": string | null,"id": string,"name": string,"slug": string

@@ -4,6 +4,20 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // No other site may frame the app, and no file is read as another type. A full script policy needs
+  // per-request nonces and is not set yet.
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: [
+        { key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'" },
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Strict-Transport-Security", value: "max-age=31536000" },
+      ],
+    },
+  ],
   experimental: {
     // Invoice uploads go through a server action (spec 002, ADR 0004). The default is 1 MB; files may be 4 MiB,
     // plus the form's own overhead. Stays under the roughly 4.5 MB request cap of the free hosting tiers.

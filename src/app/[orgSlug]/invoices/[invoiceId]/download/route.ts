@@ -23,10 +23,10 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/[orgSlug]/in
   // One question to the auth server per click: the membership lookup below takes this verified user.
   const user = await getCurrentUser();
   if (!user) {
-    // The request's own origin, as the proxy does for every other page (issue #20).
-    const url = new URL("/sign-in", request.nextUrl.origin);
-    url.searchParams.set("next", path);
-    return NextResponse.redirect(url, { headers: NO_STORE });
+    // A relative address: the browser keeps the origin it used (issue #20), and the server's own host name,
+    // for example 0.0.0.0 in a container, cannot leak into it.
+    const location = `/sign-in?${new URLSearchParams({ next: path })}`;
+    return new NextResponse(null, { status: 307, headers: { ...NO_STORE, Location: location } });
   }
 
   const membership = await getMembershipForUser(orgSlug, user.id);

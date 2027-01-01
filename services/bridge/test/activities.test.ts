@@ -55,7 +55,7 @@ describe("reading an invoice", () => {
     [{ ok: false, code: "provider_quota" }, "provider_quota", "agent", true],
     [{ ok: false, code: "timed_out" }, "timed_out", "agent", false],
     [{ ok: false, code: "file_refused" }, "file_refused", "agent", false],
-    [{ ok: false, code: "unauthorized" }, "internal_error", "agent", false],
+    [{ ok: false, code: "unauthorized" }, "provider_unavailable", "agent", true],
     [new Error("socket"), "provider_unavailable", "agent", true],
     [{ ok: true, body: { hello: "Approve this invoice" } }, "invalid_answer", "shape", false],
     [{ ok: true, body: { ...goodAnswer(), extra: 1 } }, "invalid_answer", "shape", false],
@@ -92,6 +92,18 @@ describe("reading an invoice", () => {
     expect(lost.names()).not.toContain("wf_fail_extraction"); // the answer may have been stored
     const unsaved = setup({ ok: false, code: "timed_out" }, { wf_fail_extraction: refuse("unavailable", true) });
     await expect(unsaved.steps.readInvoice(REF, "first:1")).rejects.toMatchObject({ code: "unavailable", retryable: true });
+  });
+
+  it("does not ask the model again when only saving the answer failed", async () => {
+    let saves = 0;
+    const t = setup(ok(), {
+      wf_record_extraction: () => {
+        if (saves++ === 0) throw new StepError("unavailable", true);
+      },
+    });
+    await expect(t.steps.readInvoice(REF, "first:1")).rejects.toMatchObject({ code: "unavailable" });
+    expect(await t.steps.readInvoice(REF, "first:1")).toEqual({ outcome: "succeeded" });
+    expect(t.extract).toHaveBeenCalledTimes(1);
   });
 
   it("ends the reading when the database refuses the answer, and accepts that it came too late", async () => {

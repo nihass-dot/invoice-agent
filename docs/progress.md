@@ -250,3 +250,11 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - The invoice list and invoice page show the same reading states as the dashboard, not the stored `uploaded`.
 - Technical details are closed by default; one date style and one set of role names; an only owner is told they cannot leave.
 - Keyboard and screen reader pass of the remaining flows (issue #56).
+
+## Audit fixes (2027-01-01, branch `fix/audit-findings`)
+- Fixed: invitation limit and sender check, late uploads, runs per day (40), a record of setting and member changes,
+  security headers and cookies, sign-in outage screen, download redirect, no second model call when only saving
+  failed, dependency scan and time limits in CI.
+- Still open from the audit: a test of migrations on existing data, a full script policy, the sign-in link being
+  opened by mail scanners, the shared sign-in limit per server address, and the product decisions (quota, backups,
+  retention, auto-approve checks, corrections, reminders).

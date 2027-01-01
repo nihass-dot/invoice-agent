@@ -1,6 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AuthRepo, AuthRepoError } from "./service";
 
+const isOutage = (error: { status?: number; name?: string }) =>
+  error.name === "AuthRetryableFetchError" || (error.status ?? 0) >= 500;
+
 /** The only place in the auth feature that talks to Supabase. */
 export function createAuthRepo(supabase: { auth: SupabaseClient["auth"] }): AuthRepo {
   const toRepoError = (
@@ -11,7 +14,10 @@ export function createAuthRepo(supabase: { auth: SupabaseClient["auth"] }): Auth
     async getUser() {
       const {
         data: { user },
+        error,
       } = await supabase.auth.getUser();
+      // "Cannot reach the sign-in service" must show an error, not send the person to sign in again.
+      if (error && isOutage(error)) throw new Error("auth_unavailable");
       return user ? { id: user.id, email: user.email ?? null } : null;
     },
 

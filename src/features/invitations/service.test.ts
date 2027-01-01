@@ -84,6 +84,7 @@ describe("createInvitation", () => {
     const cases = [
       ["forbidden", "forbidden"],
       ["already_member", "already_member"],
+      ["invitation_limit", "limit"],
       ["invalid_email", "invalid_input"],
       ["invalid_token_hash", "unavailable"],
       ["not_authenticated", "not_authenticated"],

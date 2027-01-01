@@ -40,17 +40,17 @@ reset role;
 select tests.act_as('bbbbbbbb-0000-0000-0000-000000000002');
 
 select lives_ok(
-  $$insert into public.invitations (org_id, email, role, token_hash) values ('22222222-0000-0000-0000-000000000001', 'n2@example.com', 'member', repeat('2', 64))$$,
+  $$select public.create_invitation('22222222-0000-0000-0000-000000000001', 'n2@example.com', 'member', repeat('2', 64))$$,
   'an admin can invite a member');
 select throws_ok(
-  $$insert into public.invitations (org_id, email, role, token_hash) values ('22222222-0000-0000-0000-000000000001', 'n3@example.com', 'owner', repeat('3', 64))$$,
+  $$select public.create_invitation('22222222-0000-0000-0000-000000000001', 'n3@example.com', 'owner', repeat('3', 64))$$,
   '42501', null, 'an admin cannot invite an owner');
 select throws_ok(
   $$insert into public.invitations (org_id, email, role, token_hash, invited_by) values ('22222222-0000-0000-0000-000000000001', 'n5@example.com', 'member', repeat('5', 64), 'bbbbbbbb-0000-0000-0000-000000000001')$$,
-  '42501', null, 'clients cannot spoof invited_by');
+  '42501', null, 'clients cannot insert invitations directly, so invited_by cannot be spoofed');
 select throws_ok(
   $$insert into public.invitations (org_id, email, role, token_hash, expires_at) values ('22222222-0000-0000-0000-000000000001', 'n6@example.com', 'member', repeat('6', 64), now() + interval '10 years')$$,
-  '42501', null, 'clients cannot choose the expiry');
+  '42501', null, 'nor choose the expiry');
 select results_eq(
   $$update public.memberships set role = 'approver' where user_id = 'bbbbbbbb-0000-0000-0000-000000000004' returning role::text$$,
   $$values ('approver')$$, 'an admin can change a member''s role');
@@ -78,7 +78,7 @@ reset role;
 select tests.act_as('bbbbbbbb-0000-0000-0000-000000000001');
 
 select lives_ok(
-  $$insert into public.invitations (org_id, email, role, token_hash) values ('22222222-0000-0000-0000-000000000001', 'n4@example.com', 'owner', repeat('4', 64))$$,
+  $$select public.create_invitation('22222222-0000-0000-0000-000000000001', 'n4@example.com', 'owner', repeat('4', 64))$$,
   'an owner can invite an owner');
 select results_eq(
   $$select expires_at between now() + interval '6 days 23 hours' and now() + interval '7 days 1 hour' from public.invitations where email = 'n4@example.com'$$,

@@ -36,7 +36,7 @@ export type CreateInvitationResult =
   | { ok: true; invitation: InvitationSummary; link: string }
   | {
       ok: false;
-      reason: "invalid_input" | "forbidden" | "already_member" | "not_authenticated" | "unavailable";
+      reason: "invalid_input" | "forbidden" | "already_member" | "limit" | "not_authenticated" | "unavailable";
     };
 
 /**
@@ -68,6 +68,8 @@ export async function createInvitation(
         return { ok: false, reason: "forbidden" };
       case "already_member":
         return { ok: false, reason: "already_member" };
+      case "invitation_limit":
+        return { ok: false, reason: "limit" };
       case "invalid_email":
         return { ok: false, reason: "invalid_input" };
       case "not_authenticated":

@@ -8,10 +8,16 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request replaces its older run. Runs on main are never cancelled.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   docs-check:
     name: Spec and docs check
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Required docs exist
@@ -32,6 +38,7 @@ jobs:
   db:
     name: Database tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Detect Supabase project
@@ -70,6 +77,7 @@ jobs:
   e2e:
     name: End-to-end tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     # Spec 008: a Redis for the request-limit integration tests. Only the integration step gets REDIS_URL; the browser
     # tests run without limits (they upload many invoices quickly).
     services:
@@ -166,6 +174,7 @@ jobs:
   agents:
     name: Agent service (Python)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: services/agents
@@ -191,6 +200,7 @@ jobs:
   bridge:
     name: Bridge service (TypeScript)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: services/bridge
@@ -216,6 +226,7 @@ jobs:
   workflow:
     name: Approval workflow (Temporal)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -266,6 +277,7 @@ jobs:
   app:
     name: Lint, typecheck, test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Detect app
@@ -292,3 +304,25 @@ jobs:
       - name: Build
         if: steps.detect.outputs.present == 'true'
         run: npm run build --if-present
+
+  # Known high-severity problems in what we depend on. pip-audit is used here only, and is not part of any app.
+  audit:
+    name: Dependency scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Web app
+        run: npm audit --omit=dev --audit-level=high
+      - name: Bridge
+        run: npm audit --omit=dev --audit-level=high --prefix services/bridge
+      - name: Agent service
+        run: |
+          pip install pip-audit==2.10.1
+          pip-audit -r services/agents/requirements.txt
