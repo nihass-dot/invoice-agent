@@ -19,6 +19,8 @@ const LIMITS = new Set(["invoice_run_limit", "daily_limit"]);
 const failed = (code: string): Reading => ({ outcome: "failed", code, tryAgain: TRY_AGAIN.has(code) });
 
 const KEPT_ANSWERS = 100;
+// So that a backlog does not make the agent slow enough to time out on calls that are paid for.
+const MAX_READINGS = 4;
 
 export function createActivities({ db, agent }: { db: Db; agent: AgentClient }) {
   // Answers that are paid for but not saved yet, by reading. A repeat of the step uses the answer instead of
@@ -28,13 +30,14 @@ export function createActivities({ db, agent }: { db: Db; agent: AgentClient }) 
     unsaved.set(reading, reply);
     if (unsaved.size > KEPT_ANSWERS) unsaved.delete(unsaved.keys().next().value!);
   };
+  let readings = 0;
   const ids = (ref: RunRef) => {
     const parsed = refSchema.safeParse(ref);
     if (!parsed.success) throw new StepError("invalid_input", false);
     return { run: parsed.data.runId, invoice: parsed.data.invoiceId };
   };
 
-  return {
+  const steps = {
     startRun: async (ref: RunRef) => {
       const run = await db.call("wf_start_run", ids(ref));
       return { status: run.run_status, slaSeconds: run.sla_seconds };
@@ -170,6 +173,20 @@ export function createActivities({ db, agent }: { db: Db; agent: AgentClient }) 
       } catch (error) {
         const code = error instanceof StepError ? error.code : "internal_error";
         throw new StepError(code, code !== "not_found"); // the run was deleted, with its organization
+      }
+    },
+  };
+
+  return {
+    ...steps,
+    /** `steps.readInvoice`, but only `MAX_READINGS` at a time. The engine tries a refused one again a little later. */
+    readInvoice: async (ref: RunRef, step: string): Promise<Reading> => {
+      if (readings >= MAX_READINGS) throw new StepError("reader_busy", true);
+      readings++;
+      try {
+        return await steps.readInvoice(ref, step);
+      } finally {
+        readings--;
       }
     },
   };

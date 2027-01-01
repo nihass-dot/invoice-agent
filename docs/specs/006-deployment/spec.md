@@ -65,7 +65,7 @@ Everything must be free or nearly free.
     | Web, at build | none | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_APP_URL` | `src/lib/env.ts` |
     | Web, running | `REDIS_URL` | `PORT`, `HOSTNAME` (read by Next.js itself) | `src/lib/env.ts` |
     | Agent | `AGENT_SERVICE_TOKEN`, `PROVIDER_API_KEY` | `EXTRACTION_PROVIDER`, `PROVIDER_MODEL`, `AGENT_MAX_PER_MINUTE` (new) | `agent_service/config.py` |
-    | Bridge | `SUPABASE_SERVICE_ROLE_KEY`, `AGENT_SERVICE_TOKEN` | `SUPABASE_URL`, `AGENT_SERVICE_URL`, `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `BRIDGE_POLL_MS`, `BRIDGE_RECONCILE_MS`, `BRIDGE_HEARTBEAT_DIR` (new) | `services/bridge/src/config.ts` |
+    | Bridge | `SUPABASE_SERVICE_ROLE_KEY`, `AGENT_SERVICE_TOKEN` | `SUPABASE_URL`, `AGENT_SERVICE_URL`, `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `BRIDGE_POLL_MS`, `BRIDGE_RECONCILE_MS`, `BRIDGE_PING_URL` (optional, treat as secret), `BRIDGE_HEARTBEAT_DIR` (new) | `services/bridge/src/config.ts` |
     | Temporal and its job | `POSTGRES_PWD` | `POSTGRES_SEEDS`, `POSTGRES_USER`, `NUM_HISTORY_SHARDS` | Temporal |
     | Temporal's Postgres | `POSTGRES_PASSWORD` (the same value) | `POSTGRES_USER` | Postgres |
     | Redis | `REDIS_PASSWORD` (the one inside `REDIS_URL`) | none | Redis |
@@ -118,6 +118,12 @@ Everything must be free or nearly free.
     **The bridge's heartbeat.** After every round the relay touches the file `alive`, whether or not the round worked, and
     the file `ready` only if it worked. The bridge is restarted if `alive` is older than 3 minutes (a failing relay waits up to
     1 minute between rounds). A release counts as done only when `ready` is fresh. So the bridge still opens no port.
+
+    **Being told.** Already built: with `BRIDGE_PING_URL` set, the bridge calls it about once a minute while its rounds
+    work, and a free outside monitor (Healthchecks.io) emails the owner when the calls stop. An engine that is away
+    while there is no work to deliver is not noticed this way.
+
+    **Reading at once.** The bridge asks the agent for at most 4 readings at a time; the engine retries the others.
 18. **Stopping.** On SIGTERM each part finishes the work in hand. The bridge gets 60 seconds, the web app 30, the agent 50.
 
 ### The agent's own limit

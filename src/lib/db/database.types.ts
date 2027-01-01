@@ -57,14 +57,14 @@ isOneToOne: false
                   ]
                 },"approval_runs": {
                   Row: {
-                    "auto_approve_enabled": boolean,"auto_approve_max_minor": number,"created_at": string,"currency": string,"finished_at": string | null,"id": string,"invoice_id": string,"min_confidence": number,"n": number,"org_id": string,"outcome": string | null,"reason": string | null,"reopened": boolean,"rules_decided_at": string | null,"rules_decision": string | null,"rules_extraction_id": string | null,"rules_reasons": (string)[] | null,"rules_version": string | null,"sla_hours": number,"started_at": string | null,"status": Database["public"]['Enums']["approval_run_status"],"workflow_id": string,"note_failed_readings": undefined | null
+                    "auto_approve_enabled": boolean,"auto_approve_max_minor": number,"created_at": string,"currency": string,"finished_at": string | null,"id": string,"invoice_id": string,"min_confidence": number,"n": number,"org_id": string,"outcome": string | null,"reason": string | null,"reopen_reason": string | null,"reopened": boolean,"rules_decided_at": string | null,"rules_decision": string | null,"rules_extraction_id": string | null,"rules_reasons": (string)[] | null,"rules_version": string | null,"sla_hours": number,"started_at": string | null,"status": Database["public"]['Enums']["approval_run_status"],"workflow_id": string,"note_failed_readings": undefined | null
                   }
                   ComputedFields: "note_failed_readings"
                   Insert: {
-                    "auto_approve_enabled": boolean,"auto_approve_max_minor": number,"created_at"?: string,"currency": string,"finished_at"?: string | null,"id"?: string,"invoice_id": string,"min_confidence": number,"n": number,"org_id": string,"outcome"?: string | null,"reason"?: string | null,"reopened"?: boolean,"rules_decided_at"?: string | null,"rules_decision"?: string | null,"rules_extraction_id"?: string | null,"rules_reasons"?: (string)[] | null,"rules_version"?: string | null,"sla_hours": number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["approval_run_status"],"workflow_id"?: never
+                    "auto_approve_enabled": boolean,"auto_approve_max_minor": number,"created_at"?: string,"currency": string,"finished_at"?: string | null,"id"?: string,"invoice_id": string,"min_confidence": number,"n": number,"org_id": string,"outcome"?: string | null,"reason"?: string | null,"reopen_reason"?: string | null,"reopened"?: boolean,"rules_decided_at"?: string | null,"rules_decision"?: string | null,"rules_extraction_id"?: string | null,"rules_reasons"?: (string)[] | null,"rules_version"?: string | null,"sla_hours": number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["approval_run_status"],"workflow_id"?: never
                   }
                   Update: {
-                    "auto_approve_enabled"?: boolean,"auto_approve_max_minor"?: number,"created_at"?: string,"currency"?: string,"finished_at"?: string | null,"id"?: string,"invoice_id"?: string,"min_confidence"?: number,"n"?: number,"org_id"?: string,"outcome"?: string | null,"reason"?: string | null,"reopened"?: boolean,"rules_decided_at"?: string | null,"rules_decision"?: string | null,"rules_extraction_id"?: string | null,"rules_reasons"?: (string)[] | null,"rules_version"?: string | null,"sla_hours"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["approval_run_status"],"workflow_id"?: never
+                    "auto_approve_enabled"?: boolean,"auto_approve_max_minor"?: number,"created_at"?: string,"currency"?: string,"finished_at"?: string | null,"id"?: string,"invoice_id"?: string,"min_confidence"?: number,"n"?: number,"org_id"?: string,"outcome"?: string | null,"reason"?: string | null,"reopen_reason"?: string | null,"reopened"?: boolean,"rules_decided_at"?: string | null,"rules_decision"?: string | null,"rules_extraction_id"?: string | null,"rules_reasons"?: (string)[] | null,"rules_version"?: string | null,"sla_hours"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["approval_run_status"],"workflow_id"?: never
                   }
                   Relationships: [
                     {
@@ -554,7 +554,7 @@ isOneToOne: false
 { Args: { "extracted_currency": string,"extracted_due_date": string,"extracted_invoice_date": string,"extracted_invoice_number": string,"extracted_tax_minor": number,"extracted_total_minor": number,"extracted_vendor_name": string,"field_confidence": Json,"result_confidence": number,"result_problems": (string)[],"run": string,"tokens_in": number,"tokens_out": number,"took_ms": number,"used_model": string,"used_prompt_version": string,"used_provider": string,"vision": boolean }; Returns: undefined
                            },
 "reopen_invoice":
-{ Args: { "invoice": string }; Returns: string
+{ Args: { "invoice": string,"reason"?: string }; Returns: string
                            },
 "request_reextraction":
 { Args: { "invoice": string }; Returns: boolean

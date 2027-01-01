@@ -19,6 +19,15 @@ export const decisionSchema = z
   })
   .refine((input) => input.decision !== "rejected" || input.reason !== "", "reason_required");
 
+export const reopenSchema = z.object({
+  invoiceId: z.uuid("invalid_input"),
+  reason: z
+    .string("invalid_input")
+    .transform((text) => text.replace(/\r\n/g, "\n").trim())
+    .refine((text) => text !== "", "reason_required")
+    .refine((text) => [...text].length <= MAX_REASON, "reason_too_long"),
+});
+
 export const taskRefSchema = z.object({ orgId: z.uuid(), taskId: z.uuid() });
 export const orgIdSchema = z.uuid();
 export const invoiceIdSchema = z.uuid();

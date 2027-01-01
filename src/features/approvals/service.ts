@@ -1,9 +1,9 @@
 import type { OrgRole } from "@/features/organizations/service";
-import { canDecide, canEditSettings } from "./permissions";
+import { canDecide, canReopen, canEditSettings } from "./permissions";
 import {
   decisionSchema,
   invoiceIdSchema,
-  orgIdSchema,
+  orgIdSchema, reopenSchema,
   pageSchema,
   settingsSchema,
   SETTINGS_FIELDS,
@@ -67,6 +67,8 @@ export interface ApprovalRepo {
   listTimeline(invoiceId: string): Promise<TimelineEntry[]>;
   /** `request_reextraction`, as the signed-in person. `asked` is false when the same request is already waiting. */
   requestReading(invoiceId: string): Promise<{ asked: boolean; error: RepoError }>;
+  /** `reopen_invoice`, as the signed-in person. */
+  reopen(invoiceId: string, reason: string): Promise<{ error: RepoError }>;
 }
 
 type Deps = { repo: ApprovalRepo };
@@ -168,6 +170,29 @@ export async function requestReading(input: { invoiceId: unknown }, { repo }: De
     if (!error) return { ok: true, asked };
     if (error.message === "not_authenticated") return { ok: false, reason: "forbidden" };
     return { ok: false, reason: READING_CODES.find((known) => known === error.message) ?? "unavailable" };
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+}
+
+const REOPEN_CODES = ["not_found", "forbidden", "not_reopenable", "reason_required", "reason_too_long"] as const;
+export type ReopenFailure = (typeof REOPEN_CODES)[number] | "invalid_input" | "unavailable";
+export type ReopenResult = { ok: true } | { ok: false; reason: ReopenFailure };
+
+/** Opens a finished invoice for one more decision (rule 13). The database checks who may. Never throws. */
+export async function reopen(input: { invoiceId: unknown; reason: unknown }, role: OrgRole, { repo }: Deps): Promise<ReopenResult> {
+  // Owners and admins at most. That a rejected invoice is the owner's alone is checked by the database, which knows the status.
+  if (!canReopen({ role, status: "needs_attention", reopened: false })) return { ok: false, reason: "forbidden" };
+  const parsed = reopenSchema.safeParse(input);
+  if (!parsed.success) {
+    const message = parsed.error.issues[0]?.message;
+    return { ok: false, reason: message === "reason_required" || message === "reason_too_long" ? message : "invalid_input" };
+  }
+  try {
+    const { error } = await repo.reopen(parsed.data.invoiceId, parsed.data.reason);
+    if (!error) return { ok: true };
+    if (error.message === "not_authenticated") return { ok: false, reason: "forbidden" };
+    return { ok: false, reason: REOPEN_CODES.find((known) => known === error.message) ?? "unavailable" };
   } catch {
     return { ok: false, reason: "unavailable" };
   }

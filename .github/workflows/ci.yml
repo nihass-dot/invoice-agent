@@ -73,6 +73,11 @@ jobs:
         run: |
           npm run db:types
           git diff --exit-code src/lib/db/database.types.ts
+      - name: New migrations apply to a database with data
+        if: steps.detect.outputs.present == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash supabase/upgrade/run.sh "$BASE_SHA"
 
   e2e:
     name: End-to-end tests

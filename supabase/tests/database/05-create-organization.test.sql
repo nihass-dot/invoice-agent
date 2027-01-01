@@ -30,12 +30,20 @@ select matches(
   (select slug from public.create_organization('Acme Corp')),
   '^acme-corp-[0-9a-f]{6}$', 'a colliding slug gets a random suffix');
 select results_eq($$select slug from public.create_organization('!!!')$$, $$values ('workspace')$$, 'a name with no letters falls back to "workspace"');
+-- A user may create 2 organizations: forget who created the earlier ones, so the next two can be tried.
+reset role;
+update public.organizations set created_by = null where created_by = 'dddddddd-0000-0000-0000-000000000002';
+select tests.act_as('dddddddd-0000-0000-0000-000000000002');
 select matches(
   (select slug from public.create_organization('Sign In')),
   '^sign-in-[0-9a-f]{6}$', 'a slug that collides with a route is suffixed');
 select results_eq(
   $$select char_length(slug) from public.create_organization(repeat('a', 60))$$,
   $$values (40)$$, 'long names produce a bounded slug');
+-- A user may create 2 organizations: forget who created the earlier ones, so the next two can be tried.
+reset role;
+update public.organizations set created_by = null where created_by = 'dddddddd-0000-0000-0000-000000000002';
+select tests.act_as('dddddddd-0000-0000-0000-000000000002');
 -- 39 letters, a space, then more text: truncating the slug at 40 characters lands on the hyphen.
 select results_eq(
   $$select slug from public.create_organization(repeat('a', 39) || ' bcd')$$,

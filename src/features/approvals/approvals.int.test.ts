@@ -9,7 +9,7 @@ import { addMember, createOrgFixture, type OrgFixture } from "@/test/fixtures";
 import { createTestUser, type TestUser } from "@/test/integration";
 import { uniquePdf } from "@/test/samples";
 import { createApprovalRepo } from "./repo";
-import { decide, getSettings, getTask, getTimeline, listQueue, requestReading, saveSettings } from "./service";
+import { decide, getSettings, getTask, getTimeline, listQueue, reopen, requestReading, saveSettings } from "./service";
 import { createDashboardRepo } from "../dashboard/repo";
 import { createInvoiceQueryRepo } from "../invoices/repo";
 
@@ -180,6 +180,20 @@ describe("the timeline and the statuses", () => {
     expect(await requestReading({ invoiceId }, deps(f.approver))).toEqual({ ok: true, asked: false });
     await press(f.owner, "owner", taskId, "rejected", { reason: "No" });
     expect(await requestReading({ invoiceId }, deps(f.member))).toEqual({ ok: false, reason: "not_waiting" });
+  });
+});
+
+describe("opening a rejected invoice again", () => {
+  it("is for the owner alone, and the timeline keeps the reason", async () => {
+    const { invoiceId, taskId } = await waiting(f.member);
+    await press(f.owner, "owner", taskId, "rejected", { reason: "No" });
+    await finishRun(invoiceId, "rejected");
+
+    expect(await reopen({ invoiceId, reason: "Wrong click" }, "admin", deps(f.admin))).toEqual({ ok: false, reason: "forbidden" });
+    expect(await reopen({ invoiceId, reason: "Wrong click" }, "owner", deps(f.owner))).toEqual({ ok: true });
+    const timeline = await getTimeline({ invoiceId }, deps(f.member));
+    expect(timeline.at(-1)).toMatchObject({ event: "reopened", note: "Wrong click" });
+    expect(await reopen({ invoiceId, reason: "Again" }, "owner", deps(f.owner))).toEqual({ ok: false, reason: "not_reopenable" });
   });
 });
 

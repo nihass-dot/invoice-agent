@@ -209,3 +209,20 @@ describe("silence", () => {
     expect(written.map((spy) => spy.mock.calls.length)).toEqual(written.map(() => 0));
   });
 });
+
+describe("many readings at once", () => {
+  it("asks the model for 4 at most, refuses the next for a later try, and takes it when one is done", async () => {
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const t = setup(ok());
+    t.extract.mockImplementation(async () => {
+      await held;
+      return ok();
+    });
+    const running = [1, 2, 3, 4].map((n) => t.steps.readInvoice(REF, `first:${n}`));
+    await expect(t.steps.readInvoice(REF, "first:5")).rejects.toMatchObject({ code: "reader_busy", retryable: true });
+    release();
+    await Promise.all(running);
+    expect(await t.steps.readInvoice(REF, "first:5")).toEqual({ outcome: "succeeded" });
+  });
+});

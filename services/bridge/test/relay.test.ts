@@ -68,6 +68,23 @@ describe("one round", () => {
 });
 
 describe("the loop", () => {
+  it("says it is healthy after a good round only: not when the database is away, nor when delivery fails", async () => {
+    const stop = new AbortController();
+    const rounds = [() => [], () => { throw new StepError("unavailable", true); }, () => [work(1)]];
+    const { db } = fakeDb({
+      wf_claim_outbox: () => {
+        const claim = rounds.shift()!;
+        if (rounds.length === 0) stop.abort();
+        return claim();
+      },
+      wf_mark_delivered: () => undefined,
+    });
+    const engine = { ...fakeEngine().engine, start: async () => Promise.reject(new Error("away")) };
+    const healthy = vi.fn();
+    await runRelay({ db, engine, pollMs: 1000, signal: stop.signal, pause: async () => {}, healthy });
+    expect(healthy).toHaveBeenCalledTimes(1);
+  });
+
   const loop = async (claims: (() => unknown)[], batch = 2) => {
     const stop = new AbortController();
     const pauses: number[] = [];
