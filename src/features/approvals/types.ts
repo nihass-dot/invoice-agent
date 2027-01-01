@@ -1,4 +1,4 @@
-import type { SettingsField } from "./schema";
+import type { CorrectionField, SettingsField } from "./schema";
 
 /** State shared between the server actions and their forms (not a "use server" file). */
 export type DecisionActionState =
@@ -13,6 +13,13 @@ export const initialReadingRequestState: ReadingRequestState = { status: "idle" 
 
 export type ReopenState = { status: "idle" } | { status: "error"; message: string } | { status: "done" };
 export const initialReopenState: ReopenState = { status: "idle" };
+
+/** `extractionId` is the correction that was saved, so that a second one is a new result. */
+export type CorrectionActionState =
+  | { status: "idle" }
+  | { status: "error"; message: string; fields: Partial<Record<CorrectionField, string>> }
+  | { status: "done"; extractionId: string };
+export const initialCorrectionState: CorrectionActionState = { status: "idle" };
 
 export type SettingsActionState =
   | { status: "idle" }

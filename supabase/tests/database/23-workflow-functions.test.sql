@@ -17,7 +17,7 @@ insert into public.organizations (id, name, slug, created_by)
 select pg_temp.org(n), 'Workflow ' || n, 'workflow-' || n, pg_temp.u(case n when 1 then 'o' else 'z' end) from generate_series(1, 4) n;
 insert into public.memberships (org_id, user_id, role) values
   (pg_temp.org(1), pg_temp.u('o'), 'owner'), (pg_temp.org(1), pg_temp.u('p'), 'approver'), (pg_temp.org(1), pg_temp.u('m'), 'member'), (pg_temp.org(2), pg_temp.u('z'), 'owner');
-insert into public.approval_settings (org_id, auto_approve_enabled, auto_approve_max_minor, sla_hours) values (pg_temp.org(1), true, 10000, 10);
+insert into public.approval_settings (org_id, auto_approve_enabled, auto_approve_max_minor, auto_approve_daily_max_minor, sla_hours) values (pg_temp.org(1), true, 10000, 1000000, 10);
 -- Rows of anything else in this database must not be claimed here.
 update public.workflow_outbox set delivered_at = now() where delivered_at is null;
 

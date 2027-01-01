@@ -1,6 +1,6 @@
 import type { ApprovalBlock } from "./permissions";
 import { EXTRACTION_MESSAGES } from "../extractions/messages";
-import type { DecisionFailure, ReadingRequestFailure, ReopenFailure } from "./service";
+import type { CorrectionFailure, DecisionFailure, ReadingRequestFailure, ReopenFailure } from "./service";
 
 /** What the person sees when a decision is refused. Plain words, no internal codes. */
 export const DECISION_MESSAGES: Record<DecisionFailure, string> = {
@@ -9,7 +9,7 @@ export const DECISION_MESSAGES: Record<DecisionFailure, string> = {
   not_found: "This approval no longer exists.",
   stale_extraction: "This invoice changed while you were looking at it. Check the details again, then decide.",
   own_invoice: "You uploaded this invoice, so someone else has to approve it. You can still reject it.",
-  missing_total: "This invoice has no total or no currency, so it cannot be approved. You can still reject it.",
+  missing_total: "This invoice has no total or no currency, so it cannot be approved as it stands. Correct the details, or reject it.",
   negative_total: "The total is negative, so this looks like a credit note. It can only be rejected.",
   reason_required: "Write a short reason for rejecting this invoice.",
   reason_too_long: "The reason is too long. Use 500 characters or fewer.",
@@ -27,6 +27,21 @@ export const SETTINGS_MESSAGES = {
   invalid: "Some settings need another look. Nothing was saved.",
   unavailable: "We couldn't reach the server, so the settings may not have been saved. Reload the page to check.",
 } as const;
+
+/** What the person sees after correcting the values of a waiting invoice (rule 24). */
+export const CORRECTION_MESSAGES: Record<CorrectionFailure | "done", string> = {
+  done: "Correction saved. What was read is shown below each value that changed.",
+  invalid_input: "That request was not valid. Reload the page and try again.",
+  invalid: "Some details need another look. Nothing was saved.",
+  forbidden: "You do not have permission to correct invoices in this organization.",
+  not_found: "This approval no longer exists.",
+  own_invoice: "You uploaded this invoice, so someone else has to correct it.",
+  stale_extraction: "The details changed while you were looking at them. Nothing was saved. Check them again below.",
+  nothing_changed: "These are the details that were there already. Nothing was saved.",
+  correction_limit: "This invoice has been corrected 10 times, which is the most. Approve or reject it as it stands.",
+  already_decided: "Somebody already decided on this invoice, or its time ran out. Nothing was saved.",
+  unavailable: "We couldn't confirm that the correction was saved. Reload the page to see the details as they are now.",
+};
 
 /** What the person sees after opening an invoice again (rule 13). */
 export const REOPEN_MESSAGES: Record<ReopenFailure | "done", string> = {
@@ -50,6 +65,7 @@ export const READING_REQUEST_MESSAGES: Record<ReadingRequestFailure | "asked" | 
   run_in_progress: EXTRACTION_MESSAGES.run_in_progress,
   invoice_run_limit: EXTRACTION_MESSAGES.invoice_run_limit,
   daily_limit: EXTRACTION_MESSAGES.daily_limit,
+  values_corrected: "A person has corrected the details of this invoice, so it is not read again.",
   not_waiting: "This invoice is not waiting for a decision any more, so it cannot be read again.",
   unavailable: "We couldn't confirm that another reading was asked for. Reload the page and look at the timeline.",
 };
@@ -67,6 +83,7 @@ export const RULE_REASONS: Record<string, string> = {
   missing_currency: "No currency was found.",
   other_currency: "It is not in your organization's currency.",
   above_limit: "The total is above the limit for automatic approval.",
+  above_daily_limit: "With this invoice, more would be approved automatically today than your settings allow.",
   low_confidence: "The reader was not sure enough about the details.",
   reopened: "An owner or admin opened it again, so a person decides.",
   possible_duplicate: "Another invoice here has the same vendor, invoice number and total. Check it is not the same bill.",

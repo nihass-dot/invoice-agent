@@ -9,8 +9,8 @@ $$;
 select tests.create_user('2200a0a0-0000-0000-0000-000000000001', 'o-rules@example.com');
 insert into public.organizations (id, name, slug, created_by) values (pg_temp.org(), 'Rules', 'rules-org', '2200a0a0-0000-0000-0000-000000000001');
 insert into public.memberships (org_id, user_id, role) values (pg_temp.org(), '2200a0a0-0000-0000-0000-000000000001', 'owner');
--- Up to 100.00 USD at 0.90 or better.
-insert into public.approval_settings (org_id, auto_approve_enabled, auto_approve_max_minor, min_confidence, currency) values (pg_temp.org(), true, 10000, 0.90, 'USD');
+-- Up to 100.00 USD at 0.90 or better, and plenty a day (the day's limit is tested in 27).
+insert into public.approval_settings (org_id, auto_approve_enabled, auto_approve_max_minor, auto_approve_daily_max_minor, min_confidence, currency) values (pg_temp.org(), true, 10000, 1000000, 0.90, 'USD');
 
 create function pg_temp.started(n int) returns uuid language plpgsql as $$
 declare r uuid;
@@ -39,7 +39,7 @@ create function pg_temp.verdict(n int) returns text language sql as $$
     from public.approval_runs r, public.wf_evaluate_rules(r.id, r.invoice_id) e where r.invoice_id = pg_temp.i($1) and r.finished_at is null;
 $$;
 create function pg_temp.rules(on_ boolean default true, max_ bigint default 10000, conf numeric default 0.90, cur text default 'USD') returns void language sql as $$
-  update public.approval_settings set auto_approve_enabled = on_, auto_approve_max_minor = max_, min_confidence = conf, currency = cur where org_id = pg_temp.org();
+  update public.approval_settings set auto_approve_enabled = on_, auto_approve_max_minor = max_, auto_approve_daily_max_minor = 1000000, min_confidence = conf, currency = cur where org_id = pg_temp.org();
 $$;
 
 -- The one way to an automatic approval, and each step off it -------------------------------------------------

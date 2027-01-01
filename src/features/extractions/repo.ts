@@ -16,6 +16,8 @@ export function createExtractionQueryRepo(supabase: SupabaseClient<Database>): E
           startedAt: row.started_at,
           finishedAt: row.finished_at,
           requestedBy: row.requested_by,
+          recordedBy: row.recorded_by as ExtractionRun["recordedBy"],
+          correctedFrom: row.corrected_from,
           errorCode: row.error_code,
           vendorName: row.vendor_name,
           invoiceNumber: row.invoice_number,

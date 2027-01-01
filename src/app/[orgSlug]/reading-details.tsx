@@ -1,35 +1,7 @@
-import { formatConfidence, formatDay, formatMoney } from "@/features/extractions/format";
+import { changedFields, FIELD_LABELS, FIELD_NAMES, fieldText, formatConfidence, isCorrection, readingBehind } from "@/features/extractions/format";
 import { problemMessage, STATUS_LABELS } from "@/features/extractions/messages";
 import type { ExtractionRun } from "@/features/extractions/service";
-
-const FIELD_ROWS = [
-  ["vendor_name", "Vendor"],
-  ["invoice_number", "Invoice number"],
-  ["invoice_date", "Invoice date"],
-  ["due_date", "Due date"],
-  ["currency", "Currency"],
-  ["total_minor", "Total"],
-  ["tax_minor", "Tax"],
-] as const;
-
-function fieldValue(run: ExtractionRun, name: (typeof FIELD_ROWS)[number][0]): string | null {
-  switch (name) {
-    case "vendor_name":
-      return run.vendorName;
-    case "invoice_number":
-      return run.invoiceNumber;
-    case "invoice_date":
-      return formatDay(run.invoiceDate);
-    case "due_date":
-      return formatDay(run.dueDate);
-    case "currency":
-      return run.currency;
-    case "total_minor":
-      return formatMoney(run.totalMinor, run.currency);
-    case "tax_minor":
-      return formatMoney(run.taxMinor, run.currency);
-  }
-}
+import { formatUploadedAt } from "@/features/invoices/format";
 
 /** The confidence as a bar. Decoration: the percentage beside it says the same. */
 function SureBar({ sure }: { sure: number | null | undefined }) {
@@ -42,12 +14,32 @@ function SureBar({ sure }: { sure: number | null | undefined }) {
 }
 
 /**
- * One reading: its problems, its values and how sure the reader was. All of it came from an uploaded file, so it is
+ * The values that stand for an invoice. A reading has problems and says how sure the reader was; a person's correction
+ * says who made it, and what was read where that differs. All of it came from an uploaded file or a person, so it is
  * untrusted: only ever rendered as text, and a problem word is shown through a fixed lookup, never as it is stored.
  */
-export function ReadingDetails({ run }: { run: ExtractionRun }) {
+export function ReadingDetails({
+  run,
+  runs,
+  correctedBy,
+}: {
+  run: ExtractionRun;
+  /** Every reading and correction of this invoice, to find what was read before a correction. */
+  runs: ExtractionRun[];
+  /** Who made the correction, when `run` is one and the timeline says so. */
+  correctedBy: string | null;
+}) {
+  const corrected = isCorrection(run);
+  const original = corrected ? readingBehind(run, runs) : undefined;
+  const readAs = new Map(original && changedFields(run, original).map((field) => [field.name, field.before ?? "not found"]));
   return (
     <>
+      {corrected && (
+        <p className="text-sm wrap-anywhere" data-testid="corrected-by">
+          Corrected by a person{correctedBy && ` (${correctedBy})`} on {formatUploadedAt(run.startedAt)}.
+          {!original && " Nothing could be read from the file."}
+        </p>
+      )}
       {run.problems.length > 0 && (
         <div role="group" aria-label="Problems found" className="rounded-md bg-carbon p-3 text-sm text-on-accent">
           <p className="font-medium">{STATUS_LABELS.needs_review}</p>
@@ -59,12 +51,12 @@ export function ReadingDetails({ run }: { run: ExtractionRun }) {
         </div>
       )}
       <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm" data-testid="extraction-fields">
-        {FIELD_ROWS.map(([name, label]) => {
-          const value = fieldValue(run, name);
+        {FIELD_NAMES.map((name) => {
+          const value = fieldText(run, name);
           const confidence = formatConfidence(run.confidence[name]);
           return (
             <div key={name} className="contents" data-testid={`field-${name}`}>
-              <dt className="font-medium">{label}</dt>
+              <dt className="font-medium">{FIELD_LABELS[name]}</dt>
               {/* Text from the file: plain text only, and long unbroken strings may not stretch the page. */}
               <dd className="break-all">
                 <span data-testid={`field-${name}-value`}>
@@ -78,14 +70,21 @@ export function ReadingDetails({ run }: { run: ExtractionRun }) {
                   </span>
                 )}
                 {value !== null && confidence && <SureBar sure={run.confidence[name]} />}
+                {readAs.has(name) && (
+                  <span className="block text-muted" data-testid={`field-${name}-read-as`}>
+                    Read as: {readAs.get(name)}
+                  </span>
+                )}
               </dd>
             </div>
           );
         })}
       </dl>
-      <p className="text-sm" data-testid="extraction-overall">
-        Overall confidence: {formatConfidence(run.overallConfidence) ?? "unknown"}
-      </p>
+      {!corrected && (
+        <p className="text-sm" data-testid="extraction-overall">
+          Overall confidence: {formatConfidence(run.overallConfidence) ?? "unknown"}
+        </p>
+      )}
     </>
   );
 }

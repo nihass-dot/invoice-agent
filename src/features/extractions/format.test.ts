@@ -1,15 +1,37 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { countedRuns, formatConfidence, formatDay, formatDuration, formatMoney, latestResult } from "./format";
+import { changedFields, countedRuns, formatConfidence, formatDay, formatDuration, formatMoney, latestResult, readingBehind } from "./format";
 import { EXTRACTION_MESSAGES, failedRunMessage, problemMessage, PROBLEM_MESSAGES, UNKNOWN_PROBLEM_MESSAGE } from "./messages";
+import type { ExtractionRun } from "./service";
 
 describe("latestResult", () => {
   it("is the newest reading with an answer: failed and running attempts are passed over", () => {
-    const run = (id: number, status: "running" | "failed" | "needs_review" | "succeeded") => ({ id, status });
+    const run = (id: number, status: "running" | "failed" | "needs_review" | "succeeded", recordedBy: ExtractionRun["recordedBy"] = "workflow") => ({ id, status, recordedBy });
     expect(latestResult([run(4, "running"), run(3, "failed"), run(2, "needs_review"), run(1, "succeeded")])?.id).toBe(2);
     expect(latestResult([run(1, "failed")])).toBeUndefined();
     expect(latestResult([])).toBeUndefined();
+    // A correction stands, also over a reading that finished after it.
+    expect(latestResult([run(4, "succeeded"), run(3, "succeeded", "person"), run(2, "succeeded", "person"), run(1, "succeeded")])?.id).toBe(3);
+  });
+});
+
+describe("corrections", () => {
+  const run = (over: Partial<ExtractionRun>) =>
+    ({ vendorName: "Acme", invoiceNumber: null, invoiceDate: null, dueDate: null, currency: "USD", totalMinor: 20_000, taxMinor: null, recordedBy: "workflow", correctedFrom: null, ...over }) as ExtractionRun;
+  const reading = run({ id: "reading" });
+  const first = run({ id: "first", recordedBy: "person", correctedFrom: "reading", totalMinor: 25_000 });
+  const second = run({ id: "second", recordedBy: "person", correctedFrom: "first", totalMinor: 25_000, vendorName: "Acme Ltd" });
+
+  it("are followed back to what was read, however many there were", () => {
+    expect(readingBehind(second, [second, first, reading])).toBe(reading);
+    expect(readingBehind(run({ recordedBy: "person" }), [reading])).toBeUndefined(); // nothing had been read
+  });
+
+  it("name what changed, before and after, as people read it", () => {
+    expect(changedFields(second, first)).toEqual([{ name: "vendor_name", label: "Vendor", before: "Acme", after: "Acme Ltd" }]);
+    expect(changedFields(second, reading).map((field) => [field.before, field.after])).toEqual([["Acme", "Acme Ltd"], ["US$200.00", "US$250.00"]]);
+    expect(changedFields(first, undefined).map((field) => [field.label, field.before])).toEqual([["Vendor", null], ["Currency", null], ["Total", null]]);
   });
 });
 
@@ -79,13 +101,14 @@ describe("countedRuns", () => {
   it("does not count a failure caused only by the agent being unavailable or out of quota", () => {
     expect(
       countedRuns([
-        { status: "failed", errorCode: "provider_unavailable" },
-        { status: "failed", errorCode: "provider_quota" },
-        { status: "failed", errorCode: "file_refused" },
-        { status: "failed", errorCode: "timed_out" },
-        { status: "running", errorCode: null },
-        { status: "succeeded", errorCode: null },
-        { status: "needs_review", errorCode: null },
+        { status: "failed", errorCode: "provider_unavailable", recordedBy: "workflow" },
+        { status: "failed", errorCode: "provider_quota", recordedBy: "workflow" },
+        { status: "failed", errorCode: "file_refused", recordedBy: "workflow" },
+        { status: "failed", errorCode: "timed_out", recordedBy: "workflow" },
+        { status: "running", errorCode: null, recordedBy: "workflow" },
+        { status: "succeeded", errorCode: null, recordedBy: "member" },
+        { status: "needs_review", errorCode: null, recordedBy: "workflow" },
+        { status: "succeeded", errorCode: null, recordedBy: "person" }, // a correction is not a reading
       ]),
     ).toBe(5);
   });

@@ -1,13 +1,19 @@
 import type { OrgRole } from "@/features/organizations/service";
 import { canDecide, canReopen, canEditSettings } from "./permissions";
 import {
+  correctionRefSchema,
+  correctionSchema,
+  CORRECTION_FIELDS,
   decisionSchema,
   invoiceIdSchema,
-  orgIdSchema, reopenSchema,
+  orgIdSchema,
   pageSchema,
+  reopenSchema,
   settingsSchema,
   SETTINGS_FIELDS,
   taskRefSchema,
+  type CorrectionField,
+  type CorrectionInput,
   type DecisionInput,
   type SettingsField,
   type SettingsInput,
@@ -25,6 +31,8 @@ export type QueueTask = {
   vendorName: string | null;
   totalMinor: number | null;
   currency: string | null;
+  /** A person corrected these values. */
+  corrected: boolean;
   uploaderEmail: string | null;
   createdAt: string;
   dueAt: string;
@@ -49,6 +57,7 @@ export type ApprovalTask = {
 export type ApprovalSettings = {
   enabled: boolean;
   maxMinor: number;
+  dailyMaxMinor: number;
   currency: string;
   minConfidence: number;
   slaHours: number;
@@ -61,6 +70,8 @@ export interface ApprovalRepo {
   findTask(orgId: string, taskId: string): Promise<ApprovalTask | null>;
   /** `decide_approval`, as the signed-in person. A refusal is a stable code. */
   decide(input: DecisionInput): Promise<{ error: RepoError }>;
+  /** `correct_invoice_values`, as the signed-in person. `id` is the correction's own. */
+  correct(input: CorrectionInput): Promise<{ id: string | null; error: RepoError }>;
   getSettings(orgId: string): Promise<ApprovalSettings>;
   saveSettings(orgId: string, settings: SettingsInput): Promise<{ error: RepoError }>;
   /** `list_timeline`, oldest first. Empty for an invoice the caller cannot see. */
@@ -151,13 +162,58 @@ export async function decide(input: Record<"orgId" | "taskId" | "extractionId" |
   }
 }
 
+/** The first thing wrong with each field of a form, in words for the person. */
+function fieldErrors<Field extends string>(issues: { path: PropertyKey[]; message: string }[], names: readonly Field[]) {
+  const fields: Partial<Record<Field, string>> = {};
+  for (const issue of issues) {
+    const field = names.find((name) => name === issue.path[0]);
+    if (field) fields[field] ??= issue.message;
+  }
+  return fields;
+}
+
+const CORRECTION_CODES = ["forbidden", "not_found", "own_invoice", "stale_extraction", "nothing_changed", "correction_limit", "already_decided"] as const;
+export type CorrectionFailure = (typeof CORRECTION_CODES)[number] | "invalid" | "invalid_input" | "unavailable";
+export type CorrectionResult =
+  | { ok: true; extractionId: string }
+  | { ok: false; reason: Exclude<CorrectionFailure, "invalid"> }
+  | { ok: false; reason: "invalid"; fields: Partial<Record<CorrectionField, string>> };
+
+/**
+ * Saves what a person says a waiting invoice says (rule 24), beside what was read. The database checks again who may, and
+ * that the values are the ones this person was shown. Never throws.
+ */
+export async function correct(
+  input: Record<"orgId" | "taskId" | "extractionId" | "form", unknown>,
+  role: OrgRole,
+  { repo }: Deps,
+): Promise<CorrectionResult> {
+  if (!canDecide(role)) return { ok: false, reason: "forbidden" };
+  const ref = correctionRefSchema.safeParse(input);
+  if (!ref.success) return { ok: false, reason: "invalid_input" };
+  const values = correctionSchema.safeParse(input.form);
+  if (!values.success) return { ok: false, reason: "invalid", fields: fieldErrors(values.error.issues, CORRECTION_FIELDS) };
+  try {
+    // The role above is the one in this organization, so the task has to be this organization's too.
+    if (!(await repo.findTask(ref.data.orgId, ref.data.taskId))) return { ok: false, reason: "not_found" };
+    const { id, error } = await repo.correct({ ...ref.data, values: values.data });
+    if (!error) return id ? { ok: true, extractionId: id } : { ok: false, reason: "unavailable" };
+    if (error.message === "not_authenticated") return { ok: false, reason: "forbidden" };
+    // The form checks everything the database does, so this only happens when the two disagree.
+    if (error.message === "invalid_values") return { ok: false, reason: "invalid", fields: {} };
+    return { ok: false, reason: CORRECTION_CODES.find((known) => known === error.message) ?? "unavailable" };
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+}
+
 /** Everything that happened to one invoice, oldest first (rule 19). */
 export async function getTimeline(input: { invoiceId: unknown }, { repo }: Deps): Promise<TimelineEntry[]> {
   const invoiceId = invoiceIdSchema.safeParse(input.invoiceId);
   return invoiceId.success ? repo.listTimeline(invoiceId.data) : [];
 }
 
-const READING_CODES = ["not_found", "not_waiting", "run_in_progress", "invoice_run_limit", "daily_limit"] as const;
+const READING_CODES = ["not_found", "not_waiting", "values_corrected", "run_in_progress", "invoice_run_limit", "daily_limit"] as const;
 export type ReadingRequestFailure = (typeof READING_CODES)[number] | "invalid_input" | "forbidden" | "unavailable";
 export type ReadingRequestResult = { ok: true; asked: boolean } | { ok: false; reason: ReadingRequestFailure };
 
@@ -213,12 +269,7 @@ export async function saveSettings(input: { orgId: unknown; form: unknown }, rol
   const orgId = orgIdSchema.safeParse(input.orgId);
   const parsed = settingsSchema.safeParse(input.form);
   if (!orgId.success || !parsed.success) {
-    const fields: Partial<Record<SettingsField, string>> = {};
-    for (const issue of parsed.error?.issues ?? []) {
-      const field = SETTINGS_FIELDS.find((name) => name === issue.path[0]);
-      if (field) fields[field] ??= issue.message;
-    }
-    return { ok: false, reason: "invalid", fields };
+    return { ok: false, reason: "invalid", fields: fieldErrors(parsed.error?.issues ?? [], SETTINGS_FIELDS) };
   }
   try {
     const { error } = await repo.saveSettings(orgId.data, parsed.data);

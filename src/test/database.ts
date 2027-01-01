@@ -43,6 +43,26 @@ export async function waitForPerson(invoiceId: string, reading: WorkflowReading 
   return psql(`select id from public.approval_tasks where invoice_id = '${invoiceId}'`);
 }
 
+/** Takes an uploaded invoice to the point where it has been read and the rules have yet to judge it. */
+export async function readyToJudge(invoiceId: string, reading: WorkflowReading): Promise<void> {
+  if (!UUID.test(invoiceId)) throw new Error("readyToJudge: bad arguments");
+  await psql(`do $test$ declare r uuid; x uuid; begin
+    select id into strict r from public.approval_runs where invoice_id = '${invoiceId}' and finished_at is null;
+    perform public.wf_start_run(r, '${invoiceId}');
+    ${readSql(invoiceId, reading)}
+  end $test$`);
+}
+
+/** What the rules say, in a transaction that stays open for a moment, so that two started together overlap. */
+export async function judgeSlowly(invoiceId: string): Promise<string> {
+  if (!UUID.test(invoiceId)) throw new Error("judgeSlowly: bad arguments");
+  return psql(`begin;
+    select e.decision || ':' || array_to_string(e.reasons, ',')
+      from public.approval_runs r, public.wf_evaluate_rules(r.id, r.invoice_id) e where r.invoice_id = '${invoiceId}' and r.finished_at is null;
+    do $test$ begin perform pg_sleep(0.5); end $test$;
+    commit;`);
+}
+
 /** The workflow reads a waiting invoice again. */
 export async function readAgain(invoiceId: string, reading: WorkflowReading): Promise<void> {
   if (!UUID.test(invoiceId)) throw new Error("readAgain: bad arguments");

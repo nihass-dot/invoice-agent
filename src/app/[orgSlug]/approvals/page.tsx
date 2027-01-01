@@ -72,7 +72,10 @@ async function Queue({ params, searchParams }: Pick<PageProps<"/[orgSlug]/approv
                       </Link>
                       {task.vendorName === null && <span className="block text-muted">Vendor not found</span>}
                     </td>
-                    <td className="py-2 pr-4">{formatMoney(task.totalMinor, task.currency) ?? <span className="text-muted">Not found</span>}</td>
+                    <td className="py-2 pr-4">
+                      {formatMoney(task.totalMinor, task.currency) ?? <span className="text-muted">Not found</span>}
+                      {task.corrected && <span className="block text-muted">Corrected by a person</span>}
+                    </td>
                     <td className="py-2 pr-4">{formatUploadedAt(task.dueAt)}</td>
                     <td className="py-2 pr-4">
                       <UrgencyBadge urgency={task.urgency} />

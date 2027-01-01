@@ -32,6 +32,7 @@ async function Settings({ params }: Pick<PageProps<"/[orgSlug]/settings/approval
     const rows = [
       ["Automatic approval", settings.enabled ? "On" : "Off"],
       ["Up to", formatMoney(settings.maxMinor, settings.currency)],
+      ["In a day, at most", formatMoney(settings.dailyMaxMinor, settings.currency)],
       ["Lowest confidence", formatConfidence(settings.minConfidence)],
       ["Time to decide", `${settings.slaHours} hours`],
     ];
@@ -56,6 +57,7 @@ async function Settings({ params }: Pick<PageProps<"/[orgSlug]/settings/approval
         orgSlug={membership.org.slug}
         enabled={settings.enabled}
         maxAmount={amountText(settings.maxMinor, settings.currency)}
+        dailyMaxAmount={amountText(settings.dailyMaxMinor, settings.currency)}
         currency={settings.currency}
         minConfidence={Math.round(settings.minConfidence * 100)}
         slaHours={settings.slaHours}

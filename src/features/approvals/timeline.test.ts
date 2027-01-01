@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ruleReason } from "./messages";
-import { describeEntry, EVENT_TITLES, type TimelineEntry } from "./timeline";
+import { correctedBy, describeEntry, EVENT_TITLES, type TimelineEntry } from "./timeline";
 
 const entry = (event: string, over: Partial<TimelineEntry> = {}): TimelineEntry => ({
   id: 1,
@@ -18,12 +18,12 @@ const say = (event: string, detail: unknown = {}, over: Partial<TimelineEntry> =
 
 describe("describeEntry", () => {
   it("has its own words for exactly the events the database can record", () => {
-    const sql = readFileSync("supabase/migrations/20261230110000_approvals.sql", "utf8");
-    const list = /event text not null check \(event in \(([^)]*)\)/.exec(sql)![1];
+    const sql = readFileSync("supabase/migrations/20270102090000_monthly_limit_cap_corrections.sql", "utf8");
+    const list = /audit_log_event_check check \(event in \(([^)]*)\)/.exec(sql)![1];
     const events = [...list.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
-    expect(events).toHaveLength(20);
+    expect(events).toHaveLength(21);
     expect(Object.keys(EVENT_TITLES).sort()).toEqual(events.sort());
-    expect(new Set(Object.values(EVENT_TITLES)).size).toBe(20);
+    expect(new Set(Object.values(EVENT_TITLES)).size).toBe(21);
     for (const event of events) {
       const { title, lines } = say(event);
       expect(title).toBe(EVENT_TITLES[event]);
@@ -88,6 +88,14 @@ describe("describeEntry", () => {
   it("shows why an invoice was opened again", () => {
     expect(describeEntry(entry("reopened", { note: "Wrong click" })).lines).toEqual(["Reason: Wrong click"]);
     expect(describeEntry(entry("reopened", { note: null })).lines).toEqual([]);
+  });
+
+  it("names the corrected fields in its own words, and who corrected them", () => {
+    expect(say("values_corrected", { fields: ["vendor_name", "total_minor", "constructor", "<b>x</b>"] }).lines).toEqual(["Changed: Vendor, Total"]);
+    expect(say("values_corrected", { fields: ["constructor"] }).lines).toEqual([]);
+    const made = (id: string, actorEmail: string | null) => entry("values_corrected", { actorType: "user", actorEmail, detail: { extraction_id: id, fields: [] } });
+    const entries = [entry("extraction_finished", { detail: { extraction_id: "a" } }), made("b", "ann@example.com"), made("c", null)];
+    expect(["a", "b", "c"].map((id) => correctedBy(entries, id))).toEqual([null, "ann@example.com", "A former member"]);
   });
 
   it("still shows an entry whose detail has the wrong shape, and keeps the facts that are right", () => {

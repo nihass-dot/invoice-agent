@@ -7,6 +7,9 @@ export type ExtractionRun = {
   startedAt: string;
   finishedAt: string | null;
   requestedBy: string | null;
+  /** `person`: not a reading but a correction, and `correctedFrom` names the values it was made from (null: none were read). */
+  recordedBy: "member" | "workflow" | "person";
+  correctedFrom: string | null;
   errorCode: string | null;
   vendorName: string | null;
   invoiceNumber: string | null;
