@@ -1,7 +1,7 @@
 -- The monthly count of invoices (spec 002 rule 5), the day's limit of automatic approvals (spec 004 rules 4 and 5) and
 -- corrections by people (spec 004 rule 24).
 begin;
-select plan(85);
+select plan(90);
 
 -- People: o owner, a admin, p approver, m member (uploads) of organization 1; z owner of organization 2.
 create function pg_temp.u(who text) returns uuid language sql immutable as $$
@@ -92,7 +92,8 @@ select is(pg_temp.judged(4, 4, 5000), 'auto_approve:', 'exactly what is left: ap
 select is(pg_temp.judged(5, 4, 1), 'needs_human:above_daily_limit', 'then nothing is left');
 select is(pg_temp.judged(6, 4, 10001), 'needs_human:above_limit', 'an invoice that goes to a person anyway is not measured against the day');
 select is(pg_temp.verdict(1), 'auto_approve:', 'asked again, an earlier answer stays');
-select isnt_empty($$select 1 from pg_locks where locktype = 'advisory' and pid = pg_backend_pid() and granted$$, 'two invoices of one organization are judged one after the other');
+select isnt_empty($$select 1 from pg_locks where locktype = 'advisory' and pid = pg_backend_pid() and granted and objsubid = 1
+    and (classid::bigint << 32) | objid::bigint = hashtextextended('approval_desk.auto_approved.' || pg_temp.org(4)::text, 0)$$, 'two invoices of one organization are judged one after the other');
 update public.approval_runs set rules_decided_at = (date_trunc('day', now() at time zone 'utc') at time zone 'utc') - interval '1 microsecond' where id = pg_temp.run(1);
 select is(pg_temp.judged(7, 4, 10000), 'auto_approve:', 'what was approved yesterday (UTC) does not count');
 select is(pg_temp.judged(8, 5, 1), 'needs_human:above_daily_limit', 'without an amount for the day nothing is approved automatically');
@@ -245,6 +246,27 @@ select pg_temp.started(40, 4, 'z');
 insert into public.invoice_extractions (org_id, invoice_id, requested_by, recorded_by, status, finished_at, vendor_name, currency, total_minor, problems)
 values (pg_temp.org(4), pg_temp.i(40), pg_temp.u('z'), 'person', 'succeeded', now(), 'Acme', 'EUR', 1, '{}');
 select is(pg_temp.verdict(40), 'needs_human:extraction_failed', 'the rules do not see a correction');
+
+-- The same bill scanned twice: compared with the corrected values and with what was read.
+select pg_temp.waiting(n) from generate_series(50, 51) n;
+select tests.act_as(pg_temp.u('p'));
+select is(pg_temp.correct(50, 30000, number => 'B-1'), 'no error', 'a first scan, read without its number and with a wrong total, is corrected');
+reset role;
+create function pg_temp.scanned(n int, number text, total bigint) returns text language plpgsql as $$
+begin
+  perform pg_temp.started(n, 1, 'm');
+  perform public.wf_record_extraction(pg_temp.run(n), pg_temp.i(n), pg_temp.begin_reading(n, 'first'), 'Acme', number, null, null, 'USD', total, null,
+    '{"vendor_name": 0.99, "invoice_number": 0.99, "total_minor": 0.99, "currency": 0.99}', 0.99, '{}', 'fake', 'v1', 'fake', 1, 1, 1, false);
+  return pg_temp.verdict(n);
+end;
+$$;
+select is(pg_temp.scanned(52, 'B-1', 30000), 'needs_human:auto_disabled,above_limit,possible_duplicate', 'a second scan that is read correctly is a duplicate');
+select is(pg_temp.scanned(53, 'C-8', 800), 'needs_human:auto_disabled,above_limit', 'another bill is not');
+select public.wf_ledger(pg_temp.run(53), pg_temp.i(53), 'hold'), public.wf_create_task(pg_temp.run(53), pg_temp.i(53));
+select tests.act_as(pg_temp.u('p'));
+select is(pg_temp.correct(53, 300, number => 'C-3'), 'no error', 'its misread number and total are corrected');
+reset role;
+select is(pg_temp.scanned(54, 'C-8', 800), 'needs_human:auto_disabled,above_limit,possible_duplicate', 'a second scan with the same mistake is a duplicate too');
 
 -- The table says so too.
 select throws_ok($$update public.invoice_extractions set confidence = '{"total_minor": 1}' where id = pg_temp.shown(20)$$, '23514', null, 'a correction has no confidence');

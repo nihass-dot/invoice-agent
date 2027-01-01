@@ -60,8 +60,9 @@ written. No real money moves: payment is a simulated ledger (product brief).
    problems. Anything else is `needs_human`, and the reasons are fixed words (`auto_disabled`, `extraction_failed`,
    `member_recorded`, `needs_review`, `missing_vendor`, `missing_total`, `negative_total`, `zero_total`, `missing_currency`,
    `other_currency`, `above_limit`, `above_daily_limit`, `possible_duplicate`, `low_confidence`, `reopened`), never text from the invoice.
-   `possible_duplicate`: another invoice of the organization that was not rejected, by its newest successful reading, has the same vendor,
-   invoice number (capitals and outer spaces ignored), total and currency. The rules look at the newest
+   `possible_duplicate`: another invoice of the organization that was not rejected has the same vendor, invoice number (capitals
+   and outer spaces ignored), total and currency, either in the values that stand (a person's correction, rule 24) or in its newest
+   successful reading. So a second scan is caught whether it is read correctly or with the mistake that was corrected on the first. The rules look at the newest
    reading, whatever became of it, and decide once per run.
    `above_daily_limit` is checked last, and only when nothing else sends the invoice to a person. Invoices of one organization
    are judged one after the other at that point, so two at once cannot both use what is left. An automatic approval counts
@@ -166,7 +167,8 @@ written. No real money moves: payment is a simulated ledger (product brief).
       the older values is refused, approval needs the corrected total and currency, and the books get the corrected amount.
     - **A value can be left empty** when the invoice does not say. The total and tax are 0 or more, the tax is not more than
       the total, an amount needs a currency, dates are from 1990 to two years ahead, and nothing is due before its date.
-    - **It is never an input to the rules.** They decide once, before a person is asked, and do not look at corrections.
+    - **It never decides about its own invoice by rule.** The rules run once, before a person is asked, and do not read
+      corrections of that invoice (only of others, to find a duplicate).
     - **It stands.** Asking for another reading of a corrected invoice is refused, and a reading that was already under way is
       kept in the history without replacing the correction. A reopened invoice is read once more, like every new run, and the
       new task still shows the correction.
@@ -204,7 +206,7 @@ written. No real money moves: payment is a simulated ledger (product brief).
 - **One person can correct an invoice and then approve it.** Small organizations have one approver. Both steps are on the
   timeline with their name, and the original file is one click away.
 - **A correction is not checked for duplicates.** `possible_duplicate` is judged before a person is asked. Later invoices
-  are compared with the corrected values.
+  are compared with either the corrected values or what was read.
 - **The day's limit adds up one currency.** After an organization changes its currency, what was approved earlier that day in
   the old one no longer counts.
 - **Changing the order of the workflow's steps can strand approvals that wait.** CI replays only histories of the same
