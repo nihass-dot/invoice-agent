@@ -9,6 +9,7 @@ import { getInvoicePage } from "@/features/invoices/queries";
 import { invoiceIdSchema } from "@/features/invoices/schema";
 import { getMembershipForSlug } from "@/features/organizations/queries";
 import { UploadForm } from "./upload-form";
+import { Notice } from "../../arrival";
 import { Reveal } from "../../reveal";
 import { StateBadge } from "../state-badge";
 
@@ -56,14 +57,19 @@ async function InvoiceList({
   return (
     <Reveal className="flex flex-col gap-8">
       {showLeftover && (
-        <p role="alert" className="rounded-md border border-amber-700 p-3 text-sm" data-testid="file-left-notice">
+        <Notice className="rounded-md border border-amber-700 p-3 text-sm" data-testid="file-left-notice">
           The invoice was deleted, but its file could not be removed from storage and is still stored. It no longer
           counts or shows anywhere, and it will be removed automatically within a day. Its reference is{" "}
           <code className="break-all">
             {membership.org.id}/{leftoverRef.data}
           </code>
           .
-        </p>
+        </Notice>
+      )}
+      {(notice === "deleted" || notice === "gone") && (
+        <Notice className="text-sm" data-testid="deleted-notice">
+          {notice === "deleted" ? "The invoice was deleted." : "That invoice is not here any more. Nothing was left to delete."}
+        </Notice>
       )}
       <section className="card copies mr-3.5 flex flex-col gap-3" aria-labelledby="upload-heading">
         <h2 id="upload-heading" className="text-xl font-semibold">

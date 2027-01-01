@@ -3,6 +3,8 @@
 import { useActionState } from "react";
 import { requestMagicLinkAction } from "@/features/auth/actions";
 import { initialSignInState } from "@/features/auth/types";
+import { Notice } from "../arrival";
+import { SubmitButton } from "../submit-button";
 
 export function SignInForm({
   next,
@@ -18,13 +20,13 @@ export function SignInForm({
 
   if (state.status === "sent") {
     return (
-      <div role="status" className="flex flex-col gap-2">
+      <Notice className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold">Check your email</h2>
         <p className="text-muted">
           We sent a sign-in link to <strong>{state.email}</strong>. Open it on
           this device to finish signing in. It works once and expires soon.
         </p>
-      </div>
+      </Notice>
     );
   }
 
@@ -53,19 +55,15 @@ export function SignInForm({
         />
       </label>
 
-      {state.status === "error" && (
+      {state.status === "error" && !pending && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-400">
           {state.message}
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="btn-primary"
-      >
-        {pending ? "Sending..." : "Email me a sign-in link"}
-      </button>
+      <SubmitButton pending={pending} waiting="Sending..." className="btn-primary">
+        Email me a sign-in link
+      </SubmitButton>
     </form>
   );
 }

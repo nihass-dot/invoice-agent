@@ -106,7 +106,7 @@ test.describe("members", () => {
     await joiner.page
       .getByRole("button", { name: "Leave organization" })
       .click();
-    await expect(joiner.page).toHaveURL(/\/onboarding$/);
+    await expect(joiner.page).toHaveURL(/\/onboarding\?notice=left$/);
     await joiner.page.goto(orgPath);
     await expect(
       joiner.page.getByRole("heading", { name: "Page not found" }),

@@ -136,7 +136,7 @@ export async function deleteInvoiceAction(
   }
   const listPath = `/${actor.membership.org.slug}/invoices`;
   // Already gone (a second tab, or someone else deleted it first): there is nothing left to retry on this page.
-  if (!result.ok && result.reason === "not_found") redirect(listPath);
+  if (!result.ok && result.reason === "not_found") redirect(`${listPath}?notice=gone`);
   if (!result.ok) return { status: "error", message: DELETE_MESSAGES[result.reason] };
 
   try {
@@ -146,5 +146,5 @@ export async function deleteInvoiceAction(
   }
   // If the file could not be removed the invoice is still gone, but the person is told, with the reference
   // (`invoiceId`) an operator needs to remove the file. Nothing else in the app can see it any more.
-  redirect(result.fileRemoved ? listPath : `${listPath}?notice=file_left&ref=${result.invoiceId}`);
+  redirect(result.fileRemoved ? `${listPath}?notice=deleted` : `${listPath}?notice=file_left&ref=${result.invoiceId}`);
 }

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { getCurrentUser } from "@/features/auth/queries";
 import { getMyOrganizations } from "@/features/organizations/queries";
 import { ROLE_LABELS } from "@/features/organizations/roles";
+import { Notice } from "../arrival";
 import { CreateOrgForm } from "./create-org-form";
 import { Reveal } from "../reveal";
 
@@ -16,28 +17,34 @@ export const metadata: Metadata = { title: "Organizations" };
 // Reading the session is request-time data (Cache Components), so everything that depends on the
 // user streams in behind <Suspense>. The static shell below is deliberately neutral: it contains
 // nothing that implies who is signed in.
-export default function OnboardingPage() {
+export default function OnboardingPage({ searchParams }: PageProps<"/onboarding">) {
   return (
     <main className="backdrop flex flex-1 flex-col items-center justify-center px-6 py-16">
       <Reveal className="card copies flex w-full max-w-md flex-col gap-5 p-8">
       <Suspense fallback={<p className="text-muted">Loading...</p>}>
-        <SignedInContent />
+        <SignedInContent searchParams={searchParams} />
       </Suspense>
       </Reveal>
     </main>
   );
 }
 
-async function SignedInContent() {
+async function SignedInContent({ searchParams }: { searchParams: PageProps<"/onboarding">["searchParams"] }) {
   // Asks the auth server to verify the token. Never rely on cookie contents alone.
   const user = await getCurrentUser();
 
   if (!user) redirect("/sign-in?next=%2Fonboarding");
 
   const organizations = await getMyOrganizations();
+  const { notice } = await searchParams;
 
   return (
     <>
+      {notice === "left" && (
+        <Notice className="text-sm" data-testid="left-notice">
+          You left the organization.
+        </Notice>
+      )}
       {organizations.length > 0 && (
         <section className="flex flex-col gap-2" aria-labelledby="mine-heading">
           <h2 id="mine-heading" className="text-xl font-semibold">

@@ -6,6 +6,7 @@ import { getDashboard } from "@/features/dashboard/queries";
 import { getInvoicePage } from "@/features/invoices/queries";
 import { getMembershipForSlug } from "@/features/organizations/queries";
 import { ROLE_LABELS } from "@/features/organizations/roles";
+import { ArrivalHeading } from "../arrival";
 import { Reveal } from "../reveal";
 import { StatusIndicator } from "@/vendor/watermelon/StatusIndicator";
 import { InvoiceSheet } from "./invoice-sheet";
@@ -38,7 +39,7 @@ async function OrgDashboard({ params }: { params: PageProps<"/[orgSlug]">["param
     <Reveal className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-4xl font-bold tracking-tight break-words">{membership.org.name}</h1>
+          <ArrivalHeading className="text-4xl font-bold tracking-tight break-words">{membership.org.name}</ArrivalHeading>
           <p className="text-muted">
             Your role: <strong data-testid="org-role">{ROLE_LABELS[membership.role]}</strong>
           </p>

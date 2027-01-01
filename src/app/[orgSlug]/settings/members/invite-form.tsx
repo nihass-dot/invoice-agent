@@ -6,6 +6,7 @@ import { createInvitationAction } from "@/features/invitations/actions";
 import { initialCreateInvitationState } from "@/features/invitations/types";
 import { ROLE_LABELS } from "@/features/organizations/roles";
 import type { OrgRole } from "@/features/organizations/service";
+import { SubmitButton } from "../../../submit-button";
 
 export function InviteForm({
   orgSlug,
@@ -19,14 +20,17 @@ export function InviteForm({
     createInvitationAction,
     initialCreateInvitationState,
   );
-  const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
+  // About one link: the next invitation starts as not copied.
+  const [copy, setCopy] = useState<{ link: string; worked: boolean } | null>(null);
+  const copied = state.status === "created" && copy?.link === state.link ? copy : null;
 
   async function copyLink(link: string) {
+    setCopy(null); // So that a second copy is said again.
     try {
       await navigator.clipboard.writeText(link);
-      setCopied("copied");
+      setCopy({ link, worked: true });
     } catch {
-      setCopied("failed"); // The link is also in a selectable field below.
+      setCopy({ link, worked: false }); // The link is also in a selectable field below.
     }
   }
 
@@ -58,29 +62,28 @@ export function InviteForm({
             ))}
           </select>
         </label>
-        <button
-          type="submit"
-          disabled={pending}
-          className="btn-primary"
-        >
-          {pending ? "Creating..." : "Create invitation"}
-        </button>
+        <SubmitButton pending={pending} waiting="Creating..." className="btn-primary">
+          Create invitation
+        </SubmitButton>
       </form>
 
-      {state.status === "error" && (
+      {state.status === "error" && !pending && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-400">
           {state.message}
         </p>
       )}
 
-      {state.status === "created" && (
-        <div
-          role="status"
-          className="flex flex-col gap-2 rounded-lg border border-line bg-soft p-4"
-        >
-          <p className="font-medium">
-            Invitation created for <strong>{state.email}</strong> as {ROLE_LABELS[state.role]}.
-          </p>
+      <div className={state.status === "created" ? "flex flex-col gap-2 rounded-lg border border-line bg-soft p-4" : "sr-only"}>
+        {/* Always rendered, so a screen reader hears it change. Only the sentence: the long link is a field of its own. */}
+        <p role="status" className="font-medium" data-testid="invite-result">
+          {state.status === "created" && (
+            <span key={state.link}>
+              Invitation created for <strong>{state.email}</strong> as {ROLE_LABELS[state.role]}.
+            </span>
+          )}
+        </p>
+        {state.status === "created" && (
+          <>
           <p className="text-sm text-muted">
             Copy this link and send it to them yourself. It is shown only once: after you leave
             this page it cannot be shown again, and creating a new invitation for the same email
@@ -100,11 +103,15 @@ export function InviteForm({
               onClick={() => copyLink(state.link)}
               className="btn-secondary"
             >
-              {copied === "copied" ? "Copied" : copied === "failed" ? "Select and copy" : "Copy link"}
+              {copied ? (copied.worked ? "Copied" : "Select and copy") : "Copy link"}
             </button>
           </div>
-        </div>
-      )}
+          </>
+        )}
+        <p role="status" className="sr-only" data-testid="copy-result">
+          {copied && (copied.worked ? "Link copied." : "The link could not be copied. Select it in the field and copy it.")}
+        </p>
+      </div>
     </div>
   );
 }

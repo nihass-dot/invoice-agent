@@ -292,12 +292,14 @@ describe("project guardrails", () => {
       expect(code.length).toBeGreaterThan(50);
     });
 
-    it("reads the service-role key only in the cleanup job, the bridge, their tests and the workflows that run them", () => {
+    it("reads the service-role key only in the cleanup job, the demo seed, the bridge, their tests and the workflows that run them", () => {
       const allowed = new Set([
         "jobs/cleanup/env.ts",
         "jobs/cleanup/run.ts",
         "jobs/cleanup/core.test.ts",
         "jobs/cleanup/cleanup.int.test.ts",
+        "jobs/demo/env.ts",
+        "jobs/demo/env.test.ts",
         "services/bridge/src/config.ts",
         "services/bridge/test/config.test.ts",
         "services/bridge/test/local.ts",
@@ -311,10 +313,10 @@ describe("project guardrails", () => {
       expect(readers.filter((name) => !allowed.has(name))).toEqual([]);
     });
 
-    it("reads the job's environment only in jobs/cleanup/env.ts", () => {
+    it("reads the jobs' environment only in their env.ts", () => {
       const job = code.filter((name) => name.startsWith("jobs/") && name.endsWith(".ts") && !/\.(int\.)?test\.ts$/.test(name));
       expect(job.length).toBeGreaterThan(0);
-      expect(job.filter((name) => name !== "jobs/cleanup/env.ts" && /process\.env/.test(stripComments(source(name))))).toEqual([]);
+      expect(job.filter((name) => !["jobs/cleanup/env.ts", "jobs/demo/env.ts"].includes(name) && /process\.env/.test(stripComments(source(name))))).toEqual([]);
     });
 
     it("never deletes from storage.objects in SQL (files go through the Storage API)", () => {
@@ -334,6 +336,38 @@ describe("project guardrails", () => {
       const applies = workflow.split("\n").filter((line) => line.includes("--apply") && !line.trim().startsWith("#"));
       expect(applies).toHaveLength(1);
       expect(workflow).toMatch(/if \[ "\$CLEANUP_APPLY" = "true" \]; then\s+node jobs\/cleanup\/run\.ts --apply/);
+    });
+  });
+
+  // Issue #27: the demo seed gets the local stack's key, for accounts only.
+  describe("the demo seed (issue #27)", () => {
+    const DEMO = join(process.cwd(), "jobs", "demo");
+    const files = readdirSync(DEMO).filter((name) => name.endsWith(".ts") && !/\.test\.ts$/.test(name));
+    const code = (name: string) => stripComments(readFileSync(join(DEMO, name), "utf8"));
+    const using = (pattern: RegExp) => files.filter((name) => pattern.test(code(name))).sort();
+
+    it("takes the key from env.ts and uses it only in people.ts, to create and sign in accounts", () => {
+      expect(using(/serviceRoleKey/)).toEqual(["env.ts", "people.ts"]);
+      expect(using(/createClient\(/)).toEqual(["people.ts"]);
+      expect(code("people.ts").match(/serviceRoleKey/g)).toHaveLength(1);
+      expect(code("people.ts")).toMatch(/const accounts = createClient\(stack\.url, stack\.serviceRoleKey, \{ auth \}\)\.auth\.admin;/);
+      expect([...code("people.ts").matchAll(/\baccounts\.(\w+)/g)].map((match) => match[1])).toEqual(["createUser", "generateLink"]);
+      expect(using(/\.rpc\(|\.from\(|\.storage\b/)).toEqual([]); // everything else goes through the features' services
+    });
+
+    it("checks that the address is local before it is used", () => {
+      expect(code("people.ts").indexOf("requireLocal(stack.url")).toBeGreaterThan(0);
+      expect(code("people.ts").indexOf("requireLocal(stack.url")).toBeLessThan(code("people.ts").indexOf("createClient(stack.url"));
+      expect(code("env.ts")).toMatch(/new Set\(\["127\.0\.0\.1", "localhost"\]\)/);
+    });
+
+    it("prints only through command.ts, and writes only the web app's public settings to a file", () => {
+      expect(using(/\bconsole\b|process\.(stdout|stderr)/)).toEqual(["command.ts"]);
+      expect(using(/writeFile|appendFile|createWriteStream/)).toEqual(["write-env.ts"]);
+    });
+
+    it("is not imported by the web app", () => {
+      expect(offenders(appCode, /jobs\/demo/)).toEqual([]);
     });
   });
 

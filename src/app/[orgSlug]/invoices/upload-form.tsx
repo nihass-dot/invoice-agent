@@ -5,6 +5,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { uploadInvoiceAction } from "@/features/invoices/actions";
 import { MAX_INVOICE_BYTES } from "@/features/invoices/limits";
 import { initialUploadActionState, type UploadActionState } from "@/features/invoices/types";
+import { SubmitButton } from "../../submit-button";
 
 const TOO_LARGE = "That file is larger than 4 MB. Choose a smaller PDF, PNG or JPEG.";
 
@@ -29,6 +30,7 @@ const ERROR_ID = "upload-file-error";
 export function UploadForm({ orgSlug }: { orgSlug: string }) {
   const [state, formAction, pending] = useActionState(safeUpload, initialUploadActionState);
   const [tooLarge, setTooLarge] = useState(false);
+  const [choices, setChoices] = useState(0);
   // A new file was chosen since the last answer: the old answer (an error, or "Invoice uploaded") is about another
   // file, so it is hidden until the next answer.
   const [answerIsStale, setAnswerIsStale] = useState(false);
@@ -48,14 +50,7 @@ export function UploadForm({ orgSlug }: { orgSlug: string }) {
   useEffect(() => {
     if (keyInput.current) keyInput.current.value = "";
   }, [state]);
-  // The button is disabled while uploading, which drops keyboard focus to the page. Give it back once answered.
-  const submitButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!pending && state.status !== "idle" && document.activeElement === document.body) {
-      submitButton.current?.focus();
-    }
-  }, [state, pending]);
-  const hasError = tooLarge || answer.status === "error";
+  const hasError = tooLarge || (answer.status === "error" && !pending);
 
   return (
     <form
@@ -81,35 +76,32 @@ export function UploadForm({ orgSlug }: { orgSlug: string }) {
           onChange={(event) => {
             setTooLarge((event.target.files?.[0]?.size ?? 0) > MAX_INVOICE_BYTES);
             setAnswerIsStale(true);
+            setChoices((count) => count + 1);
           }}
           className="dropzone"
         />
       </label>
       <div>
-        <button
-          ref={submitButton}
-          type="submit"
-          disabled={pending || tooLarge}
-          className="btn-primary"
-        >
-          {pending ? "Uploading..." : "Upload invoice"}
-        </button>
+        <SubmitButton pending={pending} waiting="Uploading..." disabled={tooLarge} className="btn-primary">
+          Upload invoice
+        </SubmitButton>
       </div>
 
-      {/* One message at a time. Errors are alerts and the success line is a status; the wrapper is not a live region
-          as well, so nothing is announced twice. */}
+      {/* One message at a time. Errors are alerts. The success line sits in a status that is always there, so a screen
+          reader hears it change. The wrapper is not a live region as well, so nothing is announced twice. */}
       <div className="flex flex-col gap-1 text-sm">
         {tooLarge && (
-          <p id={ERROR_ID} role="alert" className="text-red-700 dark:text-red-400" data-testid="upload-error">
+          // A new element for each chosen file, so a second large file is announced too.
+          <p key={choices} id={ERROR_ID} role="alert" className="text-red-700 dark:text-red-400" data-testid="upload-error">
             {TOO_LARGE}
           </p>
         )}
-        {answer.status === "error" && (
+        {answer.status === "error" && !pending && (
           <p id={ERROR_ID} role="alert" className="text-red-700 dark:text-red-400" data-testid="upload-error">
             {answer.message} <span className="text-muted">The file was cleared from the form.</span>
           </p>
         )}
-        {answer.status === "duplicate" && (
+        {answer.status === "duplicate" && !pending && (
           <p role="alert" className="text-amber-800 dark:text-amber-300" data-testid="upload-duplicate">
             {answer.message}{" "}
             {answer.invoiceId && (
@@ -119,14 +111,16 @@ export function UploadForm({ orgSlug }: { orgSlug: string }) {
             )}
           </p>
         )}
-        {answer.status === "done" && (
-          <p role="status" className="text-green-800 dark:text-green-400" data-testid="upload-done">
+        <div role="status">
+        {answer.status === "done" && !pending && (
+          <p className="text-green-800 dark:text-green-400" data-testid="upload-done">
             Invoice uploaded.{" "}
             <Link href={`/${orgSlug}/invoices/${answer.invoiceId}`} className="text-link">
               View it
             </Link>
           </p>
         )}
+        </div>
       </div>
     </form>
   );

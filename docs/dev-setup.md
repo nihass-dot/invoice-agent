@@ -12,6 +12,9 @@ cp .env.example .env.local
 npm run dev               # http://localhost:3000
 ```
 
+`npm run demo:env` does the two `.env.local` lines for you, and `npm run demo:seed` adds a demo organization with people and
+invoices to the local stack: see `docs/demo.md`.
+
 Useful local URLs once `db:start` is running:
 - API: http://127.0.0.1:54321
 - Studio (DB UI): http://127.0.0.1:54323
