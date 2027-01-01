@@ -17,6 +17,11 @@ const nextConfig: NextConfig = {
         { key: "Strict-Transport-Security", value: "max-age=31536000" },
       ],
     },
+    // These addresses hold, or lead to, a secret, so no referrer at all. Listed last: the later rule wins.
+    ...["/invite/:token", "/:orgSlug/invoices/:invoiceId/download"].map((source) => ({
+      source,
+      headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+    })),
   ],
   experimental: {
     // Invoice uploads go through a server action (spec 002, ADR 0004). The default is 1 MB; files may be 4 MiB,
