@@ -75,7 +75,7 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
       </div>
       {(highlighted || (task && canDecide(membership.role))) && (
         <div
-          className={`flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm ${highlighted ? "border-amber-700" : "border-line"}`}
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm ${highlighted ? "border-foreground" : "border-line"}`}
           data-testid="approval-notice"
           data-state={state}
         >

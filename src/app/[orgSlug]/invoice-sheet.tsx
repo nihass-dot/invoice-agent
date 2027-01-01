@@ -24,13 +24,13 @@ const ICONS = {
   needs_attention: "warning",
 } as const satisfies Record<InvoiceState, string>;
 
-function StateTile({ state }: { state: InvoiceState }) {
+function StateIcon({ state }: { state: InvoiceState }) {
   const icon = ICONS[state];
   const look = icon === "warning" || state === "failed";
   return (
     <span
       aria-hidden="true"
-      className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${look ? "bg-carbon text-on-accent" : "bg-soft text-link"}`}
+      className={`flex size-8 shrink-0 items-center justify-center ${look ? "rounded bg-carbon text-on-accent" : "text-link"}`}
     >
       {icon === "warning" && <TriangleAlert className="size-5" />}
       {icon === "file" && <FileText className="size-5" />}
@@ -63,13 +63,12 @@ export function InvoiceSheet({ orgSlug, total, rows }: { orgSlug: string; total:
         <p className="px-5 py-12 text-center text-muted">Nothing uploaded yet. Your first invoice will show here.</p>
       ) : (
         <ul className="divide-y divide-line">
-          {[...look, ...others].map((row, index) => (
+          {[...look, ...others].map((row) => (
             <li
               key={row.id}
-              className="rise relative flex items-center gap-4 px-5 py-3 transition-colors last:rounded-b-xl hover:bg-soft"
-              style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
+              className="relative flex items-center gap-4 px-5 py-3 transition-colors last:rounded-b-xl hover:bg-soft"
             >
-              <StateTile state={row.state} />
+              <StateIcon state={row.state} />
               <div className="min-w-0 flex-1">
                 <Link href={`/${orgSlug}/invoices/${row.id}`} className="font-medium wrap-anywhere after:absolute after:inset-0">
                   {row.fileName}

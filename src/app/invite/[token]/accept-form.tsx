@@ -15,7 +15,7 @@ export function AcceptForm({ token }: { token: string }) {
     <form action={formAction} className="flex flex-col gap-3">
       <input type="hidden" name="token" value={token} />
       {state.status === "error" && !pending && (
-        <p role="alert" className="rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-900">
+        <p role="alert" className="note">
           {state.message}
         </p>
       )}

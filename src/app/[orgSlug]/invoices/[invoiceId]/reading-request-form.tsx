@@ -51,7 +51,7 @@ export function ReadingRequestForm({ orgSlug, invoiceId, open }: { orgSlug: stri
         ref={result}
         role="status"
         tabIndex={-1}
-        className={`text-sm ${state.status === "error" && !pending ? "text-red-700 dark:text-red-400" : ""}`}
+        className={`text-sm ${state.status === "error" && !pending ? "text-danger" : ""}`}
         data-testid="reading-request-result"
       >
         {pending ? "Asking for another reading." : state.status === "idle" ? "" : state.message}

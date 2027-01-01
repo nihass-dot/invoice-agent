@@ -31,11 +31,11 @@ export function RevokeButton({
     <form action={formAction} className="flex items-center gap-2">
       <input type="hidden" name="orgSlug" value={orgSlug} />
       <input type="hidden" name="invitationId" value={invitationId} />
-      <SubmitButton pending={pending} waiting="Revoking..." aria-label={`Revoke invitation for ${email}`} className="text-sm text-red-700 underline aria-disabled:opacity-60 dark:text-red-400">
+      <SubmitButton pending={pending} waiting="Revoking..." aria-label={`Revoke invitation for ${email}`} className="text-sm text-danger underline aria-disabled:opacity-60">
         Revoke
       </SubmitButton>
       {state.status === "error" && !pending && (
-        <span role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <span role="alert" className="text-sm text-danger">
           {state.message}
         </span>
       )}
