@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { createOrganization, newSignedInUser, uniqueOrgName } from "./helpers/auth";
+import { createOrganization, newSignedInUser, openSignInLink, uniqueOrgName } from "./helpers/auth";
 import { inviteRole } from "./helpers/members";
-import { uniqueEmail, waitForMagicLink } from "./helpers/mailpit";
+import { uniqueEmail } from "./helpers/mailpit";
 
 /** An owner with a fresh organization, ready to invite. Returns the page on the members screen. */
 async function ownerWithOrg(browser: Browser) {
@@ -40,7 +40,7 @@ test.describe("accepting an invitation", () => {
     await page.getByLabel("Email").fill(inviteeEmail);
     await page.getByRole("button", { name: "Email me a sign-in link" }).click();
     await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
-    await page.goto(await waitForMagicLink(inviteeEmail));
+    await openSignInLink(page, inviteeEmail);
 
     // Back on the invitation, signed in as the invited address.
     await expect(page).toHaveURL(/\/invite\//);

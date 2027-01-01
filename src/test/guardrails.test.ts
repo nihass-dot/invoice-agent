@@ -145,7 +145,7 @@ describe("project guardrails", () => {
 
   it("reads the server-only settings only for the limits store", () => {
     const others = appCode.filter((file) => !["src/lib/env.ts", "src/features/limits/store.ts"].includes(rel(file)));
-    expect(offenders(others, /getServerEnv|REDIS_URL/)).toEqual([]);
+    expect(offenders(others, /getServerEnv|REDIS_URL|CLIENT_ADDRESS_HEADER/)).toEqual([]);
   });
 
   it("keeps browser code away from the repo and the server environment", () => {

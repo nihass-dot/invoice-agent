@@ -270,8 +270,9 @@
       "max_frequency": "1s",
       // Number of characters used in the email OTP.
       "otp_length": 6,
-      // Number of seconds before the email OTP expires (defaults to 1 hour).
-      "otp_expiry": 3600,
+      // Number of seconds before the email OTP expires (defaults to 1 hour). Short, because six digits can be guessed
+      // and Supabase counts wrong codes per IP address only (spec 001). The emails in ./templates say 15 minutes.
+      "otp_expiry": 900,
 
       // Use a production-ready SMTP server
       // "smtp": {
@@ -284,13 +285,18 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // The sign-in emails: a code, and a link to our own page (spec 001). `confirmation` goes out on a person's first
+      // sign-in, `magic_link` after that. A hosted project needs the same two texts: see docs/dev-setup.md.
+      "template": {
+        "confirmation": {
+          "subject": "Confirm your email for Approval Desk",
+          "content_path": "./supabase/templates/confirmation.html"
+        },
+        "magic_link": {
+          "subject": "Sign in to Approval Desk",
+          "content_path": "./supabase/templates/magic-link.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {
@@ -337,18 +343,14 @@
     //   "inactivity_timeout": "8h"
     // },
 
-    // This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
-    // "hook": {
-    //   "before_user_created": {
-    //     "enabled": true,
-    //     "uri": "pg-functions://postgres/auth/before-user-created-hook"
-    //   },
-    //   // This hook runs before a token is issued and allows you to add additional claims based on the authentication method used.
-    //   "custom_access_token": {
-    //     "enabled": true,
-    //     "uri": "pg-functions://<database>/<schema>/<hook_name>"
-    //   }
-    // },
+    "hook": {
+      // Runs before every token is issued. Ours refuses password sign-ins, which Supabase cannot switch off (spec 001
+      // rule 1, migration 20270102060000). A hosted project needs it switched on by hand: see docs/dev-setup.md.
+      "custom_access_token": {
+        "enabled": true,
+        "uri": "pg-functions://postgres/auth_hooks/refuse_passwords"
+      }
+    },
 
     // Multi-factor-authentication is available to Supabase Pro plan.
     "mfa": {

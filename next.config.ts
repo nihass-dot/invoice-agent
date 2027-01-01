@@ -1,16 +1,16 @@
 import type { NextConfig } from "next";
+import { contentSecurityPolicy } from "./src/lib/content-security-policy";
 
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  // No other site may frame the app, and no file is read as another type. A full script policy needs
-  // per-request nonces and is not set yet.
+  // No other site may frame the app, no file is read as another type, and pages load only what this site serves.
   headers: async () => [
     {
       source: "/:path*",
       headers: [
-        { key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'" },
+        { key: "Content-Security-Policy", value: contentSecurityPolicy({ development: process.env.NODE_ENV === "development" }) },
         { key: "X-Frame-Options", value: "DENY" },
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
       ],
     },
     // These addresses hold, or lead to, a secret, so no referrer at all. Listed last: the later rule wins.
-    ...["/invite/:token", "/:orgSlug/invoices/:invoiceId/download"].map((source) => ({
+    ...["/invite/:token", "/auth/confirm", "/:orgSlug/invoices/:invoiceId/download"].map((source) => ({
       source,
       headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
     })),

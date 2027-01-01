@@ -7,7 +7,7 @@ import { uniqueEmail, waitForMagicLink } from "./mailpit";
  * Harness for integration tests against the local Supabase stack (`npm run db:start`).
  *
  * Users sign in through the real email-link flow: request a link, read it from the local test
- * inbox, follow it, and take the session from the redirect. That needs no admin key, so nothing
+ * inbox, and verify its one-time token as our page does. That needs no admin key, so nothing
  * here can bypass Row Level Security, and the clients behave like a signed-in browser user.
  */
 export type TestUser = {
@@ -18,12 +18,19 @@ export type TestUser = {
 
 const REDIRECT_TO = "http://localhost:3000/auth/callback";
 
-function newClient(): SupabaseClient<Database> {
+/** A client of somebody who is not signed in. */
+export function newClient(): SupabaseClient<Database> {
   const env = getEnv();
   return createClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
-    // Implicit flow returns the tokens in the redirect, which this harness reads directly.
-    auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
+}
+
+/** The one-time token in the link of the newest sign-in email to `email`. */
+export async function readLinkToken(email: string): Promise<string> {
+  const token = new URL(await waitForMagicLink(email)).searchParams.get("token_hash");
+  if (!token) throw new Error("The sign-in link has no token_hash. Does the local stack use supabase/templates?");
+  return token;
 }
 
 /** Signs a brand-new user in and returns a client that acts as that user. */
@@ -37,26 +44,9 @@ export async function createTestUser(label: string): Promise<TestUser> {
   });
   if (error) throw new Error(`Could not request a sign-in link for ${label}: ${error.message}`);
 
-  const link = await waitForMagicLink(email);
-  // Do not follow the redirect: the tokens are in the Location header's fragment.
-  const response = await fetch(link, { redirect: "manual" });
-  const location = response.headers.get("location");
-  if (!location) throw new Error(`Sign-in link for ${label} did not redirect (status ${response.status})`);
-
-  const fragment = new URL(location).hash.replace(/^#/, "");
-  const params = new URLSearchParams(fragment);
-  const accessToken = params.get("access_token");
-  const refreshToken = params.get("refresh_token");
-  if (!accessToken || !refreshToken) {
-    throw new Error(`Sign-in link for ${label} returned no session: ${params.get("error_description") ?? "unknown error"}`);
-  }
-
-  const { data, error: sessionError } = await client.auth.setSession({
-    access_token: accessToken,
-    refresh_token: refreshToken,
-  });
-  if (sessionError || !data.user) {
-    throw new Error(`Could not start a session for ${label}: ${sessionError?.message ?? "no user"}`);
+  const { data, error: linkError } = await client.auth.verifyOtp({ token_hash: await readLinkToken(email), type: "email" });
+  if (linkError || !data.user || !data.session) {
+    throw new Error(`The sign-in link for ${label} gave no session: ${linkError?.message ?? "no user"}`);
   }
 
   return { email, userId: data.user.id, client };

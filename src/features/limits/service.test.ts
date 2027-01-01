@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { rateLimitMessage } from "./messages";
-import { IDEMPOTENCY_TTL_MS, LIMITS } from "./policy";
-import { checkLimits, withIdempotency, type LimitStore } from "./service";
+import { IDEMPOTENCY_TTL_MS, LIMITS, SIGN_IN_LIMITS } from "./policy";
+import { checkLimits, signInLimitReached, withIdempotency, type LimitStore } from "./service";
 
 /** An in-memory store with Redis's semantics for the five calls the limits use. */
 function memoryStore() {
@@ -116,6 +116,54 @@ describe("checkLimits", () => {
 
   it("allows everything when no Redis is configured", async () => {
     expect(await checkLimits("extraction", A, { store: null })).toEqual({ ok: true });
+  });
+});
+
+describe("signInLimitReached", () => {
+  const someone = { clientAddress: "203.0.113.7", email: "a@example.com" };
+
+  it("refuses an email address over its limit from any visitor, and no other address", async () => {
+    const { store } = memoryStore();
+    const attempt = (n: number, email = "a@example.com") =>
+      signInLimitReached("sign_in_code", { clientAddress: `203.0.113.${n}`, email }, { store, now: () => 1_000, newId: ids });
+    for (let i = 0; i < SIGN_IN_LIMITS.sign_in_code.email.max; i++) expect(await attempt(i)).toBeNull();
+    expect(await attempt(99)).toBe("email");
+    expect(await attempt(99, "b@example.com")).toBeNull();
+  });
+
+  it("refuses a visitor who tries many email addresses, without counting against the last ones", async () => {
+    const { store, windows } = memoryStore();
+    const { max } = SIGN_IN_LIMITS.sign_in_email.client;
+    const attempt = (n: number) =>
+      signInLimitReached("sign_in_email", { ...someone, email: `p${n}@example.com` }, { store, now: () => 1_000, newId: ids });
+    for (let i = 0; i < max; i++) expect(await attempt(i)).toBeNull();
+    expect(await attempt(max)).toBe("client");
+    expect([...windows.keys()].filter((key) => key.startsWith("rl:sign_in_email:email:"))).toHaveLength(max);
+  });
+
+  it("stays below what Supabase allows our server for one visitor", () => {
+    for (const { client } of Object.values(SIGN_IN_LIMITS)) expect(client.max).toBeLessThan(30);
+  });
+
+  it("lets a person in again after the window", async () => {
+    const { store } = memoryStore();
+    const attempt = (now: number) => signInLimitReached("sign_in_email", { clientAddress: null, email: "a@example.com" }, { store, now: () => now, newId: ids });
+    for (let i = 0; i <= SIGN_IN_LIMITS.sign_in_email.email.max; i++) await attempt(0);
+    expect(await attempt(SIGN_IN_LIMITS.sign_in_email.email.windowMs + 1)).toBeNull();
+  });
+
+  it("keeps no readable address in Redis", async () => {
+    const { store, windows } = memoryStore();
+    await signInLimitReached("sign_in_email", someone, { store, newId: ids });
+    expect(windows.size).toBe(2);
+    expect([...windows.keys()].join()).not.toMatch(/example|203\.0/);
+  });
+
+  it("lets everyone through without Redis or when it fails, and reports the failure", async () => {
+    const onUnavailable = vi.fn();
+    expect(await signInLimitReached("sign_in_code", someone, { store: null })).toBeNull();
+    expect(await signInLimitReached("sign_in_code", someone, { store: broken, onUnavailable })).toBeNull();
+    expect(onUnavailable).toHaveBeenCalledWith("sign_in_code");
   });
 });
 

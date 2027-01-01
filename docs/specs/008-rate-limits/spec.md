@@ -39,7 +39,26 @@ answer instead of a second side effect.
 6. Redis holds only counters and answers already shown to the same person; it is never an authorization source.
    Membership is checked before any limit, as before, and RLS still decides.
 
+7. **Sign-in** (added 2027-01-02). All sign-ins reach Supabase from our server's one address, and Supabase counts sign-in
+   emails and code checks per address, so one visitor could use up everybody's. Supabase can count by a forwarded visitor
+   address, but only with a secret key, which the web app must not have. So we count ourselves:
+
+   | | per email address | per visitor address |
+   |---|---|---|
+   | Sign-in emails | 5 in 15 minutes | 10 in 5 minutes |
+   | Codes tried (for the visitor, links used too) | 10 in 15 minutes | 15 in 5 minutes |
+
+   The visitor's window comes first; a request it refuses does not count against the email address. The answer never says
+   which limit was reached. Redis holds hashes of the addresses, not the addresses.
+8. **The visitor's address is used only when the operator names the header** our own proxy writes it in
+   (`CLIENT_ADDRESS_HEADER`, `x-real-ip` behind Coolify's Traefik). Without it, with a list of addresses, or with an
+   internal address, only the email address is counted.
+
 ## Edge cases
+- Somebody uses up another person's sign-in limit on purpose: that person cannot ask for a new email or type a code for up to
+  15 minutes, or longer if it goes on. The link in an email that was already sent keeps working, because it does not name an
+  address and is not counted against one.
+- Visitors behind one office address share its window. An attacker with many addresses, or an IPv6 range, has many windows.
 - Requests at the same moment: each counts once (one atomic Redis transaction per hit).
 - Two submissions with the same key at the same moment: exactly one runs.
 - A stored answer of the wrong shape (tampered or old): treated as "already being processed", never replayed.
@@ -53,8 +72,11 @@ answer instead of a second side effect.
 6. Only `features/limits/store.ts` talks to Redis; browser code never imports it; `REDIS_URL` is read only in
    `src/lib/env.ts` and the store.
 
+7. A 6th sign-in email or 11th code for one email address in 15 minutes is refused before Supabase is asked, and so is a
+   visitor over their own limit; with Redis unreachable both go ahead.
+
 ## Out of scope
-- Replacing the database limits or RLS; limits on sign-in, invitations or downloads; per-IP limits.
+- Replacing the database limits or RLS; limits on invitations or downloads; limits on calls made to Supabase directly.
 
 ## Open questions
 None. Decided on 2026-12-25: any Redis through `REDIS_URL`, fail open, the moderate limits above, 10-minute keys.
