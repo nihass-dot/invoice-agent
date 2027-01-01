@@ -24,6 +24,7 @@ User ──► Next.js app ──► Supabase (Auth, Postgres+RLS, Storage)
 | Bridge | Carries work from the outbox to the engine, does the workflow's steps | TypeScript on Node (ADR 0007) |
 | Agent services | Classify, extract, validate | FastAPI + LLM provider interface |
 | Cache/limits | Idempotency keys, rate limits | Redis |
+| Backup | Nightly encrypted copy of rows and files, and its restore | PostgreSQL tools, age, rclone (spec 011) |
 | Telemetry | Traces, metrics, logs | OpenTelemetry -> Grafana Cloud |
 
 ## Code layering (web app)
@@ -40,6 +41,7 @@ src/lib/           auth, db client, env, logger, otel, errors
 workflows/         The Zigflow and SDK spike
 services/agents/   FastAPI agent services
 services/bridge/   Outbox relay, workflow and its steps; holds the service-role key (ADR 0007)
+jobs/backup/       Nightly backup and restore (spec 011)
 supabase/          migrations, seed, policy tests
 docs/              specs, ADRs, this file
 ```

@@ -1,4 +1,4 @@
-// Runs the workflow and its steps, and the relay and the reconciler beside them, until it is told to stop.
+// Runs the workflow and its steps, and the relay, the reconciler and the reminders beside them, until it is told to stop.
 import { fileURLToPath } from "node:url";
 import { ApplicationFailure } from "@temporalio/activity";
 import { Client, Connection } from "@temporalio/client";
@@ -8,9 +8,11 @@ import { createAgentClient } from "./agent.ts";
 import type { Config } from "./config.ts";
 import { createDb } from "./db.ts";
 import { StepError } from "./errors.ts";
+import { createBrevoMailer } from "./mail.ts";
 import { createPing } from "./ping.ts";
 import { runReconciler } from "./reconcile.ts";
 import { runRelay } from "./relay.ts";
+import { runReminders } from "./reminders.ts";
 import { createEngine, TASK_QUEUE } from "./temporal.ts";
 
 /** An error's text and stack are kept in the engine's history, so only the fixed word goes there. */
@@ -77,6 +79,7 @@ export async function runBridge(config: Config, signal: AbortSignal, ready: () =
       const beside = Promise.all([
         runRelay({ db, engine, pollMs: config.pollMs, signal: stopping, healthy: config.pingUrl ? createPing(config.pingUrl) : undefined }),
         runReconciler({ db, engine, cleanUp: activities.cleanUp, everyMs: config.reconcileMs, signal: stopping }),
+        config.mail && runReminders({ db, mailer: createBrevoMailer(config.mail), appUrl: config.mail.appUrl, dailyCap: config.mail.dailyCap, signal: stopping }),
       ]);
       try {
         await worker.runUntil(beside);

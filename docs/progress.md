@@ -6,11 +6,14 @@ Update at the end of every working session. A new session reads this first.
 Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice upload) is implemented (T1 to T7); merged in PR #8 with CI green.
 
 ## Done
+- [x] 2027-01-02, backup and reminders: an encrypted backup of rows and invoice files with a tested restore (spec 011, `jobs/backup/`,
+      CI job `Backup and restore`), and email reminders for approvals that are due soon or overdue (spec 004 rule 24, off until
+      `BRIDGE_MAIL_*` is set). Open for the owner: the backup key, the B2 bucket, the Coolify task, a practice restore, the Brevo account
 - [x] 2027-01-01, limits and reopening: 2 organizations per person; 900 MB over all organizations; a same vendor,
       number and total goes to a person (`possible_duplicate`); an owner can reopen a rejected invoice with a reason
       (reopening now has a form on the invoice page); the bridge reads 4 at once and can ping an outside monitor
       (`BRIDGE_PING_URL`); CI applies new migrations to a database with data (`supabase/upgrade/`).
-      Decided but not built: monthly invoice count, value corrections, nightly backup, email reminders and sign-in
+      Decided but not built: monthly invoice count, value corrections and sign-in
       codes, Turnstile
 - [x] Repo docs skeleton: constitution, brief, architecture, ADRs, spec template
 - [x] Spec 001 (org and auth) finalized: spec, plan, and tasks reviewed
@@ -262,5 +265,5 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
   security headers and cookies, sign-in outage screen, download redirect, no second model call when only saving
   failed, dependency scan and time limits in CI.
 - Still open from the audit: a test of migrations on existing data, a full script policy, the sign-in link being
-  opened by mail scanners, the shared sign-in limit per server address, and the product decisions (quota, backups,
-  retention, auto-approve checks, corrections, reminders).
+  opened by mail scanners, the shared sign-in limit per server address, and the product decisions (quota,
+  retention, auto-approve checks, corrections).

@@ -317,6 +317,52 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"reminder_emails": {
+                  Row: {
+                    "attempts": number,"available_at": string,"created_at": string,"finished_at": string | null,"id": string,"org_id": string,"outcome": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"available_at"?: string,"created_at"?: string,"finished_at"?: string | null,"id"?: string,"org_id": string,"outcome"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "attempts"?: number,"available_at"?: string,"created_at"?: string,"finished_at"?: string | null,"id"?: string,"org_id"?: string,"outcome"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reminder_emails_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"reminder_tasks": {
+                  Row: {
+                    "email_id": string,"kind": string,"org_id": string,"task_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "email_id": string,"kind": string,"org_id": string,"task_id": string,"user_id": string
+                  }
+                  Update: {
+                    "email_id"?: string,"kind"?: string,"org_id"?: string,"task_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reminder_tasks_email_id_org_id_user_id_fkey"
+      columns: ["email_id","org_id","user_id"]
+isOneToOne: false
+      referencedRelation: "reminder_emails"
+      referencedColumns: ["id","org_id","user_id"]
+    },{
+      foreignKeyName: "reminder_tasks_task_id_fkey"
+      columns: ["task_id"]
+isOneToOne: false
+      referencedRelation: "approval_tasks"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"workflow_outbox": {
                   Row: {
                     "attempts": number,"available_at": string,"created_at": string,"dedupe_key": string,"delivered_at": string | null,"first_claimed_at": string | null,"id": string,"invoice_id": string,"kind": string,"last_error_code": string | null,"org_id": string,"payload": NonNullable<Json>,"run_id": string
@@ -554,6 +600,11 @@ isOneToOne: false
 "record_extraction":
 { Args: { "extracted_currency": string,"extracted_due_date": string,"extracted_invoice_date": string,"extracted_invoice_number": string,"extracted_tax_minor": number,"extracted_total_minor": number,"extracted_vendor_name": string,"field_confidence": Json,"result_confidence": number,"result_problems": (string)[],"run": string,"tokens_in": number,"tokens_out": number,"took_ms": number,"used_model": string,"used_prompt_version": string,"used_provider": string,"vision": boolean }; Returns: undefined
                            },
+"reminder_candidates":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "due_at": string,"kind": string,"org_id": string,"task_id": string,"user_id": string
+            }[]
+                           },
 "reopen_invoice":
 { Args: { "invoice": string,"reason"?: string }; Returns: string
                            },
@@ -590,6 +641,11 @@ isOneToOne: false
               "attempts": number,"decision_id": string,"invoice_id": string,"kind": string,"org_id": string,"outbox_id": string,"run_id": string,"workflow_id": string
             }[]
                            },
+"wf_claim_reminders":
+{ Args: { "batch"?: number,"daily_cap"?: number }; Returns: {
+              "email_id": string,"organization_name": string,"organization_slug": string,"overdue": number,"recipient": string,"waiting": number
+            }[]
+                           },
 "wf_create_task":
 { Args: { "invoice": string,"run": string,"sla"?: number }; Returns: {
               "due_at": string,"due_soon_at": string,"expires_at": string,"task_id": string
@@ -617,6 +673,9 @@ isOneToOne: false
                            },
 "wf_mark_delivered":
 { Args: { "error"?: string,"outbox": string }; Returns: undefined
+                           },
+"wf_mark_reminder":
+{ Args: { "email": string,"result": string }; Returns: undefined
                            },
 "wf_note":
 { Args: { "code"?: string,"invoice": string,"run": string,"what": string }; Returns: undefined

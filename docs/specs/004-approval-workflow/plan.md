@@ -291,3 +291,18 @@ Error codes (user-facing): `not_authenticated`, `not_found`, `forbidden`, `alrea
   button path is removed) is the only behaviour change to existing screens, so every earlier task leaves `main` usable
   with the spec 003 button still working. If T10 must be backed out, a forward migration restores the old
   `finish_invoice_upload`.
+
+## Email reminders (rule 24, added 2027-01-02)
+Migration `20270102120000_reminders.sql`. `reminder_emails` holds one row per email; its id is also the provider's idempotency key. `reminder_tasks`
+has the primary key (task, person, kind), which is what makes a reminder happen once. Both have `org_id` and RLS: a person reads their own rows,
+nobody writes. `wf_claim_reminders(batch, daily_cap)` decides who gets what and lends each email out for five minutes;
+`wf_mark_reminder(email, result)` closes it. The bridge calls them from `src/reminders.ts` once a minute, beside the relay. The workflow is unchanged, so waiting
+approvals can be replayed.
+
+**Provider: Brevo**, called with plain `fetch` in `src/mail.ts`, the only file that knows it. 300 emails a day are free without a card
+([email API](https://www.brevo.com/features/email-api/)), one address can be [verified with a code](https://developers.brevo.com/docs/getting-started-with-senders-and-domains)
+without owning a domain, and a repeated `idempotencyKey` is [refused for 30 minutes](https://developers.brevo.com/docs/heterogenous-versions-batch-emails).
+Looked at too: SMTP2GO (1,000 a month free, but [no Gmail senders](https://www.smtp2go.com/blog/sender-domain-vs-single-sender-emails/)) and Resend (needs a domain). Read on 2027-01-02.
+- From a free address such as Gmail, Brevo replaces the sender with an address of its own, and the email is more likely to land in spam. Use your own domain before real customers.
+- Brevo may ask you to have sending switched on by its support.
+- The default limit of 200 leaves room for sign-in emails on the same account.

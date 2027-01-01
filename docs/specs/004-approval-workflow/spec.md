@@ -22,8 +22,8 @@ written. No real money moves: payment is a simulated ledger (product brief).
   approve or reject with a reason.
 - As an owner or admin, I set the rules once (can small, clear invoices be approved automatically, up to what amount,
   at what confidence) and I can see why each invoice went the way it did.
-- As an owner or admin, I am told in the product, not by email, when an invoice has waited too long, and nothing is ever
-  approved just because nobody answered.
+- As somebody who may decide, I am told in the product, and by email if the operator has set that up (rule 24), when an
+  invoice has waited too long, and nothing is ever approved just because nobody answered.
 - As anyone in the organization, I can open an invoice and see its timeline: every step, who or what did it, and when.
 - As the business, I can trust that a rejected or failed invoice leaves nothing behind in the (simulated) books.
 
@@ -87,8 +87,8 @@ written. No real money moves: payment is a simulated ledger (product brief).
 ### Time
 13. **The SLA clock.** A human task has `due_at = created + sla_hours`. At half that time the task is marked `due_soon`;
     at `due_at` it is `overdue` and **escalated**: it moves to the top of every approver's queue, is highlighted for
-    owners and admins in the invoice list and on the invoice page, and the timeline records it. There is no email in
-    this spec, so escalation is visible in the product only. If nobody decides within `2 x sla_hours` after `due_at`,
+    owners and admins in the invoice list and on the invoice page, and the timeline records it. Emails are
+    a separate matter (rule 24). If nobody decides within `2 x sla_hours` after `due_at`,
     the task is marked `expired` (until it is, a person's decision still counts, even a late one) and the invoice becomes `needs_attention` (never approved, never silently rejected). An owner or
     admin can then reopen it once for a new human task (open question 4). An **owner** can also reopen a **rejected**
     invoice, once, and has to give a reason (1 to 500 characters), which the timeline shows. Either way an invoice is
@@ -98,6 +98,19 @@ written. No real money moves: payment is a simulated ledger (product brief).
     gets rule 9's "this invoice changed".
 15. **Timers survive restarts.** A task's deadlines are held by the workflow engine, and also stored on the task row so
     the page can show them. Restarting the worker or the engine does not lose, shorten or double a timer.
+
+24. **Email reminders.** When a task becomes `due_soon` or `overdue`, the people who may approve it get an email: the organization's
+    name, how many invoices wait for them, how many of those are overdue, and a link to the queue. Never a vendor, an amount, a file name or any text from an invoice.
+    - **Off unless configured.** The bridge sends them only with `BRIDGE_MAIL_API_KEY`, `BRIDGE_MAIL_FROM` and `BRIDGE_APP_URL` set.
+    - **Who.** An approver, admin or owner with a confirmed address, checked again at the moment of sending. Nobody is reminded of an upload they
+      cannot approve themselves (rule 10).
+    - **Once** per task, person and kind. Tasks that come due together share one email, and a person gets at most one an hour per
+      organization. After a crash the email is tried again under the same id, which the provider refuses to send twice.
+      If 25 minutes pass without a clear answer it is given up: perhaps not sent, but never sent twice.
+    - **Limit.** At most `BRIDGE_MAIL_DAILY_CAP` (default 200) emails per UTC day, and a quarter of that for one organization. What does not
+      fit is sent the next day if it still waits.
+    - **Apart from the workflow.** The reminders read the database in a loop of their own. Mail that is down holds up no approval.
+    - **Kept:** who was reminded of which task and when, for 60 days. Never the address or the text.
 
 ### Undo (compensation)
 16. **A simulated ledger.** Money is never moved. The workflow writes entries to `ledger_entries`: a `hold` when an
@@ -157,8 +170,9 @@ written. No real money moves: payment is a simulated ledger (product brief).
 ## Known and accepted
 - A wrong agent token counts as "provider unavailable": it does not use up an invoice's readings, but the run still
   goes to a person after three tries.
-- **Escalation is in-product only.** Without email, an overdue task is noticed only by someone who opens the app.
-  Email and chat notifications are a later spec (issue #30 covers email intake, not notification).
+- **Without the mail settings, escalation is in the product only.** An overdue task is then noticed only by someone who opens the app.
+- **Nobody can switch reminders off for themselves yet** (open question 9).
+- **The mail provider learns** the address, the organization's name and the number of waiting invoices.
 - **The values approved are the extraction's, uncorrected.** An approver can only approve what was read or reject it
   (rule 9). Correction is the first thing a later spec adds.
 - **Changing the order of the workflow's steps can strand approvals that wait.** CI replays only histories of the same
@@ -202,10 +216,12 @@ written. No real money moves: payment is a simulated ledger (product brief).
     approval (policy and service tests).
 16. Given CI, then the workflow definitions are validated (schema, and a replay or dry run), and the tests that need
     the engine run in CI with a throwaway Temporal.
+17. Given a task that is due soon or overdue and a configured mail provider, then each person who may approve it gets one email with no
+    invoice data, also after a crash or a retry; somebody removed meanwhile gets none; and a provider that is down changes no approval.
 
 ## Out of scope
 - Real payments, Stripe, invoice export to accounting software (the ledger is a simulation).
-- Email, chat or push notifications; email intake (issue #30).
+- Chat or push notifications; emails other than rule 24's reminders; email intake (issue #30).
 - Correcting extracted values; line items; purchase-order matching; duplicate detection by meaning (beyond rule 5's
   exact match of vendor, number, total and currency).
 - Multi-step or multi-person approvals (two approvers, dollar-band routing), delegation and out-of-office.
@@ -215,7 +231,7 @@ written. No real money moves: payment is a simulated ledger (product brief).
 - A visual workflow editor; tenants editing the workflow itself.
 
 ## Open questions
-All eight were decided with the recommended default on 2026-12-23 (**Decisions:** Zigflow or the Temporal SDK per workflow as the T1 spike shows; an outbox plus a trusted bridge; approvers cannot correct values; an expired task becomes `needs_attention`, reopenable once; auto-approve off by default; the uploader cannot approve their own invoice except an owner, recorded as `self_approved`; the SLA is per organization, 1 to 168 hours, default 48; the bridge is TypeScript). The reasoning is kept below.
+The first eight were decided with the recommended default on 2026-12-23 (**Decisions:** Zigflow or the Temporal SDK per workflow as the T1 spike shows; an outbox plus a trusted bridge; approvers cannot correct values; an expired task becomes `needs_attention`, reopenable once; auto-approve off by default; the uploader cannot approve their own invoice except an owner, recorded as `self_approved`; the SLA is per organization, 1 to 168 hours, default 48; the bridge is TypeScript). The reasoning is kept below.
 1. **Zigflow or Temporal SDK for each step?** Recommended: decide by the T1 spike. Zigflow for orchestration it can
    express (HTTP call, switch, wait for a signal, timer, compensation); the Temporal SDK (TypeScript) for anything it
    cannot. Either way the steps themselves are plain HTTP calls into the bridge and the agent service, so the choice can
@@ -234,3 +250,5 @@ All eight were decided with the recommended default on 2026-12-23 (**Decisions:*
    demos can use a short one.
 8. **Which language for the bridge?** Recommended: TypeScript (shares the generated database types and Zod schemas),
    in `services/bridge/`, with its own guardrails (the service key appears nowhere else).
+9. **May a person switch reminders off for themselves?** Open. It needs a setting, a page and a link in the email. Until then the
+   operator can only switch them off for everybody.

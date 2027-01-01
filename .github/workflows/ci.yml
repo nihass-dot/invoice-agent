@@ -279,6 +279,35 @@ jobs:
           export SUPABASE_SERVICE_ROLE_KEY
           SUPABASE_URL=http://127.0.0.1:54321 npm --prefix services/bridge run test:integration
 
+  # Spec 011: invented data on the local stack only. The real backup runs on the server, never here: the repository, its
+  # logs and its artifacts are public.
+  backup:
+    name: Backup and restore
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the scripts
+        run: shellcheck -x -P SCRIPTDIR jobs/backup/*.sh jobs/backup/test/run.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Start local Supabase
+        # Only what this test uses. Retried for the same reason as in the end-to-end job.
+        run: |
+          for attempt in 1 2 3; do
+            npx supabase start -x realtime,imgproxy,studio,postgres-meta,edge-runtime,logflare,vector,mailpit,supavisor && exit 0
+            echo "supabase start failed (attempt $attempt of 3)"
+            npx supabase stop --no-backup || true
+            sleep 10
+          done
+          exit 1
+      - name: Back up, wipe, restore, compare
+        run: bash jobs/backup/test/run.sh
+
   app:
     name: Lint, typecheck, test
     runs-on: ubuntu-latest

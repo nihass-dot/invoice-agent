@@ -7,6 +7,8 @@ const httpUrl = z.url({ protocol: /^https?$/ }).refine((value) => {
   return url.username === "" && url.password === "";
 }, "must not contain a user name or password");
 
+const MAIL_SETTINGS = ["BRIDGE_MAIL_API_KEY", "BRIDGE_MAIL_FROM", "BRIDGE_APP_URL"] as const;
+
 const schema = z.object({
   SUPABASE_URL: httpUrl,
   // Can do anything in the database. It stays in this process and goes only to src/db.ts (ADR 0007).
@@ -23,8 +25,18 @@ const schema = z.object({
   WORKFLOW_TIME_SCALE: z.coerce.number().positive().max(1).default(1),
   // Called about once a minute while the bridge works. Leave empty to have no outside monitor.
   BRIDGE_PING_URL: httpUrl.optional(),
+  // Email reminders (spec 004 rule 24). All three, or none to send nothing.
+  BRIDGE_MAIL_API_KEY: z.string().regex(/^[\x21-\x7e]+$/).optional(),
+  BRIDGE_MAIL_FROM: z.email().optional(),
+  BRIDGE_APP_URL: httpUrl.optional(),
+  BRIDGE_MAIL_DAILY_CAP: z.coerce.number().int().min(1).max(100_000).default(200),
   NODE_ENV: z.string().optional(),
-}).refine((env) => env.NODE_ENV !== "production" || env.WORKFLOW_TIME_SCALE === 1, { path: ["WORKFLOW_TIME_SCALE"] });
+}).refine((env) => env.NODE_ENV !== "production" || env.WORKFLOW_TIME_SCALE === 1, { path: ["WORKFLOW_TIME_SCALE"] })
+  .superRefine((env, context) => {
+    const missing = MAIL_SETTINGS.filter((name) => env[name] === undefined);
+    if (missing.length === MAIL_SETTINGS.length) return;
+    for (const name of missing) context.addIssue({ code: "custom", path: [name], message: "needed for email reminders" });
+  });
 
 export type Config = {
   supabase: { url: string; serviceRoleKey: string };
@@ -34,6 +46,7 @@ export type Config = {
   reconcileMs: number;
   timeScale: number;
   pingUrl?: string;
+  mail?: { apiKey: string; from: string; appUrl: string; dailyCap: number };
 };
 
 /** The settings, or the names of the missing or invalid ones. Never their values. */
@@ -44,6 +57,7 @@ export function readConfig(
   const parsed = schema.safeParse(Object.fromEntries(Object.entries(source).filter(([, value]) => value !== "")));
   if (!parsed.success) return { ok: false, problems: [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))] };
   const env = parsed.data;
+  const { BRIDGE_MAIL_API_KEY: apiKey, BRIDGE_MAIL_FROM: from, BRIDGE_APP_URL: appUrl } = env;
   return {
     ok: true,
     config: {
@@ -54,6 +68,7 @@ export function readConfig(
       reconcileMs: env.BRIDGE_RECONCILE_MS,
       timeScale: env.WORKFLOW_TIME_SCALE,
       pingUrl: env.BRIDGE_PING_URL,
+      mail: apiKey && from && appUrl ? { apiKey, from, appUrl, dailyCap: env.BRIDGE_MAIL_DAILY_CAP } : undefined,
     },
   };
 }

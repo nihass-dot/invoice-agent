@@ -66,6 +66,17 @@ const FUNCTIONS = {
   wf_ledger: id.nullable(),
   wf_finalize: z.enum(["approved_auto", "approved", "rejected", "expired", "failed"]),
   wf_note: nothing,
+  wf_claim_reminders: z.array(
+    z.object({
+      email_id: id,
+      recipient: z.string().min(3).max(320),
+      organization_name: z.string().max(60),
+      organization_slug: z.string().regex(/^[a-z0-9-]+$/),
+      waiting: z.number().int().positive(),
+      overdue: z.number().int().nonnegative(),
+    }),
+  ),
+  wf_mark_reminder: nothing,
 } satisfies Partial<Record<keyof Database["public"]["Functions"], z.ZodType>>;
 
 export type FunctionName = keyof typeof FUNCTIONS;
