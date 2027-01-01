@@ -46,15 +46,8 @@ If the last number is not 0, those invoices cannot be opened in the app either, 
 
 ## 4. Every night, on the server with Coolify
 1. At Backblaze: make a **private** bucket in another place than the server, and an application key for that bucket only, with read and write.
-2. In Coolify, add a service `backup` to the deployment that builds `jobs/backup` and only sleeps, with the settings above as its environment:
-   ```yaml
-   backup:
-     build: ./jobs/backup   # from the repository's root
-     command: sleep infinity
-     init: true
-     restart: unless-stopped
-     tmpfs: /tmp:size=512m,mode=1777   # unencrypted data passes through here: memory, never the disk
-   ```
+2. The `backup` service is already in `deploy/compose.yaml`; it only waits. In Coolify, fill in its names from `deploy/.env.example`, then deploy. There
+   the two values from Backblaze are called `BACKUP_B2_KEY_ID` and `BACKUP_B2_KEY`, and `BACKUP_TARGET` is `b2:<bucket>/approval-desk`.
 3. Open **Scheduled Tasks**, **Add**: name `nightly backup`, command `backup`, frequency `0 2 * * *` (the server's time), container `backup`, timeout `3600`.
    The default of 300 seconds is too short for the first run.
 4. Press **Execute now** and read its output. Switch on a notification for failed scheduled tasks.
@@ -63,8 +56,10 @@ If the last number is not 0, those invoices cannot be opened in the app either, 
 Coolify's pages: [overview](https://coolify.io/docs/core/automation/scheduled-tasks/overview),
 [create a task](https://coolify.io/docs/core/automation/scheduled-tasks/create-a-task).
 
-`/tmp` must hold the compressed, encrypted dump and two copies of the largest invoice file. 512 MB is the most it may use, not what it always takes.
-It counts as memory. Raise it if a backup fails with "the database could not be dumped" and the database is large.
+**When the backup outgrows its room.** `/tmp` holds the compressed, encrypted dump and two copies of the largest invoice file. It is 256 MB of memory,
+inside the service's limit of 512 MB. If a backup that used to work fails with "the database could not be dumped", or is killed, raise both in
+`deploy/compose.yaml`, under `backup`: `tmpfs` (`/tmp:size=512m`) and `memory` (by the same amount: `768M`). The size of
+`database.sql.gz.age` in the newest set says how close it is.
 
 ## 5. Restore
 On your own computer, never on the server. On Linux, add `--user "$(id -u):$(id -g)"` after `--rm` in both commands, or the container cannot read your key.
@@ -96,7 +91,7 @@ Exit code 2: the settings it names are missing or wrong. Exit code 1: the messag
 | Message | Usual cause |
 |---|---|
 | the database cannot be reached, or refuses the user | Not the session pooler, a wrong password, or a paused project |
-| the database could not be dumped | Supabase runs a newer PostgreSQL than the image |
+| the database could not be dumped | Supabase runs a newer PostgreSQL than the image, or `/tmp` is full (section 4) |
 | the list of invoice files, or an invoice file | S3 switched off, or a wrong S3 key or region |
 | the target cannot be read | A wrong key or bucket name |
 | the folder in BACKUP_TARGET is not there | The `-v` part is missing |

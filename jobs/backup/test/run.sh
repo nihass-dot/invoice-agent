@@ -24,12 +24,12 @@ s3_secret=$(local_setting S3_PROTOCOL_ACCESS_KEY_SECRET)
 if [ -z "$s3_id" ] || [ -z "$s3_secret" ]; then fail "the local stack did not name its S3 keys"; fi
 
 docker build --quiet -t "$image" jobs/backup >/dev/null
-# In the image, with this computer's network. Arguments before `--` go to docker.
+# In the image, as closed as in deploy/compose.yaml, but with this computer's network. Arguments before `--` go to docker.
 in_image() {
   local options=()
   while [ "$1" != -- ]; do options+=("$1"); shift; done
   shift
-  docker run --rm --interactive --network host --read-only --tmpfs /tmp:mode=1777 --cap-drop ALL --user "$(id -u):$(id -g)" \
+  docker run --rm --interactive --network host --read-only --tmpfs /tmp:size=256m --cap-drop ALL --user "$(id -u):$(id -g)" \
     -v "$dir:/test" -e PGHOST=127.0.0.1 -e PGPORT=54322 -e PGUSER=postgres -e PGPASSWORD=postgres -e PGDATABASE=postgres -e PGSSLMODE=disable \
     -e SUPABASE_S3_URL=http://127.0.0.1:54321/storage/v1/s3 -e SUPABASE_S3_REGION=local \
     -e SUPABASE_S3_KEY_ID="$s3_id" -e SUPABASE_S3_SECRET="$s3_secret" \
