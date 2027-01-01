@@ -28,7 +28,8 @@ encrypt_to() { age --encrypt --recipient "$BACKUP_PUBLIC_KEY" --output "$1"; }
 
 back_up_database() {
   step="the database could not be dumped"
-  # Named one by one: sessions and one-time codes stay behind, and a restored account signs in again.
+  # Named one by one: sessions stay behind, and everybody signs in again. Unused sign-in codes are columns of
+  # auth.users, so they are in the encrypted dump; the restore empties them.
   pg_dump --data-only --no-owner --no-privileges --quote-all-identifiers \
     --table='public.*' --table=auth.users --table=auth.identities |
     gzip | encrypt_to "$work/set/database.sql.gz.age"
@@ -67,6 +68,13 @@ back_up_files() {
   encrypt_to "$work/set/objects.tsv.age" <"$work/objects.tsv"
 }
 
+# Nothing else would notice them, and a restore cannot bring back what was never there.
+count_without_file() {
+  step="the finished invoices without a file could not be counted"
+  without_file=$(query "select count(*) from public.invoices i where i.status <> 'uploading' and not exists (
+    select 1 from storage.objects o where o.bucket_id = '$BUCKET' and o.name = i.org_id || '/' || i.id)")
+}
+
 store_set() {
   step="the backup could not be written to the target"
   rclone copy "$work/set" "$target/sets/$now"
@@ -92,8 +100,9 @@ remove_old() {
   [ -f "$work/lists/$now/files.txt" ]
   cat "$work"/lists/*/files.txt | sort -u >"$work/needed.txt"
   # Two days' grace: another backup may be running that has not written its list yet.
-  rclone lsf --files-only --min-age 2d "$target/files" |
-    awk 'FILENAME == ARGV[1] { needed[$0 ".age"]; next } !($0 in needed)' "$work/needed.txt" - >"$work/unneeded.txt"
+  # 3 again: no invoice has been uploaded yet.
+  rclone lsf --files-only --min-age 2d "$target/files" >"$work/settled.txt" || [ $? -eq 3 ]
+  awk 'FILENAME == ARGV[1] { needed[$0 ".age"]; next } !($0 in needed)' "$work/needed.txt" "$work/settled.txt" >"$work/unneeded.txt"
   if [ -s "$work/unneeded.txt" ]; then rclone delete "$target/files" --files-from-raw "$work/unneeded.txt"; fi
 }
 
@@ -102,6 +111,7 @@ needs_supabase
 needs BACKUP_PUBLIC_KEY '^age1[a-z0-9]+$'
 keep_days=${BACKUP_KEEP_DAYS:-30}
 needs keep_days '^[1-9][0-9]{0,3}$'
+[ -z "${BACKUP_PING_URL:-}" ] || needs BACKUP_PING_URL '^https?://[^[:space:],"]+$'
 stop_if_wrong
 prepare_target
 prepare_supabase
@@ -112,11 +122,13 @@ removed=0
 mkdir "$work/set"
 back_up_database
 back_up_files
+count_without_file
 store_set
 remove_old
-say "done: set $now, $(wc -l <"$work/files.txt") files ($added new), $removed old sets removed"
+say "done: set $now, $(wc -l <"$work/files.txt") files ($added new), $removed old sets removed, $without_file finished invoices without a file"
 
 # So that an outside monitor can notice a night without a backup. The address is a secret.
 if [ -n "${BACKUP_PING_URL:-}" ]; then
-  rclone copyurl "$BACKUP_PING_URL" --stdout >/dev/null || say "the monitor could not be told"
+  printf '%s,answer\n' "$BACKUP_PING_URL" >>"$work/ping.csv" # in a file, because a process list shows arguments
+  rclone copyurl --urls "$work/ping.csv" "$work/ping" || say "the monitor could not be told"
 fi

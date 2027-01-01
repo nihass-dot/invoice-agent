@@ -83,4 +83,29 @@ describe("a round of reminders", () => {
     await runReminders({ db, mailer: fakeMailer().mailer, appUrl: APP, dailyCap: 7, signal: stop.signal, pause });
     expect(waits).toEqual([60_000, 60_000, 60_000]);
   });
+
+  it("says when it stops and starts working, once each, without an address or the provider's words", async () => {
+    const stop = new AbortController();
+    const rounds: (MailResult[] | "away")[] = [["sent"], ["not_sent", "sent"], [], ["not_sent"], "away", "away", [], ["unknown"], ["sent"], ["sent"]];
+    let round = -1;
+    const { db } = fakeDb({
+      wf_claim_reminders: () => {
+        const answers = rounds[++round]!;
+        if (answers === "away") throw new StepError("unavailable", true);
+        return answers.map((_, n) => reminder(n + 1));
+      },
+      wf_mark_reminder: () => undefined,
+    });
+    const { mailer } = fakeMailer((mail) => (rounds[round] as MailResult[])[Number(mail.id.slice(-1)) - 1]!);
+    const said: string[] = [];
+    const pause = async () => void (round === rounds.length - 1 && stop.abort());
+    await runReminders({ db, mailer, appUrl: APP, dailyCap: 7, signal: stop.signal, pause, report: (words) => said.push(words) });
+    expect(said).toEqual([
+      "email reminders: the provider refused 1 email and took 1",
+      "email reminders: the database did not answer",
+      "email reminders: the database answers again",
+      "email reminders: no clear answer from the provider for 1 email",
+      "email reminders: the provider takes emails again",
+    ]);
+  });
 });

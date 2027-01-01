@@ -115,7 +115,10 @@ written. No real money moves: payment is a simulated ledger (product brief).
       organization. After a crash the email is tried again under the same id, which the provider refuses to send twice.
       If 25 minutes pass without a clear answer it is given up: perhaps not sent, but never sent twice.
     - **Limit.** At most `BRIDGE_MAIL_DAILY_CAP` (default 200) emails per UTC day, and a quarter of that for one organization. What does not
-      fit is sent the next day if it still waits.
+      fit is sent the next day if it still waits. A person whose emails the provider refused three times in 24 hours gets no new one until
+      the first refusal is a day old.
+    - **When it does not work,** the bridge says so once, and once more when it works again: fixed words and numbers, no address.
+    - **Switched on later,** it reminds of everything that is due soon or overdue at that moment, grouped and limited as above.
     - **Apart from the workflow.** The reminders read the database in a loop of their own. Mail that is down holds up no approval.
     - **Kept:** who was reminded of which task and when, for 60 days. Never the address or the text.
 

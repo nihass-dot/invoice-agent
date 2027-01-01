@@ -120,6 +120,9 @@ begin
        -- Tasks that come due one after the other share the next email.
        and not exists (select 1 from public.reminder_emails e
                         where e.user_id = c.user_id and e.org_id = c.org_id and e.created_at > now() - interval '1 hour')
+       -- An address the provider keeps refusing is left alone for a day: refusals do not count under the cap.
+       and (select count(*) from public.reminder_emails e
+             where e.user_id = c.user_id and e.outcome = 'not_sent' and e.created_at > now() - interval '24 hours') < 3
      group by c.org_id, c.user_id
      order by min(c.due_at), c.org_id, c.user_id
   loop

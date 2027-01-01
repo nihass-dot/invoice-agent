@@ -40,7 +40,8 @@ docker run --rm --env-file C:\path\to\backup.env -v C:\approval-desk-backups:/ba
 ```
 Linux, so that the files are yours: add `--user "$(id -u):$(id -g)"` after `--rm`.
 
-It ends with `backup: done: set 20270102T020000Z, 12 files (12 new), 0 old sets removed`. It also removes sets in that folder older than
+It ends with `backup: done: set 20270102T020000Z, 12 files (12 new), 0 old sets removed, 0 finished invoices without a file`.
+If the last number is not 0, those invoices cannot be opened in the app either, and no restore can bring their files back: ask for them again. It also removes sets in that folder older than
 `BACKUP_KEEP_DAYS`.
 
 ## 4. Every night, on the server with Coolify
@@ -52,6 +53,7 @@ It ends with `backup: done: set 20270102T020000Z, 12 files (12 new), 0 old sets 
      command: sleep infinity
      init: true
      restart: unless-stopped
+     tmpfs: /tmp:size=512m,mode=1777   # unencrypted data passes through here: memory, never the disk
    ```
 3. Open **Scheduled Tasks**, **Add**: name `nightly backup`, command `backup`, frequency `0 2 * * *` (the server's time), container `backup`, timeout `3600`.
    The default of 300 seconds is too short for the first run.
@@ -61,10 +63,11 @@ It ends with `backup: done: set 20270102T020000Z, 12 files (12 new), 0 old sets 
 Coolify's pages: [overview](https://coolify.io/docs/core/automation/scheduled-tasks/overview),
 [create a task](https://coolify.io/docs/core/automation/scheduled-tasks/create-a-task).
 
-The container needs room in `/tmp` for the compressed dump and the largest invoice file.
+`/tmp` must hold the compressed, encrypted dump and two copies of the largest invoice file. 512 MB is the most it may use, not what it always takes.
+It counts as memory. Raise it if a backup fails with "the database could not be dumped" and the database is large.
 
 ## 5. Restore
-On your own computer, never on the server.
+On your own computer, never on the server. On Linux, add `--user "$(id -u):$(id -g)"` after `--rm` in both commands, or the container cannot read your key.
 1. Find out which backup, and its version of the schema:
    ```
    docker run --rm --env-file C:\path\to\backup.env -v C:\approval-desk-backups:/backup approval-desk-backup restore list
@@ -77,8 +80,11 @@ On your own computer, never on the server.
    ```
    docker run --rm --env-file C:\path\to\restore.env -v C:\approval-desk-backups:/backup -v C:\path\to\key.txt:/key.txt:ro approval-desk-backup restore latest
    ```
-   It must end with `restore: done`. `0 of them unlike the hash in the database` means every file is the one that was uploaded.
-   If it fails after the rows are in, start again with another new project.
+   It must end with `restore: done`: then every file is the one that was uploaded.
+   - `warning: 2 finished invoices had no file when the backup was made`: nothing is wrong with the restore. Those files were lost before.
+   - `failed: the rest is restored, but ...`: some files could not be opened or are not the ones that were uploaded. Try an older set in another new project,
+     or go on without them.
+   - Any other failure after the rows are in: start again with another new project.
 5. Set up sign-in in the new project (`docs/dev-setup.md`, "Hosted Supabase project"), and give the web app, the bridge and the cleanup job its address and keys.
 6. Start with an empty Temporal. The bridge starts the waiting approvals again by itself.
 7. Delete again what was deleted after that backup. Everybody has to sign in again.

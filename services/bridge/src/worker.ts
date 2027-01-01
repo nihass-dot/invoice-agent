@@ -51,8 +51,8 @@ export function quietRuntime(report: (words: string) => void): () => Promise<voi
   return () => runtime.shutdown();
 }
 
-/** Calls `ready` when it can take work. Resolves when `signal` was aborted and the work in hand is done. Rejects when it cannot start. An engine that goes away later is waited for. */
-export async function runBridge(config: Config, signal: AbortSignal, ready: () => void): Promise<void> {
+/** Calls `ready` when it can take work, and `report` with fixed words when something beside the workflow stops working. Resolves when `signal` was aborted and the work in hand is done. Rejects when it cannot start. An engine that goes away later is waited for. */
+export async function runBridge(config: Config, signal: AbortSignal, ready: () => void, report: (words: string) => void = () => {}): Promise<void> {
   const { address, namespace } = config.temporal;
   // Otherwise the SDK would put this computer's name into the history.
   const identity = "bridge";
@@ -79,7 +79,7 @@ export async function runBridge(config: Config, signal: AbortSignal, ready: () =
       const beside = Promise.all([
         runRelay({ db, engine, pollMs: config.pollMs, signal: stopping, healthy: config.pingUrl ? createPing(config.pingUrl) : undefined }),
         runReconciler({ db, engine, cleanUp: activities.cleanUp, everyMs: config.reconcileMs, signal: stopping }),
-        config.mail && runReminders({ db, mailer: createBrevoMailer(config.mail), appUrl: config.mail.appUrl, dailyCap: config.mail.dailyCap, signal: stopping }),
+        config.mail && runReminders({ db, mailer: createBrevoMailer(config.mail), appUrl: config.mail.appUrl, dailyCap: config.mail.dailyCap, report, signal: stopping }),
       ]);
       try {
         await worker.runUntil(beside);

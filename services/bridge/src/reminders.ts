@@ -58,11 +58,37 @@ export async function remindOnce({ db, mailer, appUrl, dailyCap }: Deps, signal?
   return report;
 }
 
+const plural = (n: number) => (n === 1 ? "1 email" : `${n} emails`);
+
+/** Says in fixed words and numbers when reminders stop or start working, and nothing while that stays the same. */
+function watch(report: (words: string) => void) {
+  let database = "ok";
+  let mail = "ok";
+  return {
+    away() {
+      if (database !== "away") report("email reminders: the database did not answer");
+      database = "away";
+    },
+    round({ sent, notSent, unknown }: ReminderReport) {
+      if (database === "away") report("email reminders: the database answers again");
+      database = "ok";
+      if (sent + notSent + unknown === 0) return; // nothing to send says nothing about the provider
+      const now = notSent > 0 ? "refused" : unknown > 0 ? "unclear" : "ok";
+      if (now === mail) return;
+      mail = now;
+      if (now === "refused") report(`email reminders: the provider refused ${plural(notSent)} and took ${sent}`);
+      else if (now === "unclear") report(`email reminders: no clear answer from the provider for ${plural(unknown)}`);
+      else report("email reminders: the provider takes emails again");
+    },
+  };
+}
+
 /** Runs until `signal` is aborted and finishes the email it is at. Never throws: what did not work is tried in a later round. */
-export async function runReminders(deps: Deps & { signal: AbortSignal; everyMs?: number; pause?: typeof pause }): Promise<void> {
+export async function runReminders(deps: Deps & { signal: AbortSignal; everyMs?: number; pause?: typeof pause; report?: (words: string) => void }): Promise<void> {
   const wait = deps.pause ?? pause;
+  const state = watch(deps.report ?? (() => {}));
   while (!deps.signal.aborted) {
-    await remindOnce(deps, deps.signal).catch(() => {});
+    await remindOnce(deps, deps.signal).then(state.round, state.away);
     await wait(deps.everyMs ?? EVERY_MS, deps.signal);
   }
 }

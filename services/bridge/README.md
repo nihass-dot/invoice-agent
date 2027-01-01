@@ -23,7 +23,7 @@ A run that cannot go on is undone and needs attention.
 | `src/waiting.ts` | A pause that can be cut short, and a time limit. |
 
 ## Rules
-- Nothing is logged: no bodies, no invoice text, no keys. It says when it starts, runs and stops, and names settings, never values.
+- Nothing is logged: no bodies, no invoice text, no keys. It says when it starts, runs and stops, and when email reminders stop or start working, with numbers only. It names settings, never values.
 - The engine keeps everything a step is given or answers. So steps take ids and answer ids, numbers of seconds and fixed words.
 - No inbound port. The worker calls the steps directly.
 - A new database function needs its name and the shape of its answer in `src/db.ts`, and in the test of that list.
@@ -49,7 +49,10 @@ A run that cannot go on is undone and needs attention.
 ## Switch on email reminders
 1. Make a free account at brevo.com. Under **Senders**, add and verify the address the emails come from. Your own domain is better: emails from a
    Gmail address are sent under an address of Brevo's.
-2. Make an API key and set the three settings above. Restart the bridge.
+2. Make an API key and set the three settings above. Restart the bridge. The first round also
+   reminds people of everything that is due soon or overdue already: one email per person and organization, within the daily limit.
+   If the bridge says that the provider refused emails, check the key and the sender. Who was refused three times in a day is
+   tried again a day later.
 3. Under **Settings**, **Automations**, **Transactional emails**, **Tracking**, switch on anonymous tracking. It cannot be switched off per email.
 4. For real customers, accept Brevo's data processing agreement and name Brevo in your privacy notice. It gets the address, the organization's name and a number.
 
