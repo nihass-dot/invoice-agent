@@ -101,9 +101,9 @@ middle of an approval.
 | A fixed stand-in reader | Free, repeatable tests | Says nothing about real reading quality |
 
 ## Limits
-- A wrong reading cannot be corrected. An approver can only approve or reject it.
-- A deadline that passes is visible in the app only. Nobody gets a message.
-- An invoice nobody decided on can be opened again in the database, but there is no button for it yet.
+- A wrong value can be corrected only while the invoice waits for a decision, at most 10 times.
+- Reminders about deadlines are sent only when a mail provider is set up. Without one they are visible in the app only.
+- An invoice that was rejected, or that nobody decided on, can be opened again once.
 - Files up to 4 MB, PDFs up to 10 pages, 200 invoices a month and 200 MB of files per organization.
 - Never send real customers' invoices through a free Gemini key: Google may use them.
 

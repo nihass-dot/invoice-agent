@@ -195,6 +195,8 @@ describe("the correction input", () => {
     expect(wrong({ currency: "" })).toEqual(["currency"]); // an amount needs one
     for (const total of ["-5", "1,250", "1.234", "abc"]) expect(wrong({ total }), total).toEqual(["total"]);
     expect(wrong({ tax: "1250.51" })).toEqual(["tax"]);
+    expect(correctionSchema.safeParse({ ...form, total: "-5.00" }).error?.issues[0].message).toMatch(/credit note.*only rejected/);
+    expect(correctionSchema.safeParse({ ...form, tax: "-1" }).error?.issues[0].message).toMatch(/tax cannot be below zero/);
   });
 });
 

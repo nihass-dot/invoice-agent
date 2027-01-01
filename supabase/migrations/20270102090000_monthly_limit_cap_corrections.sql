@@ -103,9 +103,9 @@ create index approval_runs_auto_approved_idx on public.approval_runs (org_id, ru
 
 -- Organizations that exist get a day's amount equal to their limit for one invoice: whatever could be approved
 -- automatically before still can, up to that amount a day, until an owner or admin chooses more. (This is a change of their
--- settings, so org_events records it, with no person.) Runs that the rules have not judged yet get the same.
-update public.approval_settings set auto_approve_daily_max_minor = auto_approve_max_minor;
-update public.approval_runs set auto_approve_daily_max_minor = auto_approve_max_minor where rules_decision is null;
+-- settings, so org_events records it, with no person. Those without such a limit keep 0 and get no entry.) Runs that the rules have not judged yet get the same.
+update public.approval_settings set auto_approve_daily_max_minor = auto_approve_max_minor where auto_approve_max_minor > 0;
+update public.approval_runs set auto_approve_daily_max_minor = auto_approve_max_minor where rules_decision is null and auto_approve_max_minor > 0;
 
 drop function public.get_approval_settings(uuid);
 create function public.get_approval_settings(org uuid)
@@ -287,6 +287,9 @@ alter table public.invoice_extractions
       then status = 'succeeded' and confidence is null and overall_confidence is null and model is null and prompt_version is null
            and provider is null and input_tokens is null and output_tokens is null and duration_ms is null and used_vision is null
       else corrected_from is null end);
+
+-- For the foreign key: without it, deleting a reading looks through the whole table.
+create index invoice_extractions_corrected_from_idx on public.invoice_extractions (corrected_from) where corrected_from is not null;
 
 comment on column public.invoice_extractions.corrected_from is
   'For a correction (recorded_by = person): the values it was made from. They are never overwritten.';
@@ -634,7 +637,8 @@ begin
 end;
 $$;
 
--- wf_evaluate_rules: the day's limit (2), and corrections are left out (3).
+-- wf_evaluate_rules: the day's limit (2); corrections are left out, and a duplicate is looked for in both the corrected
+-- values and what was read (3).
 create or replace function public.wf_evaluate_rules(run uuid, invoice uuid)
 returns table (decision text, reasons text[])
 language plpgsql
@@ -701,7 +705,12 @@ begin
       select 1 from public.invoice_extractions o
         join public.invoices i on i.id = o.invoice_id
        where o.org_id = r.org_id and o.invoice_id <> r.invoice_id and i.status <> 'rejected'
-         and o.id = public.newest_result(o.invoice_id) -- a reading that a newer one replaced does not count
+         -- The values that stand, or what was read last: a second scan can repeat the mistake that a person corrected on
+         -- the first. A reading that a newer one replaced does not count.
+         and (o.id = public.newest_result(o.invoice_id)
+              or o.id = (select e.id from public.invoice_extractions e
+                          where e.invoice_id = o.invoice_id and e.recorded_by <> 'person' and e.status in ('succeeded', 'needs_review')
+                          order by e.started_at desc, e.id desc limit 1))
          and lower(btrim(o.vendor_name)) = lower(btrim(x.vendor_name))
          and lower(btrim(o.invoice_number)) = lower(btrim(x.invoice_number))
          and o.total_minor = x.total_minor and o.currency = x.currency) then

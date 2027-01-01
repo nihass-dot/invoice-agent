@@ -141,6 +141,7 @@ async function Task({ params }: Pick<PageProps<"/[orgSlug]/approvals/[taskId]">,
           taskId={task.id}
           extractionId={reading?.id ?? null}
           values={typedValues(reading)}
+          amountsNeedCurrency={reading !== undefined && reading.currency === null && (reading.totalMinor !== null || reading.taxMinor !== null)}
           open={pending && mayCorrect}
         />
       </section>

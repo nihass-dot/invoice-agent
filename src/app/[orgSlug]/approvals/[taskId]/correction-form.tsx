@@ -35,6 +35,7 @@ export function CorrectionForm({
   taskId,
   extractionId,
   values,
+  amountsNeedCurrency,
   open,
 }: {
   orgSlug: string;
@@ -42,6 +43,8 @@ export function CorrectionForm({
   /** The values on this page. The correction is refused if there are newer ones by now. */
   extractionId: string | null;
   values: Record<CorrectionField, string>;
+  /** An amount was read without a currency, so its field starts empty. */
+  amountsNeedCurrency: boolean;
   open: boolean;
 }) {
   const [state, formAction, pending] = useActionState(safeCorrect, initialCorrectionState);
@@ -82,10 +85,16 @@ export function CorrectionForm({
               Enter what the original says. Leave a field empty if the invoice does not say. Your email address is shown with the
               correction, and what was read is kept.
             </p>
+            {amountsNeedCurrency && (
+              <p id="correct-amounts-note">
+                The amounts were read without a currency. Enter the currency, and the total and tax again.
+              </p>
+            )}
             {FIELDS.map(({ name, label, hint, type = "text", inputMode }) => {
               const id = `correct-${name}`;
               const error = errors[name];
-              const notes = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
+              const unread = amountsNeedCurrency && (name === "currency" || name === "total" || name === "tax");
+              const notes = [unread && "correct-amounts-note", hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
               return (
                 <div key={name} className="flex flex-col gap-1">
                   <label htmlFor={id} className="font-medium">
