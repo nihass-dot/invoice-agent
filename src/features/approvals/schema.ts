@@ -118,6 +118,10 @@ export const correctionSchema = z
     const wrong = (field: CorrectionField, message: string) => context.addIssue({ code: "custom", path: [field], message });
     const amount = (field: "total" | "tax") => {
       if (input[field] === "" || input.currency === null) return null;
+      if (input[field].startsWith("-")) {
+        wrong(field, field === "total" ? "A total below zero is a credit note. It cannot be approved, only rejected." : "The tax cannot be below zero.");
+        return null;
+      }
       const minor = parseAmount(input[field], input.currency);
       if (minor === null) wrong(field, `${AMOUNT_HINT} Use no more decimals than ${input.currency} has.`);
       return minor;

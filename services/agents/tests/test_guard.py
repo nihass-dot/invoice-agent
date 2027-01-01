@@ -62,7 +62,9 @@ async def passthrough(scope: Any, receive: Any, send: Any) -> None:
 
 
 def guarded() -> GuardMiddleware:
-    return GuardMiddleware(passthrough, token=TOKEN, max_body_bytes=1000, open_paths=frozenset({"/healthz"}))
+    return GuardMiddleware(
+        passthrough, token=TOKEN, max_body_bytes=1000, open_paths=frozenset({"/healthz"}), max_per_minute=600
+    )
 
 
 @pytest.mark.anyio

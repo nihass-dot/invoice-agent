@@ -3,7 +3,7 @@
 // database sees to that), and throws only a StepError.
 import { z } from "zod";
 import { agentAnswerSchema, storedErrorCodeSchema, type StoredErrorCode } from "./answer.ts";
-import type { AgentClient, AgentResult } from "./agent.ts";
+import { AGENT_FULL, type AgentClient, type AgentResult } from "./agent.ts";
 import type { Answer, Db } from "./db.ts";
 import { StepError } from "./errors.ts";
 
@@ -21,6 +21,8 @@ const failed = (code: string): Reading => ({ outcome: "failed", code, tryAgain: 
 const KEPT_ANSWERS = 100;
 // So that a backlog does not make the agent slow enough to time out on calls that are paid for.
 const MAX_READINGS = 4;
+// After the agent said that its minute is full, nobody asks it for this long.
+const AGENT_FULL_MS = 20_000;
 
 export function createActivities({ db, agent }: { db: Db; agent: AgentClient }) {
   // Answers that are paid for but not saved yet, by reading. A repeat of the step uses the answer instead of
@@ -31,6 +33,7 @@ export function createActivities({ db, agent }: { db: Db; agent: AgentClient }) 
     if (unsaved.size > KEPT_ANSWERS) unsaved.delete(unsaved.keys().next().value!);
   };
   let readings = 0;
+  let agentFullUntil = 0;
   const ids = (ref: RunRef) => {
     const parsed = refSchema.safeParse(ref);
     if (!parsed.success) throw new StepError("invalid_input", false);
@@ -92,6 +95,12 @@ export function createActivities({ db, agent }: { db: Db; agent: AgentClient }) 
           reply = { ok: false, code: "provider_unavailable" };
         }
         if (reply.ok) keep(extraction, reply);
+      }
+      if (!reply.ok && reply.code === AGENT_FULL) {
+        // Not a failed reading, only one that waits: a backlog must not use up the invoice's attempts. The same step, tried
+        // again, carries on with this reading.
+        agentFullUntil = Date.now() + AGENT_FULL_MS;
+        throw new StepError("reader_busy", true);
       }
       if (!reply.ok) {
         // A wrong or just-changed token is our setup, not this file: like an outage, it does not use up
@@ -179,9 +188,9 @@ export function createActivities({ db, agent }: { db: Db; agent: AgentClient }) 
 
   return {
     ...steps,
-    /** `steps.readInvoice`, but only `MAX_READINGS` at a time. The engine tries a refused one again a little later. */
+    /** `steps.readInvoice`, but only `MAX_READINGS` at a time, and not while the agent's minute is full. The engine tries a refused one again a little later. */
     readInvoice: async (ref: RunRef, step: string): Promise<Reading> => {
-      if (readings >= MAX_READINGS) throw new StepError("reader_busy", true);
+      if (readings >= MAX_READINGS || Date.now() < agentFullUntil) throw new StepError("reader_busy", true);
       readings++;
       try {
         return await steps.readInvoice(ref, step);

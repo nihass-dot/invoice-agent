@@ -2,8 +2,8 @@
 
 - Status: draft
 - Owner: nihass-dot
-- Related ADRs: 0003 (Temporal), 0005 (agent boundary), 0007 (bridge), 0012 (trace context through the outbox, proposed), 0013 (web app hosting, proposed)
-- Depends on: spec 004 (implemented). Spec 006 (deployment) runs the collector in the cluster.
+- Related ADRs: 0003 (Temporal), 0005 (agent boundary), 0007 (bridge), 0012 (trace context through the outbox, proposed), 0013 (web app hosting), 0014 (Coolify and Compose)
+- Depends on: spec 004 (implemented). Spec 006 (deployment) runs the collector on the server.
 
 ## Goal
 An upload now passes through four programs: the web app, the bridge, Temporal and the agent. When an invoice is slow or

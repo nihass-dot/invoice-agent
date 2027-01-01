@@ -7,6 +7,7 @@ import { pause, TimeUp, withinTime } from "./waiting.ts";
 const BATCH = 10;
 // A claim lasts one minute; a delivery that takes longer would overlap with the next one.
 const DELIVERY_TIMEOUT_MS = 20_000;
+const PING_TIMEOUT_MS = 10_000;
 const MAX_PAUSE_MS = 60_000;
 
 type Work = Answer<"wf_claim_outbox">[number];
@@ -45,20 +46,31 @@ export async function relayOnce({ db, engine, batch = BATCH, deliveryTimeoutMs =
   return { claimed: claimed.length, delivered, failed: claimed.length - delivered };
 }
 
-/** Runs until `signal` is aborted and finishes the round it is in. Never throws: with the database away it waits longer each time. */
-export async function runRelay(deps: Deps & { pollMs: number; signal: AbortSignal; pause?: typeof pause; healthy?: () => void }): Promise<void> {
+/** Without work to deliver, a round does not notice that the engine is away. Deadlines do not pass then, so it is asked. */
+const engineAnswers = (engine: Engine) =>
+  withinTime(engine.ping(), PING_TIMEOUT_MS).then(
+    () => true,
+    () => false,
+  );
+
+/**
+ * Runs until `signal` is aborted and finishes the round it is in. Never throws: with the database away it waits longer each
+ * time. Calls `alive` after every round, and `healthy` only after one in which everything worked and the engine answers.
+ */
+export async function runRelay(deps: Deps & { pollMs: number; signal: AbortSignal; pause?: typeof pause; alive?: () => void; healthy?: () => void }): Promise<void> {
   const wait = deps.pause ?? pause;
   let failures = 0;
   while (!deps.signal.aborted) {
     try {
       const report = await relayOnce(deps);
       failures = 0;
-      // The database answered and everything claimed reached the engine.
-      if (report.failed === 0) deps.healthy?.();
+      deps.alive?.();
+      if (deps.healthy && report.failed === 0 && (await engineAnswers(deps.engine))) deps.healthy();
       if (report.claimed >= (deps.batch ?? BATCH)) continue; // there is probably more
       await wait(deps.pollMs, deps.signal);
     } catch {
       failures++;
+      deps.alive?.();
       await wait(Math.min(deps.pollMs * 2 ** Math.min(failures, 10), MAX_PAUSE_MS), deps.signal);
     }
   }

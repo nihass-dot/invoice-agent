@@ -221,14 +221,19 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - [ ] Issue #56 (built; open until somebody has listened with NVDA): every flow works with the keyboard alone and every result is in a place a screen reader reads out (spec 009
       rule 6, `e2e/keyboard.spec.ts`). The list for listening is in `docs/specs/009-ui-refresh/tasks.md`.
 - [x] Issue #25: spec 005 (observability) written, status `draft`. Nothing is built.
-- [x] Issue #26: spec 006 (deployment) written, status `draft`, with ADR 0013 (the web app runs in the cluster), `proposed`.
-      Nothing is built. Its open questions are the owner's to answer before T1.
+- [x] Issue #26: spec 006 (deployment) written, with ADR 0013.
+- [x] 2027-01-02: spec 006 revised for one server with Coolify and Docker Compose, `reviewed`; ADR 0013 and 0014 accepted. Built: `/healthz`, the bridge's
+      heartbeat (T2), the agent's limit per minute (T2), three Dockerfiles, `deploy/`, CI jobs `Images` and `Publish images`. **The containers have
+      never been started**: 006 T3, T5 and T6 are open until they have.
 - [x] Issue #27: `npm run demo:seed`, the walkthrough `docs/demo.md`, a new `README.md` and `docs/case-study.md`. The demo uses
       the stand-in reader: no real model has been measured (003 T6b, issue #51).
 
 ## Next
-- [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
-- [ ] Decide when to create/link the hosted Supabase project (see docs/dev-setup.md checklist)
+- [ ] 006 T5 and T6: start the whole stack on a laptop (`node deploy/local.ts up`) and run the full smoke test
+- [ ] 006 T7: the same in CI, with the previous release and the network test
+- [ ] Owner: hosted Supabase project (issue #22), a server, two domain names, then `docs/release.md`
+- [ ] Owner: add `Images (amd64)` and `Images (arm64)` to the required checks once they have passed on `main`
+- [ ] With the next migration: reserve the organization address `healthz` (`reserved_org_slugs()`)
 
 ## Notes
 - Invitation hash is sha256 hex of the raw token, computed in SQL on accept; T5 must hash identically in Node.

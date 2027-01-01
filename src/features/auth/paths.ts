@@ -7,8 +7,11 @@
  */
 const PUBLIC_PREFIXES = ["/sign-in", "/auth", "/invite"] as const;
 
+/** Open as they are; nothing below them is. `/healthz` is asked by the server that runs the container (spec 006). */
+const PUBLIC_PAGES = ["/", "/healthz"];
+
 export function isPublicPath(pathname: string): boolean {
-  if (pathname === "/") return true;
+  if (PUBLIC_PAGES.includes(pathname)) return true;
   return PUBLIC_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );

@@ -3,6 +3,8 @@ import { contentSecurityPolicy } from "./src/lib/content-security-policy";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  // A server with only the files it needs, for the container image (spec 006).
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   // No other site may frame the app, no file is read as another type, and pages load only what this site serves.

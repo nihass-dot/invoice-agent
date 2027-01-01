@@ -143,9 +143,20 @@ describe("project guardrails", () => {
     expect(readFileSync(join(process.cwd(), ".env.example"), "utf8")).not.toMatch(/AGENT_SERVICE_/);
   });
 
-  it("reads the server-only settings only for the limits store", () => {
-    const others = appCode.filter((file) => !["src/lib/env.ts", "src/features/limits/store.ts"].includes(rel(file)));
+  it("reads the server-only settings only for the limits store and to check them", () => {
+    const others = appCode.filter((file) => !["src/lib/env.ts", "src/features/limits/store.ts", "src/app/healthz/route.ts"].includes(rel(file)));
     expect(offenders(others, /getServerEnv|REDIS_URL|CLIENT_ADDRESS_HEADER/)).toEqual([]);
+  });
+
+  it("lets no organization take the name of a page", () => {
+    const pages = readdirSync(join(SRC, "app")).filter((name) => {
+      const folder = join(SRC, "app", name);
+      return !name.startsWith("[") && statSync(folder).isDirectory() && walk(folder).some((file) => /[\\/](page|route)\.tsx?$/.test(file));
+    });
+    const migrations = join(process.cwd(), "supabase", "migrations");
+    const definitions = readdirSync(migrations).sort().map((name) => readFileSync(join(migrations, name), "utf8")).filter((sql) => sql.includes("function public.reserved_org_slugs()\nreturns") || sql.includes("function public.reserved_org_slugs()\r\nreturns"));
+    expect(pages).toContain("healthz");
+    expect(pages.filter((page) => !definitions.at(-1)!.includes(`'${page}'`))).toEqual([]);
   });
 
   it("keeps browser code away from the repo and the server environment", () => {
@@ -215,9 +226,10 @@ describe("project guardrails", () => {
     });
 
     it("keeps the provider key's name and the provider's address out of every code and config file outside the agent service", () => {
-      // Documentation may explain them (ADR 0006, the plan, the README). A deployment spec that must put the key in a
-      // secret manifest outside services/agents/ will have to add that one file here, on purpose.
-      const others = tracked.filter((file) => !insideAgent(file) && !file.endsWith(".md") && rel(file) !== "src/test/guardrails.test.ts");
+      // Documentation may explain them (ADR 0006, the plan, the README). The deployment hands the key to the agent by name
+      // (spec 006 rule 11): these files, on purpose, and no others.
+      const allowed = new Set(["src/test/guardrails.test.ts", "src/test/deployment.test.ts", "deploy/compose.yaml", "deploy/compose.local.yaml", "deploy/.env.example", "deploy/local.ts"]);
+      const others = tracked.filter((file) => !insideAgent(file) && !file.endsWith(".md") && !allowed.has(rel(file)));
       expect(offenders(others, /PROVIDER_API_KEY|generativelanguage\.googleapis\.com|x-goog-api-key/i)).toEqual([]);
     });
 
@@ -306,6 +318,11 @@ describe("project guardrails", () => {
         "services/bridge/test/flow.ts",
         "e2e/helpers/engine.ts",
         "src/test/guardrails.test.ts",
+        // Spec 006 rule 11: the deployment hands it to the bridge, by name only.
+        "src/test/deployment.test.ts",
+        "deploy/compose.yaml",
+        "deploy/local.ts",
+        "deploy/check-images.sh",
         ".github/workflows/cleanup.yml",
         ".github/workflows/ci.yml",
       ]);
@@ -350,7 +367,7 @@ describe("project guardrails", () => {
         const workflow = stripHash(readFileSync(join(folder, name), "utf8"));
         expect(workflow, name).not.toMatch(/secrets\.(BACKUP|PG|RCLONE|SUPABASE_S3)|pg_dump|supabase db dump/);
         for (const line of workflow.split(/\r?\n/).filter((text) => text.includes("jobs/backup"))) {
-          expect(line.trim(), name).toMatch(/^run: (shellcheck -x -P SCRIPTDIR jobs\/backup\/|bash jobs\/backup\/test\/run\.sh$)/);
+          expect(line.trim(), name).toMatch(/^run: (shellcheck -x -P SCRIPTDIR jobs\/backup\/|bash jobs\/backup\/test\/run\.sh$)|^docker build --tag backup:check jobs\/backup$|^for part in .* backup:jobs\/backup; do$/);
         }
       }
     });

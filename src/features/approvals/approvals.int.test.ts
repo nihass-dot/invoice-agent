@@ -230,6 +230,26 @@ describe("correcting the values of a waiting invoice", () => {
     expect(await save(f.owner, "owner", own.taskId)).toMatchObject({ ok: true });
   });
 
+  it("lets either a correction or a decision through when both are about the same values", async () => {
+    for (let round = 0; round < 3; round++) {
+      const { taskId } = await waiting(f.member);
+      const extractionId = (await getTask({ orgId: f.orgId, taskId }, deps(f.owner)))!.extractionId!;
+      const [corrected, decided] = await Promise.all([
+        save(f.approver, "approver", taskId, { extractionId }),
+        press(f.admin, "admin", taskId, "approved", { extractionId }),
+      ]);
+      const after = await getTask({ orgId: f.orgId, taskId }, deps(f.owner));
+      if (corrected.ok) {
+        expect(decided).toEqual({ ok: false, reason: "stale_extraction" });
+        expect(after).toMatchObject({ status: "pending", extractionId: corrected.extractionId });
+      } else {
+        expect(corrected).toEqual({ ok: false, reason: "already_decided" });
+        expect(decided).toEqual({ ok: true, decision: "approved" });
+        expect(after).toMatchObject({ status: "approved", extractionId });
+      }
+    }
+  });
+
   it("keeps one of two corrections made at once, and refuses one that changes nothing", async () => {
     const { taskId } = await waiting(f.member);
     const both = await Promise.all([save(f.approver, "approver", taskId, { form: { total: "300" } }), save(f.admin, "admin", taskId, { form: { total: "400" } })]);

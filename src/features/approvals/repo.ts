@@ -11,14 +11,25 @@ const refusal = (error: { message: string; details?: string | null } | null) => 
 
 /** The only place in the approvals feature that talks to Supabase. Every call runs as the signed-in person. */
 export function createApprovalRepo(supabase: SupabaseClient<Database>): ApprovalRepo {
+  /** Which of these values are a person's correction. */
+  async function correctionsAmong(orgId: string, extractionIds: string[]): Promise<Set<string | null>> {
+    if (extractionIds.length === 0) return new Set();
+    const { data, error } = await supabase
+      .from("invoice_extractions")
+      .select("id")
+      .eq("org_id", orgId)
+      .eq("recorded_by", "person")
+      .in("id", extractionIds);
+    if (error) throw new Error(`Could not load the approvals: ${error.message}`);
+    return new Set(data.map((row) => row.id));
+  }
+
   return {
     async listTasks(orgId, page) {
       const { data, error } = await supabase.rpc("list_approval_tasks", { org: orgId, page_number: page });
       if (error) throw new Error(`Could not load the approvals: ${error.message}`);
       const shown = data.map((row) => row.extraction_id).filter((id) => id !== null);
-      const corrections = await supabase.from("invoice_extractions").select("id").eq("recorded_by", "person").in("id", shown);
-      if (corrections.error) throw new Error(`Could not load the approvals: ${corrections.error.message}`);
-      const corrected = new Set(corrections.data.map((row) => row.id));
+      const corrected = await correctionsAmong(orgId, shown);
       return {
         total: data[0]?.total_count ?? 0,
         rows: data.map((row) => ({

@@ -85,6 +85,15 @@ describe("the loop", () => {
     expect(healthy).toHaveBeenCalledTimes(1);
   });
 
+  it("is not healthy when the engine is away, also with nothing to deliver", async () => {
+    const stop = new AbortController();
+    const { db } = fakeDb({ wf_claim_outbox: () => (stop.abort(), []) });
+    const engine = { ...fakeEngine().engine, ping: () => Promise.reject(new Error("away")) };
+    const [alive, healthy] = [vi.fn(), vi.fn()];
+    await runRelay({ db, engine, pollMs: 1, signal: stop.signal, alive, healthy });
+    expect([alive.mock.calls.length, healthy.mock.calls.length]).toEqual([1, 0]);
+  });
+
   const loop = async (claims: (() => unknown)[], batch = 2) => {
     const stop = new AbortController();
     const pauses: number[] = [];
