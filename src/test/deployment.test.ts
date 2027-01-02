@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
@@ -34,8 +34,8 @@ const lasting = services.filter(([name]) => !ONCE.includes(name));
 const WAITING = "backup";
 
 const DOCKERFILES = ["Dockerfile", "services/agents/Dockerfile", "services/bridge/Dockerfile", "jobs/backup/Dockerfile"];
-const WORKFLOWS = ["ci.yml", "cleanup.yml"].map((name) => ({ name, text: read(`.github/workflows/${name}`) }));
-const ci = parse(WORKFLOWS[0]!.text) as Workflow;
+const WORKFLOWS = readdirSync(join(process.cwd(), ".github/workflows")).sort().map((name) => ({ name, text: read(`.github/workflows/${name}`) }));
+const ci = parse(read(".github/workflows/ci.yml")) as Workflow;
 
 /** The variables a part is given, by the name they have on the server. */
 const given = (service: Service) => [...JSON.stringify([service.environment, service.image, service.labels]).matchAll(/\$\{(\w+)/g)].map((match) => match[1]!);
@@ -48,10 +48,10 @@ describe("images", () => {
     const bases = DOCKERFILES.flatMap((path) => [...read(path).matchAll(/^FROM (?:--platform=\S+ )?(\S+)/gm)].map((match) => match[1]!));
     const inCi = [
       ...Object.values(ci.jobs).flatMap((job) => Object.values(job.services ?? {}).map((service) => service.image)),
-      ...[...WORKFLOWS[0]!.text.matchAll(/\b(?:tonistiigi\/binfmt|moby\/buildkit)\S*/g)].map((match) => match[0]),
+      ...[...read(".github/workflows/ci.yml").matchAll(/\b(?:tonistiigi\/binfmt|moby\/buildkit)\S*/g)].map((match) => match[0]),
     ];
     expect(foreign.length).toBeGreaterThan(3);
-    expect(bases).toHaveLength(8);
+    expect(bases).toHaveLength(9);
     expect(inCi).toHaveLength(3);
     expect([...foreign, ...bases, ...inCi].filter((image) => !pinned.test(image))).toEqual([]);
   });
@@ -154,6 +154,18 @@ describe("the network", () => {
   });
 });
 
+describe("the laptop's variant, which CI starts", () => {
+  const local = parse(read("deploy/compose.local.yaml"), { logLevel: "silent" }) as { services: Record<string, object>; networks: Record<string, unknown> };
+
+  it("changes no network but the proxy's, and loosens no part: so what CI proves is true for the server", () => {
+    expect(Object.keys(local.networks)).toEqual(["proxy"]);
+    for (const [name, service] of Object.entries(local.services)) {
+      const others = Object.keys(service).filter((key) => !["image", "environment", "ports", "extra_hosts", "profiles"].includes(key));
+      expect(others, name).toEqual([]);
+    }
+  });
+});
+
 describe("running", () => {
   it("every part is limited, read-only and without rights", () => {
     for (const [name, service] of services) {
@@ -208,10 +220,14 @@ describe("the workflows", () => {
     expect(JSON.stringify(others)).not.toMatch(/--push|docker push|docker login/);
   });
 
-  it("pins every action that is not GitHub's own to a commit", () => {
+  it("pins every action that is not GitHub's or our own to a commit", () => {
     const used = WORKFLOWS.flatMap(({ text }) => [...text.matchAll(/uses:\s*(\S+)/g)].map((match) => match[1]!));
     expect(used.length).toBeGreaterThan(5);
-    expect(used.filter((action) => !action.startsWith("actions/") && !/@[0-9a-f]{40}$/.test(action))).toEqual([]);
+    expect(used.filter((action) => !action.startsWith("actions/") && !action.startsWith("./.github/") && !/@[0-9a-f]{40}$/.test(action))).toEqual([]);
+  });
+
+  it("every one starts with the right to read only", () => {
+    for (const { name, text } of WORKFLOWS) expect((parse(text) as Workflow).permissions, name).toEqual({ contents: "read" });
   });
 
   it("never deploys: a person does", () => {

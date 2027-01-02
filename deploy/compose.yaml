@@ -182,6 +182,10 @@ services:
       DB: postgres12
       # Can never be changed once the database exists (spec 006 rule 4).
       NUM_HISTORY_SHARDS: "512"
+      # For each of its four parts, beside 10 more each for the second database: 80 in all. With the default of 20 it can be
+      # 120, and Postgres allows 100.
+      SQL_MAX_CONNS: "10"
+      SQL_MAX_IDLE_CONNS: "10"
       BIND_ON_IP: 0.0.0.0
       # The server's parts talk to each other inside this one container. It is on two networks, so it cannot guess.
       TEMPORAL_BROADCAST_ADDRESS: 127.0.0.1

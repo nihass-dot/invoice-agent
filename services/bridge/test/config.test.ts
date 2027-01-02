@@ -1,4 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readConfig } from "../src/config.ts";
 
@@ -64,6 +67,19 @@ describe("settings", () => {
     expect(readConfig({ ...scaled, NODE_ENV: "production" })).toEqual({ ok: false, problems: ["WORKFLOW_TIME_SCALE"] });
     expect(readConfig({ ...good, NODE_ENV: "production" })).toMatchObject({ ok: true });
   });
+
+  it("prepares the workflow's code for the image, which says where it is", () => {
+    const folder = mkdtempSync(join(tmpdir(), "bundle-"));
+    try {
+      const file = join(folder, "workflow-bundle.js");
+      const run = spawnSync(process.execPath, ["src/bundle.ts", file], { encoding: "utf8", timeout: 30_000 });
+      expect(run.status, run.stderr).toBe(0);
+      expect(readFileSync(file, "utf8")).toContain("approveInvoice");
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
+    expect(readConfig({ ...good, BRIDGE_WORKFLOW_BUNDLE: "/app/workflow-bundle.js" })).toMatchObject({ ok: true, config: { workflowBundle: "/app/workflow-bundle.js" } });
+  }, 35_000);
 
   it("the start command ends, with an error code, when there is no engine", () => {
     const run = spawnSync(process.execPath, ["src/main.ts"], { env: { PATH: process.env.PATH, ...good, TEMPORAL_ADDRESS: "127.0.0.1:9" }, encoding: "utf8", timeout: 30_000 });

@@ -1,0 +1,39 @@
+# Spec 006 T4: known high-severity problems in what we depend on. CI runs it on every change. It also runs weekly, because
+# a problem can become known while nobody changes anything: GitHub then emails whoever last changed the schedule.
+# After 60 days without any activity in the repository GitHub switches the schedule off: switch it on again under Actions.
+# pip-audit is used here only, and is not part of any app.
+name: Dependency scan
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 4 * * 1" # Mondays, 04:41 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Web app
+        run: npm audit --omit=dev --audit-level=high
+      - name: Bridge
+        run: npm audit --omit=dev --audit-level=high --prefix services/bridge
+      - name: Agent service
+        run: |
+          pip install pip-audit==2.10.1
+          # GHSA-rr9w-vmjp-9cg9 (Pillow 13.0.0, no fixed release on 2027-01-01): a crash in ImageMath divide and
+          # modulo with TIFF-type images. The agent uses no ImageMath and accepts only PDF, PNG and JPEG.
+          # Remove this line once a fixed Pillow is pinned.
+          pip-audit -r services/agents/requirements.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9

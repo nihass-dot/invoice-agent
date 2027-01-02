@@ -167,7 +167,7 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
       with the defaults), ADR 0005 accepted, T1 to T7 done; the spec stays open for T6b (the first real evaluation run, needs the owner's provider key), after
       which it is set to `implemented`.
 
-- [ ] Spec 004 (approval workflow) draft on branch `feat/004-approval-workflow`: `docs/specs/004-approval-workflow/{spec,plan,tasks}.md`
+- [x] Spec 004 (approval workflow), `implemented` since T11 below. It began as a draft: `docs/specs/004-approval-workflow/{spec,plan,tasks}.md`
       and ADR 0007 (proposed: outbox plus a small trusted bridge). Status `reviewed`: all eight open questions decided with the
       defaults (2026-12-23). T1 is the Zigflow spike (HTTP call, branch, wait for a signal, timer, compensation,
       Temporal SDK fallback), no product code before it.
@@ -230,10 +230,11 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 
 ## Next
 - [ ] 006 T5 and T6: start the whole stack on a laptop (`node deploy/local.ts up`) and run the full smoke test
-- [ ] 006 T7: the same in CI, with the previous release and the network test
-- [ ] Owner: hosted Supabase project (issue #22), a server, two domain names, then `docs/release.md`
-- [ ] Owner: add `Images (amd64)` and `Images (arm64)` to the required checks once they have passed on `main`
-- [ ] With the next migration: reserve the organization address `healthz` (`reserved_org_slugs()`)
+- [ ] 006 T7: the same in CI, with the network test, a release and lost engine data (job `Deployment (Compose)`, built 2027-01-02; open until CI has passed)
+- [ ] Owner (issue #22): the hosted project exists and is linked. Left: a backup, the 11 waiting migrations, then the sign-in settings in
+      `docs/dev-setup.md`, and the three `NEXT_PUBLIC_*` repository variables (without them CI stores no web image)
+- [ ] Owner: a server, two domain names, then `docs/release.md`
+- [ ] Owner: add `Images (amd64)` and `Images (arm64)` to the required checks (they passed on `main` on 2027-01-02)
 
 ## Notes
 - Invitation hash is sha256 hex of the raw token, computed in SQL on accept; T5 must hash identically in Node.
