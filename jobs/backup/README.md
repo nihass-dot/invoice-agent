@@ -69,7 +69,7 @@ On your own computer, never on the server. On Linux, add `--user "$(id -u):$(id 
    ```
    `sets/<set>/migrations.txt` at the target can be read without the key. Its last line is the newest migration.
 2. Make a new, empty Supabase project. Check out the commit whose newest file in `supabase/migrations/` is that migration, then
-   `npx supabase link --project-ref <new project>` and `npx supabase db push`.
+   `npx supabase link --project-ref <new project>` and `npx supabase db push --remote`.
 3. Copy `backup.env` to `restore.env` and put in the **new** project's `PG*` and `SUPABASE_S3_*` values.
 4. Restore (`latest`, or a set from the list):
    ```

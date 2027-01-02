@@ -153,7 +153,8 @@ How to take one, run it every night and restore it: `jobs/backup/README.md`. `ba
 ## Hosted Supabase project (when you deploy)
 Local development never touches a hosted project. Before pointing a deployed app at one:
 1. Use a project dedicated to this app (not one that holds other data).
-2. Push the schema: `npx supabase link --project-ref <ref>` then `npx supabase db push`.
+2. Push the schema: `npx supabase link --project-ref <ref>` then `npx supabase db push --remote`.
+   Without `--remote` it means the local database. Look first: `--dry-run --remote` names the project and the migrations.
 3. Configure custom SMTP (Authentication > Emails). The built-in mailer sends 2 emails an hour, and a free project created
    on or after 3 June 2026 cannot change its email templates without custom SMTP.
 4. Do the steps under "Sign-in settings of the hosted project" below, in that order.
@@ -175,7 +176,7 @@ Do not copy the local rate limits: they are raised for the tests.
    - **Confirm sign up:** subject `Confirm your email for Approval Desk`, body: all of `supabase/templates/confirmation.html`.
    - **Magic link or OTP:** subject `Sign in to Approval Desk`, body: all of `supabase/templates/magic-link.html`.
    Until this is done, emails have Supabase's own link only: no code, and a mail scanner can use the link up.
-4. **Hooks:** after `npx supabase db push`, add a **Custom Access Token** hook, type Postgres, schema `auth_hooks`, function
+4. **Hooks:** after `npx supabase db push --remote`, add a **Custom Access Token** hook, type Postgres, schema `auth_hooks`, function
    `refuse_passwords`. This is what switches passwords off; Supabase has no other switch for it. If the function is missing
    or the hook points elsewhere, nobody can sign in, so sign in once right after saving.
 5. **Rate Limits:** everybody's sign-ins come from the server's one address. Start with these and raise them when people

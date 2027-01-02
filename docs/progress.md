@@ -230,7 +230,7 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 
 ## Next
 - [ ] 006 T6: start the whole stack once on a clean laptop (`node deploy/local.ts up`) and run the full smoke test
-- [ ] Owner (issue #22): the hosted project exists and is linked. Left: a backup, the 11 waiting migrations, then the sign-in settings in
+- [ ] Owner (issue #22): the hosted project exists and is linked. All migrations are applied since 2027-01-02 (11 on that day, test data only). Left: the sign-in settings in
       `docs/dev-setup.md`, and the three `NEXT_PUBLIC_*` repository variables (without them CI stores no web image)
 - [ ] Owner: the demo first (decided 2027-01-02): free Oracle server, DuckDNS names, Brevo. `docs/demo-server.md`, then `docs/release.md`
 - [ ] Owner: add `Images (amd64)`, `Images (arm64)` and `Deployment (Compose)` to the required checks (they passed on `main` on 2027-01-02)

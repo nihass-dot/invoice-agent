@@ -5,7 +5,7 @@ during the first release (006 T10). The first one is a free demo without a domai
 
 ## A release
 1. Choose a commit on `main` with green CI, also `Publish images`. Note its 40 characters.
-2. Does it have new migrations? Run the backup once more (Coolify, Scheduled Tasks, **Execute now**) and wait for `done`. Then `npx supabase db push` from that commit. Stop here if it fails: the running
+2. Does it have new migrations? Run the backup once more (Coolify, Scheduled Tasks, **Execute now**) and wait for `done`. Then `npx supabase db push --remote` from that commit. Stop here if it fails: the running
    version is unchanged.
 3. In Coolify, open the application. Set the commit in its Git settings, and press Deploy. The site is away for a few minutes.
 4. Every part must become healthy. `temporal-schema` and `temporal-namespace` end with code 0.
@@ -18,7 +18,7 @@ go back: fix it with a new release (spec rule 28).
 database. First run `docker exec -it <temporal-db container> psql -U temporal -c '\password temporal'` and type the new one, then change it in Coolify and deploy.
 
 ## Setting up the server
-1. Finish issue #22: hosted Supabase project, Site URL, redirect URLs, SMTP, `npx supabase db push`. Set the repository variables
+1. Finish issue #22: hosted Supabase project, Site URL, redirect URLs, SMTP, `npx supabase db push --remote`. Set the repository variables
    `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_APP_URL` in GitHub (they are public), and let `main` build once more.
 2. Server: Ubuntu LTS, security updates on, SSH with keys only. Point two names to it: one for the site, one for Coolify.
 3. Firewall, at the cloud provider and not only on the server: 80 and 443 for everyone, 22, and 8000 for your own address for now.

@@ -13,7 +13,7 @@ Put every password and key in a password manager. None of them belongs in the re
 | [Brevo](https://www.brevo.com/) | Sign up for the free plan. Add your own email address as a sender and confirm it. Make an SMTP key | Without a domain the emails can land in spam: look there first. Brevo's help pages could not be read by a program, so check the daily limit and whether the account must be activated on its own pages |
 
 ## 2. Hosted database (issue #22)
-1. The waiting migrations, then the sign-in settings in `docs/dev-setup.md`, in the order given there. **Site URL** is `https://NAME-desk.duckdns.org`.
+1. Done on 2027-01-02: all migrations. Left: the sign-in settings in `docs/dev-setup.md`, in the order given there. **Site URL** is `https://NAME-desk.duckdns.org`.
 2. **Authentication, Emails, SMTP**: the host, port, login and key from Brevo, and the confirmed address as sender. Supabase then allows 30 emails an
    hour; before that 2.
 3. In GitHub, Settings, Secrets and variables, Actions, **Variables** (not secrets; they are public): `NEXT_PUBLIC_SUPABASE_URL`,

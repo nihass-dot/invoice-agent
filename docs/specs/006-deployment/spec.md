@@ -158,7 +158,7 @@ Revised 2027-01-02: one server with Coolify and Docker Compose, instead of k3d a
     (c) the commit is set and deployed in Coolify; (d) smoke test. A step that fails stops the release. `docs/release.md` is the list
     to follow. Coolify pulls all images before it stops anything, so a missing image changes nothing.
 22. **Migrations come first, so they must fit the version that is still running.** Add first; remove only in a later release,
-    when nothing uses the old thing. Migrations go out with `npx supabase db push` and are never undone: a mistake is
+    when nothing uses the old thing. Migrations go out with `npx supabase db push --remote` and are never undone: a mistake is
     fixed by a new migration.
 23. **Backup before a migration.** Supabase's free plan has no automatic backups. Before a release with migrations the operator runs
     the backup of spec 011 once more and waits for `done`. It holds customers' data, so CI never makes or stores it.
