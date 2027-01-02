@@ -124,6 +124,7 @@ test.describe("approvals", () => {
   });
 
   test("an owner corrects a misread total with the keyboard, and what was read stays visible", async ({ browser }) => {
+    test.slow(); // a sign-in, an upload and six pages
     const { page, email, orgPath } = await newOwner(browser);
     const { invoiceId, taskId } = await waitingInvoice(page, orgPath);
     await page.goto(`${orgPath}/approvals/${taskId}`);

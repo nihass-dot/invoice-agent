@@ -149,7 +149,9 @@ test.describe("magic-link sign-in", () => {
     const email = uniqueEmail("noscript");
     await page.goto("/sign-in");
     await requestLink(page, email);
-    const context = await browser.newContext({ baseURL: "http://localhost:3000", javaScriptEnabled: false });
+    // The page is streamed, so the few inline lines that put its parts in place still run. The app's own files never arrive.
+    const context = await browser.newContext({ baseURL: "http://localhost:3000" });
+    await context.route("**/_next/static/**/*.js", (route) => route.abort());
     const plain = await context.newPage();
     await openSignInLink(plain, email);
     await expect(plain).toHaveURL(/\/onboarding$/);

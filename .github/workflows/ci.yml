@@ -67,7 +67,7 @@ jobs:
           exit 1
       - name: Run pgTAP tests
         if: steps.detect.outputs.present == 'true'
-        run: npm run db:test
+        run: bash .github/say-why.sh npm run db:test
       - name: Check generated types are up to date
         if: steps.detect.outputs.present == 'true'
         run: |
@@ -77,7 +77,7 @@ jobs:
         if: steps.detect.outputs.present == 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: bash supabase/upgrade/run.sh "$BASE_SHA"
+        run: bash .github/say-why.sh bash supabase/upgrade/run.sh "$BASE_SHA"
 
   e2e:
     name: End-to-end tests
@@ -306,7 +306,7 @@ jobs:
           done
           exit 1
       - name: Back up, wipe, restore, compare
-        run: bash jobs/backup/test/run.sh
+        run: bash .github/say-why.sh bash jobs/backup/test/run.sh
 
   app:
     name: Lint, typecheck, test
