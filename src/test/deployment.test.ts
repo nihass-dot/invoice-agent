@@ -208,10 +208,10 @@ describe("the workflows", () => {
     expect(JSON.stringify(others)).not.toMatch(/--push|docker push|docker login/);
   });
 
-  it("pins every action that is not GitHub's own to a commit", () => {
+  it("pins every action that is not GitHub's or our own to a commit", () => {
     const used = WORKFLOWS.flatMap(({ text }) => [...text.matchAll(/uses:\s*(\S+)/g)].map((match) => match[1]!));
     expect(used.length).toBeGreaterThan(5);
-    expect(used.filter((action) => !action.startsWith("actions/") && !/@[0-9a-f]{40}$/.test(action))).toEqual([]);
+    expect(used.filter((action) => !action.startsWith("actions/") && !action.startsWith("./.github/") && !/@[0-9a-f]{40}$/.test(action))).toEqual([]);
   });
 
   it("never deploys: a person does", () => {
