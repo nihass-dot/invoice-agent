@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
@@ -34,8 +34,8 @@ const lasting = services.filter(([name]) => !ONCE.includes(name));
 const WAITING = "backup";
 
 const DOCKERFILES = ["Dockerfile", "services/agents/Dockerfile", "services/bridge/Dockerfile", "jobs/backup/Dockerfile"];
-const WORKFLOWS = ["ci.yml", "cleanup.yml"].map((name) => ({ name, text: read(`.github/workflows/${name}`) }));
-const ci = parse(WORKFLOWS[0]!.text) as Workflow;
+const WORKFLOWS = readdirSync(join(process.cwd(), ".github/workflows")).sort().map((name) => ({ name, text: read(`.github/workflows/${name}`) }));
+const ci = parse(read(".github/workflows/ci.yml")) as Workflow;
 
 /** The variables a part is given, by the name they have on the server. */
 const given = (service: Service) => [...JSON.stringify([service.environment, service.image, service.labels]).matchAll(/\$\{(\w+)/g)].map((match) => match[1]!);
@@ -48,7 +48,7 @@ describe("images", () => {
     const bases = DOCKERFILES.flatMap((path) => [...read(path).matchAll(/^FROM (?:--platform=\S+ )?(\S+)/gm)].map((match) => match[1]!));
     const inCi = [
       ...Object.values(ci.jobs).flatMap((job) => Object.values(job.services ?? {}).map((service) => service.image)),
-      ...[...WORKFLOWS[0]!.text.matchAll(/\b(?:tonistiigi\/binfmt|moby\/buildkit)\S*/g)].map((match) => match[0]),
+      ...[...read(".github/workflows/ci.yml").matchAll(/\b(?:tonistiigi\/binfmt|moby\/buildkit)\S*/g)].map((match) => match[0]),
     ];
     expect(foreign.length).toBeGreaterThan(3);
     expect(bases).toHaveLength(8);
@@ -224,6 +224,10 @@ describe("the workflows", () => {
     const used = WORKFLOWS.flatMap(({ text }) => [...text.matchAll(/uses:\s*(\S+)/g)].map((match) => match[1]!));
     expect(used.length).toBeGreaterThan(5);
     expect(used.filter((action) => !action.startsWith("actions/") && !action.startsWith("./.github/") && !/@[0-9a-f]{40}$/.test(action))).toEqual([]);
+  });
+
+  it("every one starts with the right to read only", () => {
+    for (const { name, text } of WORKFLOWS) expect((parse(text) as Workflow).permissions, name).toEqual({ contents: "read" });
   });
 
   it("never deploys: a person does", () => {

@@ -110,7 +110,7 @@ branch:
   `Lint, typecheck, test`, `Database tests`, `End-to-end tests`.
 
 More CI checks run on every pull request but are not required yet; the repository owner can add them to the
-ruleset: `Agent service (Python)`, `Bridge service (TypeScript)` and `Approval workflow (Temporal)`. Later also `Dependency scan`,
+ruleset: `Agent service (Python)`, `Bridge service (TypeScript)` and `Approval workflow (Temporal)`. Later also `Dependency scan / Scan`,
 `Images (amd64)`, `Images (arm64)` and `Deployment (Compose)`. `Approval workflow (Temporal)` holds the
 bridge's tests against the real database, so look at it before merging anything that touches the bridge or its functions. A renamed CI job needs the same name changed in the ruleset, or merging is blocked.
 Only a repository admin can change these settings.

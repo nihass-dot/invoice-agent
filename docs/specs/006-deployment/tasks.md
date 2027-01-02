@@ -71,4 +71,4 @@ Supabase. T10 needs both (issue #22).
 | 18 | The production smoke test | exists: `deploy/site.test.ts` "fails for another version", "fails when a private port answers"; by hand after each release | T7, T10 |
 | 19 | Going back | planned: with criterion 14; once by hand on the server, timed | T7, T10 |
 | 20 | Temporal's data is lost | exists, not run yet: `deploy/scenarios.spec.ts` "an approval outlives the loss of the engine's data and keeps its deadlines" | T7 |
-| 21 | Dependency scan | exists: CI job `Dependency scan`; tried by hand with a known bad version (T4) | T4 |
+| 21 | Dependency scan | exists: CI job `Dependency scan / Scan`; tried by hand with a known bad version (T4) | T4 |

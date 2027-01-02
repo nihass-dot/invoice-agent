@@ -27,26 +27,32 @@ test.describe("who can reach whom (criterion 7)", () => {
 
   const inside = (part: "web" | "bridge") => ["exec", container(part)];
   /** A container of its own on this network. It uses the web app's image, because that has Node. */
-  const newcomer = async (network: string) => ["run", "--rm", "--network", network, await docker("inspect", "--format", "{{.Config.Image}}", container("web"))];
-  const knock = (from: string[], host: string, part: Part) => docker(...from, "node", "-e", KNOCK, host, String(PORTS[part]));
+  const newcomer = async (network: string) => ["run", "--rm", "--add-host", "host.docker.internal:host-gateway", "--network", network, await docker("inspect", "--format", "{{.Config.Image}}", container("web"))];
+  const knock = (from: string[], host: string, port: number) => docker(...from, "node", "-e", KNOCK, host, String(port));
   /** On every network it is on. By number, because a name is known only on a shared network. */
   const addresses = async (part: Part) => (await docker("inspect", "--format", "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}", container(part))).split(/\s+/);
 
   async function expectClosed(from: string[], parts: Part[]): Promise<void> {
     for (const part of parts) {
-      for (const address of await addresses(part)) expect(await knock(from, address, part), `${part} at ${address}`).toBe("closed");
+      for (const address of await addresses(part)) {
+        expect(address, part).toMatch(/^\d+(\.\d+){3}$/); // a stopped part has none, and would look closed
+        expect(await knock(from, address, PORTS[part]), `${part} at ${address}`).toBe("closed");
+      }
     }
   }
 
   test("the pairs that work together can", async () => {
-    expect(await knock(inside("web"), "redis", "redis")).toBe("open");
-    expect(await knock(inside("bridge"), "agent", "agent")).toBe("open");
-    expect(await knock(inside("bridge"), "temporal", "temporal")).toBe("open");
-    expect(await knock(await newcomer(`${PROJECT}_temporal-db`), "temporal-db", "temporal-db")).toBe("open");
+    expect(await knock(inside("web"), "redis", PORTS.redis)).toBe("open");
+    expect(await knock(inside("bridge"), "agent", PORTS.agent)).toBe("open");
+    expect(await knock(inside("bridge"), "temporal", PORTS.temporal)).toBe("open");
+    expect(await knock(await newcomer(`${PROJECT}_temporal-db`), "temporal-db", PORTS["temporal-db"])).toBe("open");
   });
 
   test("a stranger reaches no private part", async () => {
-    await expectClosed(await newcomer("bridge"), ALL);
+    const stranger = await newcomer("bridge");
+    // It does have a network: it can open the local Supabase.
+    expect(await knock(stranger, "host.docker.internal", 54321)).toBe("open");
+    await expectClosed(stranger, ALL);
   });
 
   test("the web app reaches neither the agent nor the engine, and the bridge no database", async () => {

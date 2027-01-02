@@ -10,6 +10,8 @@ import { readStack } from "../jobs/demo/env.ts";
 import { PROJECT } from "./parts.ts";
 
 const SITE = "http://localhost:3000";
+/** Everything with a health check. The web app works without Redis, so nothing else would notice that it is unwell. */
+const LASTING = ["web", "redis", "agent", "bridge", "temporal", "temporal-db"];
 const READY_WITHIN_MS = 240_000;
 
 const say = (line: string) => process.stdout.write(`${line}\n`);
@@ -49,7 +51,7 @@ async function waitUntilReady(): Promise<void> {
   const end = Date.now() + READY_WITHIN_MS;
   const healthy = () => {
     const list = execFileSync("docker", ["compose", "--project-name", PROJECT, "ps", "--format", "{{.Service}} {{.Health}}"], { encoding: "utf8" });
-    return ["web", "bridge"].every((part) => list.split(/\r?\n/).includes(`${part} healthy`));
+    return LASTING.every((part) => list.split(/\r?\n/).includes(`${part} healthy`));
   };
   while (!healthy()) {
     if (Date.now() > end) throw new Error(`Not ready in time. Look with: docker compose --project-name ${PROJECT} ps --all`);

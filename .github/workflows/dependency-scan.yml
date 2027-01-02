@@ -1,5 +1,6 @@
 # Spec 006 T4: known high-severity problems in what we depend on. CI runs it on every change. It also runs weekly, because
 # a problem can become known while nobody changes anything: GitHub then emails whoever last changed the schedule.
+# After 60 days without any activity in the repository GitHub switches the schedule off: switch it on again under Actions.
 # pip-audit is used here only, and is not part of any app.
 name: Dependency scan
 

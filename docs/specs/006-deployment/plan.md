@@ -101,13 +101,13 @@ The proxy is Coolify's Traefik. Its labels are in `compose.yaml`: HTTPS with a L
 Traefik has no limit on the size of a request unless one is configured, so 4 MiB files pass.
 
 ## CI jobs
-Existing job names stay as they are (the branch ruleset uses them).
+Existing job names stay as they are (the branch ruleset uses them), except `Dependency scan`, which was never in it.
 
 | Job | When | Does | Secrets |
 |---|---|---|---|
 | `Images (amd64)`, `Images (arm64)` | pull request, `main` | builds three images, starts and checks them (`deploy/check-images.sh`, criteria 3, 4) | none |
 | `Publish images` | `main`, after all other jobs | builds four images (the backup of spec 011 too) for both processors and pushes; skips a tag that exists | `GITHUB_TOKEN`; the only job with `packages: write` |
-| `Dependency scan` (exists) | pull request, `main`, every Monday | `npm audit` for the web app and the bridge, `pip-audit` for the agent; fails on high | none |
+| `Dependency scan / Scan` (exists) | pull request, `main`, every Monday | `npm audit` for the web app and the bridge, `pip-audit` for the agent; fails on high | none |
 | `Deployment (Compose)` (T7; built 2027-01-02, open until CI has passed) | pull request, `main` | local Supabase, `deploy/local.ts up`, the full smoke test, then `deploy/scenarios.spec.ts`: the network test, a release, lost engine data. Shows each part's memory as a notice. After a failure `deploy/say-state.sh` shows what the containers say | local throwaway values |
 | `Approval workflow (Temporal)` (exists) | as today | also replays the saved histories of earlier versions (T9) | as today |
 
