@@ -379,12 +379,61 @@ jobs:
       - name: Runs as a normal user, holds no env file or secret, loads its prompts
         run: bash deploy/check-images.sh web:check agent:check bridge:check
 
+  # Spec 006 T7: the whole Compose file, started as on the server, against a local Supabase and the fake provider. Every
+  # value in it is invented. A failure says what the containers say, because the log is for signed-in people only.
+  deployment:
+    name: Deployment (Compose)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+      - name: Know this machine by the name the containers use
+        # Docker Desktop does this on a laptop. The browser and Node here must open the same Supabase address as the containers.
+        run: echo "127.0.0.1 host.docker.internal" | sudo tee -a /etc/hosts
+      - name: Start local Supabase
+        # Only what the stack uses, and the inbox for the sign-in emails. Retried as in the end-to-end job.
+        run: |
+          for attempt in 1 2 3; do
+            npx supabase start -x realtime,imgproxy,studio,postgres-meta,edge-runtime,logflare,vector,supavisor && exit 0
+            echo "supabase start failed (attempt $attempt of 3)"
+            npx supabase stop --no-backup || true
+            sleep 10
+          done
+          exit 1
+      - name: Build and start every part
+        timeout-minutes: 12
+        run: bash .github/say-why.sh node deploy/local.ts up
+      - name: Full smoke test
+        timeout-minutes: 5
+        run: bash .github/say-why.sh node deploy/smoke.ts --url http://localhost:3000 --sha "$(git rev-parse HEAD)" --full
+      - name: Memory and processor of each part
+        run: |
+          docker ps --quiet --filter label=com.docker.compose.project=approval-desk-local \
+            | xargs docker stats --no-stream --format '{{.Name}}: {{.MemUsage}}, processor {{.CPUPerc}}' \
+            | bash .github/annotate.sh notice "Each part after one invoice"
+      - name: Networks, a release, lost engine data
+        timeout-minutes: 10
+        run: bash .github/say-why.sh npx playwright test --config deploy/playwright.config.ts --project scenarios
+      - name: What the containers say
+        if: failure() || cancelled()
+        run: bash deploy/say-state.sh
+
   # Only main, and only when everything above passed. The one job that may write packages. A tag that exists is never
   # replaced (spec 006 rule 6), so running it again is harmless.
   publish:
     name: Publish images
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [docs-check, db, e2e, agents, bridge, workflow, backup, app, audit, images]
+    needs: [docs-check, db, e2e, agents, bridge, workflow, backup, app, audit, images, deployment]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:

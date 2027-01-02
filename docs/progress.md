@@ -230,7 +230,7 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 
 ## Next
 - [ ] 006 T5 and T6: start the whole stack on a laptop (`node deploy/local.ts up`) and run the full smoke test
-- [ ] 006 T7: the same in CI, with the previous release and the network test
+- [ ] 006 T7: the same in CI, with the network test, a release and lost engine data (job `Deployment (Compose)`, built 2027-01-02; open until CI has passed)
 - [ ] Owner (issue #22): the hosted project exists and is linked. Left: a backup, the 11 waiting migrations, then the sign-in settings in
       `docs/dev-setup.md`, and the three `NEXT_PUBLIC_*` repository variables (without them CI stores no web image)
 - [ ] Owner: a server, two domain names, then `docs/release.md`

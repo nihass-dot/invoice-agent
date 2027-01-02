@@ -50,7 +50,7 @@ src/features/<x>/  components, actions.ts, service.ts, repo.ts, schema.ts, tests
 src/lib/           auth, db client, env, logger, otel, errors
 workflows/         The Zigflow and SDK spike
 services/agents/   FastAPI agent services
-deploy/            Compose file, laptop variant, smoke test (spec 006)
+deploy/            Compose file, laptop variant, smoke test and scenarios (spec 006)
 services/bridge/   Outbox relay, workflow and its steps; holds the service-role key (ADR 0007)
 jobs/backup/       Nightly backup and restore (spec 011)
 supabase/          migrations, seed, policy tests

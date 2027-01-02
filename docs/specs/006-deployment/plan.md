@@ -24,7 +24,8 @@ release uses must be split into two releases.
   `{"error":{"code":"provider_quota","detail":"rate_limit"}}`. Counted after the token check and before the body is read.
 - **Smoke script** `node deploy/smoke.ts --url <address> --sha <sha> [--full]`. `--full` writes data and refuses any address
   that is not this computer.
-- **Laptop** `node deploy/local.ts up [commit]` and `down`.
+- **Laptop** `node deploy/local.ts up [commit]` (empty Temporal), `again [commit]` (stops everything and starts that commit with Temporal's data kept,
+  as a release does) and `down`. The throwaway passwords are computed from the local Supabase key, so they are the same each time and written nowhere.
 
 ## Images
 | Image | Base | Notes |
@@ -71,7 +72,8 @@ Coolify's own key `exclude_from_hc` is not used: in raw mode Docker Compose woul
 ## Temporal
 Follows the official example (https://github.com/temporalio/samples-server/tree/main/compose, read 2027-01-02) and
 https://docs.temporal.io/self-hosted-guide/small-deployment: Postgres, a schema job, the server, a namespace job. Version 1.33.0. Both images exist
-for amd64 and arm64 (Docker Hub, read 2027-01-02). Different from the example: 512 shards (the example leaves it at 4), 7 days,
+for amd64 and arm64 (Docker Hub, read 2027-01-02). Read in the images and in the server's source for 1.33.0 (2027-01-02, not run): the server keeps its settings in memory and writes no file, both images
+run as user 1000 and have `nc` and `sh`, and the schema job changes nothing in a database that is already there. Different from the example: 512 shards (the example leaves it at 4), 7 days,
 a read-only file system, an empty file of dynamic settings (the image has none and the server wants one), and
 `TEMPORAL_BROADCAST_ADDRESS=127.0.0.1`, because the container is on two networks and its start script would find two addresses.
 
@@ -90,7 +92,7 @@ Two mistakes in the first plan are settled:
 
 The site is at http://localhost:3000, the address that the local sign-in links already allow. So `npm run dev` must not run at the same time.
 
-Differences from the server: fake provider, no proxy and no TLS, images built here, local Supabase, throwaway secrets.
+Differences from the server: fake provider, lost workflows looked for every 20 seconds (`BRIDGE_RECONCILE_MS`) instead of every 5 minutes, no proxy and no TLS, images built here, local Supabase, throwaway secrets.
 
 ## Server
 Once, by the operator, in this order: `docs/release.md`, "Setting up the server". Each release: the same file, "A release".
@@ -106,7 +108,7 @@ Existing job names stay as they are (the branch ruleset uses them).
 | `Images (amd64)`, `Images (arm64)` | pull request, `main` | builds three images, starts and checks them (`deploy/check-images.sh`, criteria 3, 4) | none |
 | `Publish images` | `main`, after all other jobs | builds four images (the backup of spec 011 too) for both processors and pushes; skips a tag that exists | `GITHUB_TOKEN`; the only job with `packages: write` |
 | `Dependency scan` (exists) | pull request, `main`, every Monday | `npm audit` for the web app and the bridge, `pip-audit` for the agent; fails on high | none |
-| `Deployment (Compose)` (T7) | pull request touching `deploy/`, an image, or a migration; `main` | local Supabase, `deploy/local.ts`, the full smoke test, the network test | local throwaway values |
+| `Deployment (Compose)` (T7; built 2027-01-02, open until CI has passed) | pull request, `main` | local Supabase, `deploy/local.ts up`, the full smoke test, then `deploy/scenarios.spec.ts`: the network test, a release, lost engine data. Shows each part's memory as a notice. After a failure `deploy/say-state.sh` shows what the containers say | local throwaway values |
 | `Approval workflow (Temporal)` (exists) | as today | also replays the saved histories of earlier versions (T9) | as today |
 
 The ARM machine `ubuntu-24.04-arm` is free for public repositories (https://docs.github.com/en/actions/reference/runners/github-hosted-runners, read
@@ -132,7 +134,8 @@ In `src/test/guardrails.test.ts`. Each change names its files and says why. Nobo
   test settings in production (criteria 2, 5, 6, 7, 8, 10, 13). `deploy/site.test.ts` the smoke test (18). Web health route (9). Bridge heartbeat (11).
 - Agent (`pytest`): the limit (12).
 - Images in CI: user, files, prompts, missing build value (3, 4).
-- Compose in CI, T7: start, network, full smoke, restart, previous release, lost Temporal data (1, 7, 11, 14, 15, 17, 19, 20).
+- Compose in CI, T7: start, network, full smoke, release, lost Temporal data (1, 7, 15, 17, 20). Not in CI: a hung bridge and Supabase away (11) take too
+  long, and there is no previous release yet (14, 19).
 - Engine tests in CI: replay of saved histories (16).
 - By hand, written down with date: production smoke test and the time to go back (18, 19).
 
