@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { ageTask, finishRun, readAgain, waitForPerson, type WorkflowReading } from "../src/test/database";
 import { uniquePdf } from "../src/test/samples";
 import { createOrganization, newSignedInUser, uniqueOrgName } from "./helpers/auth";
+import { pressEnterOn } from "./helpers/keyboard";
 import { inviteRole } from "./helpers/members";
 
 // Spec 004 T8: the queue, the task page, the decision and the settings, in a real browser.
@@ -133,8 +134,9 @@ test.describe("approvals", () => {
 
     await part("open the form", async () => {
       await page.goto(`${orgPath}/approvals/${taskId}`);
-      await page.getByText("Correct these details").focus();
-      await page.keyboard.press("Enter");
+      // Waits until it is on screen: the page arrives hidden, and what is hidden cannot take the focus.
+      await pressEnterOn(page, page.getByText("Correct these details"));
+      await expect(total).toBeVisible();
     });
 
     await part("refuse a wrong amount", async () => {
