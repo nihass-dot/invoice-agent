@@ -27,7 +27,7 @@ function useSaying(
 
 function ErrorText({ message }: { message: string }) {
   return (
-    <span role="alert" className="text-sm text-red-700 dark:text-red-400">
+    <span role="alert" className="text-sm text-danger">
       {message}
     </span>
   );
@@ -105,7 +105,7 @@ export function RemoveButton({
     <form action={formAction} className="flex items-center gap-2">
       <input type="hidden" name="orgSlug" value={orgSlug} />
       <input type="hidden" name="userId" value={userId} />
-      <SubmitButton pending={pending} waiting="Removing..." aria-label={`Remove ${email}`} className="text-sm text-red-700 underline aria-disabled:opacity-60 dark:text-red-400">
+      <SubmitButton pending={pending} waiting="Removing..." aria-label={`Remove ${email}`} className="text-sm text-danger underline aria-disabled:opacity-60">
         Remove
       </SubmitButton>
       {state.status === "error" && !pending && <ErrorText message={state.message} />}
@@ -119,7 +119,7 @@ export function LeaveButton({ orgSlug }: { orgSlug: string }) {
   return (
     <form action={formAction} className="flex items-center gap-2">
       <input type="hidden" name="orgSlug" value={orgSlug} />
-      <SubmitButton pending={pending} waiting="Leaving..." className="text-sm text-red-700 underline aria-disabled:opacity-60 dark:text-red-400">
+      <SubmitButton pending={pending} waiting="Leaving..." className="text-sm text-danger underline aria-disabled:opacity-60">
         Leave organization
       </SubmitButton>
       {state.status === "error" && !pending && <ErrorText message={state.message} />}

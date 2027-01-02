@@ -29,6 +29,16 @@ export function createAuthRepo(supabase: { auth: SupabaseClient["auth"] }): Auth
       return toRepoError(error);
     },
 
+    async verifyEmailCode(email, code) {
+      const { error } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
+      return toRepoError(error);
+    },
+
+    async verifyLinkToken(tokenHash) {
+      const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "email" });
+      return toRepoError(error);
+    },
+
     async exchangeCodeForSession(code) {
       const { error } = await supabase.auth.exchangeCodeForSession(code);
       return toRepoError(error);

@@ -6,12 +6,18 @@ Update at the end of every working session. A new session reads this first.
 Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice upload) is implemented (T1 to T7); merged in PR #8 with CI green.
 
 ## Done
+- [x] 2027-01-02, limits and corrections: the 200 invoices count per calendar month (UTC), storage stays a lifetime limit until
+      a retention period is decided; a limit for what is approved automatically in a day (`above_daily_limit`; existing
+      organizations start with their limit for one invoice); approvers, admins and owners can correct the values of a waiting
+      invoice, beside what was read (spec 004 rule 24)
+- [x] 2027-01-02, backup and reminders: an encrypted backup of rows and invoice files with a tested restore (spec 011, `jobs/backup/`,
+      CI job `Backup and restore`), and email reminders for approvals that are due soon or overdue (spec 004 rule 25, off until
+      `BRIDGE_MAIL_*` is set). Open for the owner: the backup key, the B2 bucket, the Coolify task, a practice restore, the Brevo account
 - [x] 2027-01-01, limits and reopening: 2 organizations per person; 900 MB over all organizations; a same vendor,
       number and total goes to a person (`possible_duplicate`); an owner can reopen a rejected invoice with a reason
       (reopening now has a form on the invoice page); the bridge reads 4 at once and can ping an outside monitor
       (`BRIDGE_PING_URL`); CI applies new migrations to a database with data (`supabase/upgrade/`).
-      Decided but not built: monthly invoice count, value corrections, nightly backup, email reminders and sign-in
-      codes, Turnstile
+      Decided but not built: Turnstile
 - [x] Repo docs skeleton: constitution, brief, architecture, ADRs, spec template
 - [x] Spec 001 (org and auth) finalized: spec, plan, and tasks reviewed
 - [x] GitHub scaffolding: PR template, task issue template, CI (docs check + app job)
@@ -215,14 +221,19 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - [ ] Issue #56 (built; open until somebody has listened with NVDA): every flow works with the keyboard alone and every result is in a place a screen reader reads out (spec 009
       rule 6, `e2e/keyboard.spec.ts`). The list for listening is in `docs/specs/009-ui-refresh/tasks.md`.
 - [x] Issue #25: spec 005 (observability) written, status `draft`. Nothing is built.
-- [x] Issue #26: spec 006 (deployment) written, status `draft`, with ADR 0013 (the web app runs in the cluster), `proposed`.
-      Nothing is built. Its open questions are the owner's to answer before T1.
+- [x] Issue #26: spec 006 (deployment) written, with ADR 0013.
+- [x] 2027-01-02: spec 006 revised for one server with Coolify and Docker Compose, `reviewed`; ADR 0013 and 0014 accepted. Built: `/healthz`, the bridge's
+      heartbeat (T2), the agent's limit per minute (T2), three Dockerfiles, `deploy/`, CI jobs `Images` and `Publish images`. **The containers have
+      never been started**: 006 T3, T5 and T6 are open until they have.
 - [x] Issue #27: `npm run demo:seed`, the walkthrough `docs/demo.md`, a new `README.md` and `docs/case-study.md`. The demo uses
       the stand-in reader: no real model has been measured (003 T6b, issue #51).
 
 ## Next
-- [ ] Protect `main` on GitHub and require CI (Database tests, End-to-end tests)
-- [ ] Decide when to create/link the hosted Supabase project (see docs/dev-setup.md checklist)
+- [ ] 006 T5 and T6: start the whole stack on a laptop (`node deploy/local.ts up`) and run the full smoke test
+- [ ] 006 T7: the same in CI, with the previous release and the network test
+- [ ] Owner: hosted Supabase project (issue #22), a server, two domain names, then `docs/release.md`
+- [ ] Owner: add `Images (amd64)` and `Images (arm64)` to the required checks once they have passed on `main`
+- [ ] With the next migration: reserve the organization address `healthz` (`reserved_org_slugs()`)
 
 ## Notes
 - Invitation hash is sha256 hex of the raw token, computed in SQL on accept; T5 must hash identically in Node.
@@ -257,10 +268,14 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - Technical details are closed by default; one date style and one set of role names; an only owner is told they cannot leave.
 - Keyboard and screen reader pass of the remaining flows (issue #56).
 
+## Sign-in and browser protection (2027-01-02)
+- The sign-in email carries a code and a link to our own page with a button, so a mail scanner cannot use it up (spec 001).
+- Passwords are refused by a Supabase Auth hook; a Content-Security-Policy is set; sign-in has its own limits (spec 008).
+- The hosted project needs manual steps for all of this: `docs/dev-setup.md`, "Sign-in settings of the hosted project".
+
 ## Audit fixes (2027-01-01, branch `fix/audit-findings`)
 - Fixed: invitation limit and sender check, late uploads, runs per day (40), a record of setting and member changes,
   security headers and cookies, sign-in outage screen, download redirect, no second model call when only saving
   failed, dependency scan and time limits in CI.
-- Still open from the audit: a test of migrations on existing data, a full script policy, the sign-in link being
-  opened by mail scanners, the shared sign-in limit per server address, and the product decisions (quota, backups,
-  retention, auto-approve checks, corrections, reminders).
+- Still open from the audit: how long invoices are kept (retention), and the daily use of auto-approve once a real model
+  has been measured.

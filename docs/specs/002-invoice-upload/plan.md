@@ -58,8 +58,9 @@ Functions (stable error codes, like spec 001; all `security definer`, `set searc
   `not_authenticated`, `forbidden` (not a member, also for an unknown org), `invalid_file`, `duplicate_invoice`
   (DETAIL: the existing invoice id when it is finished, empty while it is still uploading: the app then says "in
   progress" without a link), `too_many_pending` (the caller already has 5 uploads in progress, so one member cannot
-  fill the quota with unfinished rows), `invoice_limit` (200), `storage_limit` (200 MiB, pending uploads count),
-  then inserts.
+  fill the quota with unfinished rows), `invoice_limit` (200 created in this UTC month, since
+  `20270102090000_monthly_limit_cap_corrections.sql`), `storage_limit` (200 MiB over all months, pending uploads count), then
+  inserts.
 - `finish_invoice_upload(invoice)`: caller must be the uploader of an `uploading` row and still a member
   (`forbidden` if they were removed); the object must exist in `storage.objects` with `metadata->>'size'` equal to
   `size_bytes` and `metadata->>'mimetype'` equal to `content_type`. Codes: `not_found`, `forbidden`, `upload_missing`,

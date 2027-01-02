@@ -33,8 +33,12 @@ build on.
    already uploaded a file with the same hash, the upload is refused with a message that says when it was
    uploaded and by whom, and links to the existing invoice. Another organization uploading the same file
    is not a duplicate and learns nothing about it.
-5. **Organization limits** (to stay inside free tiers): at most **200 invoices** and **200 MB** of stored
-   files per organization. At the limit the upload is refused with a clear message and nothing is stored.
+5. **Organization limits** (to stay inside free tiers): at most **200 invoices per calendar month** (UTC, by
+   when the upload started) and **200 MB** of stored files per organization. At the limit the upload is refused with a clear
+   message and nothing is stored. The count starts again on the 1st of every month, and the message says so. The 200 MB does
+   not: it covers every file the organization keeps, so for now it is a lifetime limit. An organization that reaches it cannot
+   upload any more until it is decided how long files are kept (a retention period), and the message says that a new month does
+   not free any space.
    All organizations together hold at most **900 MB** (the free plan has 1 GB); past it every upload is refused.
    An upload in progress counts towards both limits, so one member may have at most **5 uploads in progress**
    at a time (a sixth is refused with a message to wait for the current ones to finish, or to ask an owner or admin for help if none is running), and cannot use up the
@@ -97,9 +101,11 @@ build on.
 - A deleted invoice's file can no longer be downloaded, and its hash can be uploaded again.
 - A user in two organizations opens an invoice id from the other organization under the wrong slug:
   not-found, as for any other organization's data.
-- The organization is at its invoice or size limit and an owner deletes one: the next upload works. **Open since spec 004
-  T10:** only invoices without an approval can be deleted, so an organization full of newer ones stays full. How it gets
-  room again is not decided yet.
+- The organization is at its invoice or size limit and an owner deletes one: the next upload works. Only invoices without an
+  approval can be deleted (spec 004 rule 18), so at the monthly limit most organizations wait for the 1st.
+- **Open:** an organization whose files take up 200 MB stays full. Room returns only with a retention period, which is not
+  decided yet.
+- A month changes at midnight UTC, not in the person's own time zone.
 - Deleting removes the invoice first, then its file. If the file cannot be removed (storage failure) the invoice is
   still deleted and no longer counts or shows; the person who deleted it is told on the list page, with the
   reference (`organization id/invoice id`); the daily cleanup job of spec 007 removes the file within a day.
@@ -115,8 +121,8 @@ build on.
 - Given a file already uploaded to org X, when anyone in X uploads the same content again, then it is
   refused with a link to the first invoice, and only one invoice exists.
 - Given org Y uploads the same content as org X, then it succeeds and reveals nothing about X.
-- Given org X is at 200 invoices or 200 MB, when a member uploads another file, then it is refused and
-  nothing is stored.
+- Given org X has 200 invoices from this month, or 200 MB from any month, when a member uploads another file, then it is
+  refused and nothing is stored. Given its 200 invoices are from last month, then the upload works.
 - Given user A in org X only, when A reads invoice rows or files of org Y (through the data API or the
   storage API), then nothing is returned (policy tests for the table and the bucket).
 - Given a user outside org X, when they request a signed download for an invoice of X, then no link is

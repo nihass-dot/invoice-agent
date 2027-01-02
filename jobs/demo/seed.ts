@@ -109,7 +109,7 @@ export function formatReport({ org, people, invoices }: SeedReport): string[] {
     "To sign in (there are no passwords):",
     "  1. Start the app: npm run dev",
     `  2. Open ${APP_URL}/sign-in?next=/${org.slug} and type one of the addresses above.`,
-    `  3. Open the newest mail at ${MAIL_URL} and use its link in the same browser window.`,
+    `  3. Open the newest mail at ${MAIL_URL} and type its code, or open its link.`,
     "",
     'New invoices stay "Waiting to start" until the bridge, Temporal and the agent service run: see docs/demo.md.',
   ];

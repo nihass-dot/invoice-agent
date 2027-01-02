@@ -1,136 +1,156 @@
 # 006 Plan
 
 ## Approach
-Plain Kubernetes files with one shared base and two small variants, `k3d` and `k3s`. Kustomize does this and is part of
-`kubectl`, so there is no new tool. GitHub Actions builds the images; a hand-started workflow releases one SHA over SSH.
-The same smoke script runs in both places. Key trade-off: one machine, one replica and a hand-started release are simple and
-nearly free, but the site is down when the machine is, and each release pauses approvals for a moment.
-
-The hosting choice is ADR 0013 (proposed). If the owner chooses a web host instead, the web parts of T1, T3, T6 and T7
-change. The rest stays.
+One Compose file, `deploy/compose.yaml`, runs everything except Supabase. Coolify runs it on the server; a small override runs the same
+file on a laptop. GitHub Actions builds and tests the images for both processors and pushes them; a person deploys one SHA in Coolify.
+Key trade-off: one server, one container of each part and a hand-started release are simple and nearly free, but the site is down
+when the server is, and for a few minutes during each release. Decisions: ADR 0013 and ADR 0014.
 
 ## Data
-No table, no migration, no policy. New outside Supabase: one volume for Temporal's Postgres (start with 5 GB).
+No table, no migration, no policy. New outside Supabase: one Docker volume for Temporal's Postgres.
 
 Order for schema changes, from this spec on (spec rule 22): a pull request that removes or renames something that the running
 release uses must be split into two releases.
 
 ## Contracts
-- **Web** `GET /healthz`: 200 `{"status":"ok"}`, `Cache-Control: no-store`. The handler reads the request before `getEnv()`, or it
-  would be prerendered at build time. The path is added to `isPublicPath`. It calls neither Supabase nor Redis.
+- **Web** `GET /healthz`: 200 `{"status":"ok"}`, or 503 `{"status":"misconfigured"}`, `Cache-Control: no-store`. The handler reads the
+  request before `getEnv()`, or it would be prerendered at build time. Exactly this path is in `isPublicPath`. It calls neither Supabase nor Redis.
 - **Web version:** the build gets `NEXT_DEPLOYMENT_ID=<sha>`. Next.js 16 then puts it in the page (`data-dpl-id`), and the smoke test
   reads it there. It also makes old open pages reload after a release.
-- **Bridge:** `BRIDGE_HEARTBEAT_DIR` (optional path, read in `config.ts`). Not set: no files, as today. The relay reports each
-  round through a callback; only `main.ts` or a new `heartbeat.ts` touches files.
+- **Bridge:** `BRIDGE_HEARTBEAT_DIR` (optional absolute path, read in `config.ts`). Not set: no files. The relay calls `alive` after every round and
+  `healthy` after a good one; only `heartbeat.ts` touches files. `alive` holds the process number. `node src/healthcheck.ts <dir>` answers 0 when
+  ready, else 1, and ends a bridge that hangs. That needs `init: true`, because process 1 cannot be killed from inside its container.
 - **Agent:** `AGENT_MAX_PER_MINUTE` (whole number, 1 to 600, default 30, read in `config.py`). 429,
   `{"error":{"code":"provider_quota","detail":"rate_limit"}}`. Counted after the token check and before the body is read.
-- **Release script** `deploy/release.sh <sha>`, run on the machine. Starts agent, bridge and web in order; migrations run in the workflow, not here. Takes a 40-character SHA only.
 - **Smoke script** `node deploy/smoke.ts --url <address> --sha <sha> [--full]`. `--full` writes data and refuses any address
   that is not this computer.
+- **Laptop** `node deploy/local.ts up [commit]` and `down`.
 
 ## Images
-| Image | Base to start from | Notes |
+| Image | Base | Notes |
 |---|---|---|
-| web | `node:22-slim`, build and run stages | `output: "standalone"` in `next.config.ts`, plus a copy of `.next/static`. There is no `public/` folder today. `HOSTNAME=0.0.0.0`. The build downloads Google fonts, so it needs the internet |
-| agent | `python:3.13-slim` (as in CI) | `requirements.txt` only; copies `agent_service/` **with `prompts/*.md`**; not `agent_eval/` or `tests/`. One `uvicorn` process, because the limit counts in memory |
-| bridge | `node:22-slim`, 22.18 or newer | Not Alpine: Temporal's SDK needs glibc. Slim needs `ca-certificates`. `npm ci --omit=dev --ignore-scripts`. Starts `node src/main.ts` directly, so that SIGTERM arrives. Set Node's memory limit to about 80% of the container's |
+| web (`Dockerfile`) | `node:22.24.0-bookworm-slim` | `output: "standalone"`, plus `.next/static`. Built on the builder's own processor, since the result is plain JavaScript; the image resizer `sharp` is native, not used, and removed. Checks the three `NEXT_PUBLIC_*` before building. The build downloads Google fonts, so it needs the internet |
+| agent (`services/agents/Dockerfile`) | `python:3.13.18-slim-bookworm` | `requirements.txt` only, ready-made packages only; copies `agent_service/` **with `prompts/*.md`**. One `uvicorn` process, because the limit counts in memory |
+| bridge (`services/bridge/Dockerfile`) | `node:22.24.0-bookworm-slim` | Not Alpine: Temporal's SDK needs glibc, and the system's certificates. `npm ci --omit=dev --ignore-scripts`. Starts `node src/main.ts` directly, so that SIGTERM arrives. Node's memory limit is about 80% of the container's |
 
 Source for the bridge notes: https://docs.temporal.io/develop/typescript/workers/run-worker-process (read 2027-01-01).
 
-Where they are built:
-- **Every pull request:** all three are built and checked in CI, not pushed.
-- **`main`:** built again with the production `NEXT_PUBLIC_*` values (repository variables, they are not secret) and pushed to GHCR
-  with the workflow's own `GITHUB_TOKEN` (`packages: write` for that job only).
-- **Laptop:** `docker build`, then `k3d image import`. Web tag `<sha>-local`.
-- **Platform:** the one of the chosen machine (open question 2).
-- **Build context:** `.dockerignore` lets in only what is needed, and never `.env*`.
+- **Every pull request:** all three are built and started in CI on an amd64 and on an arm64 machine, not pushed.
+- **`main`:** built for both processors and pushed to GHCR. The web image needs the repository variables `NEXT_PUBLIC_*`; until they
+  exist (issue #22) it is left out with a notice.
+- **Laptop:** `deploy/local.ts` builds what is committed (`git archive`), never the files as they lie there.
+- **Build context:** each `.dockerignore` leaves everything out and lets in only what is needed, never `.env*`.
 
-## Local: k3d
-Needs Docker, k3d, kubectl, and `npm run db:start`. k3d runs real k3s, so network policies work there too.
-1. `deploy/k3d/up.sh`: makes the cluster with host port 8080 on the ingress, builds and imports the images, makes throwaway secrets,
-   applies the `k3d` variant and waits.
-2. `node deploy/smoke.ts --url http://localhost:8080 --sha local --full`
-3. `deploy/k3d/down.sh`: deletes the cluster and everything in it.
+## What Coolify does, and what we rely on
+Read on 2027-01-02. Current release: v4.7.13. "Source" is the `v4.x` branch of https://github.com/coollabsio/coolify, not documentation, so it
+can change without notice: T10 checks these points on the server before the first release.
 
-Differences from k3s: fake provider, no TLS, no registry, local Supabase, throwaway secrets, no SSH.
+| Point | Where |
+|---|---|
+| A Git application can run a Compose file with `image:` only; paths come from Base Directory and Docker Compose Location | https://coolify.io/docs/applications/builds/docker-compose, https://coolify.io/docs/applications/configuration/general |
+| In the normal mode every service gets `env_file: .env` with all variables, and joins one shared network | source: `bootstrap/helpers/parsers.php`. The documentation does not say it |
+| "Raw (deploy file as-is)" leaves the file alone; proxy labels and networks are then ours | https://coolify.io/docs/applications/builds/docker-compose |
+| Also in raw mode it makes a network named after the application's id, joins the proxy to it, and writes `SOURCE_COMMIT` and `COOLIFY_RESOURCE_UUID` where Compose reads them | source: `app/Jobs/ApplicationDeploymentJob.php`. The two names: https://coolify.io/docs/applications/configuration/environment-variables |
+| It pulls images before it stops the running version, then stops all of it, then starts the new one | source: as above. No rolling updates for Compose: https://coolify.io/docs/applications/deployments/rolling-updates |
+| It stops every container after the application's own stop grace period (default 30 seconds), whatever the file says | source: `graceful_shutdown_container` in `app/Jobs/ApplicationDeploymentJob.php` |
+| Rolling back in the dashboard lists images that Coolify tagged, so for us going back is deploying the earlier commit | https://coolify.io/docs/applications/deployments/rollbacks |
+| "Manual deployments only" turns off deploying on a push (the default is on) | https://coolify.io/docs/applications/configuration/advanced |
+| A private registry needs `docker login` on the server; the token is stored there readable, not encrypted | https://coolify.io/docs/applications/builds/docker-registries |
+| Health checks come from the Compose file; Traefik sends nobody to an unhealthy container | https://coolify.io/docs/applications/configuration/health-checks |
+| Scheduled tasks run a command inside a running container, with a cron time | https://coolify.io/docs/core/automation/scheduled-tasks/create-a-task |
+| Needs 2 cores, 2 GB, 10 GB disk; amd64 or arm64 | https://coolify.io/docs/start-with-self-hosted |
+| Ports 8000, 6001, 6002 can be closed once the dashboard has a domain; a published port can bypass `ufw` | https://coolify.io/docs/core/infrastructure/servers/firewall |
+| Two-factor sign-in per user; the API is off until an administrator turns it on | https://coolify.io/docs/core/security/authentication/2fa, https://coolify.io/docs/api/authorization |
+| Its own backup holds settings and encrypted secrets, not our data; the key `APP_KEY` must be kept separately | https://coolify.io/docs/core/backup-and-recovery/instance-backup |
 
-**To prove in T6:** the web image has one Supabase address, used by the pod and, for download links, by the browser. Inside a pod
-`127.0.0.1` is the pod itself. k3d gives pods the name `host.k3d.internal` for the laptop; the browser needs
-a line for that name in its hosts file. The local sign-in links must allow `http://localhost:8080`.
+**Published images are built a second time**, for both processors at once, from the same commit. So what CI started and looked at is an equal
+build, not the same file. The smoke test after a release is what checks the released ones.
 
-## Later: k3s
-Once, by the operator, written down in `docs/dev-setup.md` or a runbook by T10:
-1. Finish issue #22: hosted project, Site URL, redirect URLs, SMTP, `db push`.
-2. Machine: updates on, SSH keys only, firewall as in spec rule 3, domain pointing to it.
-3. Install k3s with a pinned version and `--secrets-encryption`.
-4. Put the secrets file in place, run the secrets script.
-5. Install the base parts: network policies, Temporal's Postgres, schema job, Temporal, its `default` namespace with 7 days, Redis, the
-   collector if spec 005 is ready.
-6. First release with the workflow, then the smoke test, then one invented invoice by hand.
+Coolify's own key `exclude_from_hc` is not used: in raw mode Docker Compose would refuse it.
 
-TLS: the Traefik that comes with k3s can fetch certificates from Let's Encrypt itself, so no extra program. Its store needs a small volume.
+## Temporal
+Follows the official example (https://github.com/temporalio/samples-server/tree/main/compose, read 2027-01-02) and
+https://docs.temporal.io/self-hosted-guide/small-deployment: Postgres, a schema job, the server, a namespace job. Version 1.33.0. Both images exist
+for amd64 and arm64 (Docker Hub, read 2027-01-02). Different from the example: 512 shards (the example leaves it at 4), 7 days,
+a read-only file system, an empty file of dynamic settings (the image has none and the server wants one), and
+`TEMPORAL_BROADCAST_ADDRESS=127.0.0.1`, because the container is on two networks and its start script would find two addresses.
 
-Upgrading Temporal: one minor version at a time, schema job first, then the server
-(https://docs.temporal.io/self-hosted-guide/small-deployment, read 2027-01-01). Never in the same release as our code.
+Upgrading Temporal: one minor version at a time, server and `admin-tools` together. Never in the same release as our code.
+
+## Laptop
+Needs Docker, Node and `npm run db:start`. Commands: `docs/dev-setup.md`, "The whole stack in containers".
+
+Two mistakes in the first plan are settled:
+- **Reaching the local Supabase.** It is on the laptop, port 54321, which the old rule "internet on port 443 only" blocked. Docker networks do
+  not limit ports, and the web app and bridge get the name `host.docker.internal` for the laptop. The web image has one Supabase
+  address, used by the container and by the browser, so the browser needs that name too: Docker Desktop provides it, on
+  Linux it is one line in `/etc/hosts`.
+- **Testing the previous release.** Its web image has production's address inside. `deploy/local.ts up <commit>` builds that commit's web
+  image again, with the local address. It starts with an empty Temporal, and with the database as it is, new migrations included.
+
+The site is at http://localhost:3000, the address that the local sign-in links already allow. So `npm run dev` must not run at the same time.
+
+Differences from the server: fake provider, no proxy and no TLS, images built here, local Supabase, throwaway secrets.
+
+## Server
+Once, by the operator, in this order: `docs/release.md`, "Setting up the server". Each release: the same file, "A release".
+
+The proxy is Coolify's Traefik. Its labels are in `compose.yaml`: HTTPS with a Let's Encrypt certificate, and a redirect from port 80.
+Traefik has no limit on the size of a request unless one is configured, so 4 MiB files pass.
 
 ## CI jobs
 Existing job names stay as they are (the branch ruleset uses them).
 
 | Job | When | Does | Secrets |
 |---|---|---|---|
-| `Images` | pull request, `main` | builds three images, checks them (criteria 3, 4); on `main` pushes them | none; `GITHUB_TOKEN` on `main` |
-| `Dependency scan` | pull request, weekly | `npm audit` for the web app and the bridge, `pip-audit` for the agent; fails on high | none |
-| `Deployment (k3d)` | pull request touching `deploy/`, an image, or a migration; `main` | local Supabase, k3d, the full smoke test, the network test | local throwaway values |
-| `Approval workflow (Temporal)` (exists) | as today | also replays the saved histories of earlier versions | as today |
-| `Release` (own workflow) | by hand, `main` only, one at a time | the steps of spec rule 21 | the GitHub environment `production` |
+| `Images (amd64)`, `Images (arm64)` | pull request, `main` | builds three images, starts and checks them (`deploy/check-images.sh`, criteria 3, 4) | none |
+| `Publish images` | `main`, after all other jobs | builds four images (the backup of spec 011 too) for both processors and pushes; skips a tag that exists | `GITHUB_TOKEN`; the only job with `packages: write` |
+| `Dependency scan` (exists) | pull request, `main` | `npm audit` for the web app and the bridge, `pip-audit` for the agent; fails on high | none |
+| `Deployment (Compose)` (T7) | pull request touching `deploy/`, an image, or a migration; `main` | local Supabase, `deploy/local.ts`, the full smoke test, the network test | local throwaway values |
+| `Approval workflow (Temporal)` (exists) | as today | also replays the saved histories of earlier versions (T9) | as today |
 
-`Release` has two choices: the SHA, and "go back" (skips migrations). If there are new migrations it stops unless the operator
-has ticked "backup made". Each secret goes only to the step that needs it, as in `cleanup.yml`. Third-party actions are
-pinned by commit. Required reviewers on the environment would be good; whether the repository's GitHub plan offers them was not
-checked.
+The ARM machine `ubuntu-24.04-arm` is free for public repositories (https://docs.github.com/en/actions/reference/runners/github-hosted-runners, read
+2027-01-02). No third-party action is used: plain `docker` commands, with the two helper images pinned by digest.
 
 ## Guardrail tests that change on purpose
-In `src/test/guardrails.test.ts`. Each change names one file and says why. Nobody writes a name in a clever way to get past a test.
+In `src/test/guardrails.test.ts`. Each change names its files and says why. Nobody writes a name in a clever way to get past a test.
 
 | Test | Change |
 |---|---|
-| "keeps the provider key's name and the provider's address out of every code and config file outside the agent service" | allow `deploy/secrets.sh` only |
-| "reads the service-role key only in the cleanup job, the bridge, their tests and the workflows that run them" | allow `deploy/secrets.sh` only |
-| "opens no port" (bridge) | no change: the heartbeat is a file |
-| "reads its environment, and names its secrets, only in config.ts" (bridge) | no change: the new setting is read there |
-| "logs nothing: only the start command writes, ..." (bridge) | no change: the heartbeat file has no content |
-| "gives the agent no database client, no Supabase key and no storage access" | no change; it will also check the agent's Dockerfile |
-| "knows nothing of the agent service" and "is not imported by the web app, ..." | no change: the web app's manifest is checked by a new test |
+| "keeps the provider key's name and the provider's address out of every code and config file outside the agent service" | allow the files that hand it over by name: `deploy/compose.yaml`, `compose.local.yaml`, `.env.example`, `local.ts`, and the test of them |
+| "reads the service-role key only in the cleanup job, ..." | allow `deploy/compose.yaml`, `local.ts`, `check-images.sh` (an invented value), and the test of them |
+| "reads the server-only settings only for the limits store" | allow `src/app/healthz/route.ts`, which checks them and uses none. Its name now ends in "and to check them" |
+| "opens no port", "reads its environment, and names its secrets, only in config.ts", "logs nothing: ..." (bridge) | no change: the heartbeat is a file, its folder is read in `config.ts` and given to the check as an argument, and the check says nothing |
+| "gives the agent no database client, no Supabase key and no storage access" | no change; it also reads the agent's Dockerfile |
 
-Manifests take secrets as a whole, one Kubernetes secret per part, so they do not repeat the names. `deploy/secrets.sh` is then the one
-place that lists them, and a new test reads the lists there and compares them with spec rule 11.
-
-## Components touched
-- New: `deploy/` (base, `k3d`, `k3s`, scripts, smoke test), three Dockerfiles, `.dockerignore`, `.github/workflows/release.yml`,
-  `src/app/healthz/route.ts`, `services/bridge/src/heartbeat.ts`, `services/bridge/test/histories/`.
-- Changed: `next.config.ts` (`output`), `isPublicPath`, the bridge's `config.ts`, `relay.ts`, `worker.ts`, `main.ts`, the agent's
-  `config.py` and guard, `ci.yml`, guardrails, READMEs, `docs/dev-setup.md`, `docs/architecture.md`.
-- New development dependency: `pip-audit` (CI only, for the dependency scan).
+## Dependencies
+- `yaml` (development only, ISC): `src/test/deployment.test.ts` reads the Compose file and the workflows with it. Checking them as text would miss what an
+  anchor or an override does.
 
 ## Testing
-- Unit (`npm test`): `src/test/deployment.test.ts` reads the files in `deploy/` and the workflows: pinned images, limits, secret lists, no
-  test settings in production, order of the release (criteria 2, 5, 6, 8, 10, 13). Web health route (9). Bridge heartbeat (11).
-- Agent (`pytest`): the limit (12), prompts (4).
+- Unit (`npm test`): `src/test/deployment.test.ts` reads `deploy/`, the Dockerfiles and the workflows: pinned images, limits, secret lists, networks, no
+  test settings in production (criteria 2, 5, 6, 7, 8, 10, 13). `deploy/site.test.ts` the smoke test (18). Web health route (9). Bridge heartbeat (11).
+- Agent (`pytest`): the limit (12).
 - Images in CI: user, files, prompts, missing build value (3, 4).
-- k3d in CI: start, network, full smoke, restart, going back, lost Temporal data (1, 7, 11, 14, 15, 17, 19, 20).
+- Compose in CI, T7: start, network, full smoke, restart, previous release, lost Temporal data (1, 7, 11, 14, 15, 17, 19, 20).
 - Engine tests in CI: replay of saved histories (16).
 - By hand, written down with date: production smoke test and the time to go back (18, 19).
 
 ## Risks and rollback
-- **The machine is too small.** T8 measures first. Way out: a bigger machine, or the web app elsewhere (ADR 0013).
-- **One machine holds the service-role key.** Root there can read everything. Hence few open ports, updates, encrypted secrets, no
-  other use of the machine. If it is broken into: change every secret of rule 11 first.
-- **A migration breaks the running version.** Rule 22, criterion 14, and a dump before.
-- **A stuck workflow after a release.** Saved histories catch it in CI. If it happens anyway: release the old bridge if rule 28 allows it,
+- **Raw mode is turned off by mistake.** Then every container has every secret, and all of them share a network. `docs/release.md` checks it after
+  each change of the application's settings.
+- **One server holds the service-role key.** Root there, or a sign-in to Coolify, can read everything. Hence few open ports, updates, two-factor
+  sign-in, no other use of the server. If it is broken into: change every secret of rule 11 first.
+- **The server is too small.** T8 measures. Way out: a bigger server, or the web app elsewhere (ADR 0013).
+- **Oracle takes the free server back.** It may when, for 7 days, CPU, network and memory are all under 20%
+  (https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm, read 2027-01-02). 20% of the memory is 2.4 GB, and
+  this stack with Coolify may stay near that. Nothing that matters is only there.
+- **A migration breaks the running version.** Rule 22, criterion 14, and a backup before.
+- **A stuck workflow after a release.** Saved histories catch it in CI. If it happens anyway: release the old version if rule 28 allows it,
   otherwise add `patched()` and release again. The database still has every decision.
 - **512 history shards may be heavy for a small Postgres.** T5 measures it before any real data exists, because it cannot change later.
-- **The release workflow is powerful.** Only by hand, only from `main`, secrets per step, SSH key limited to one script.
-- **Free plans change.** ADR 0013 has the numbers and the date. Other limits for issue #22, read 2027-01-01: Upstash Redis free has 500,000
-  commands a month and 250 MB (https://upstash.com/pricing/redis), not needed with Redis in the cluster; Grafana Cloud
-  free has 10,000 series, 50 GB logs, 50 GB traces, 14 days (https://grafana.com/pricing/).
-- **Undoing this spec:** delete the cluster. The app in Supabase is untouched, and local development works as before.
+- **A read-only file system was not tried** with Temporal, Postgres and Redis. T5 does. If one refuses, it loses that line, not its network.
+- **An organization named "Healthz"** would get the address `/healthz` and not see its start page. The name should join the reserved ones
+  (`reserved_org_slugs()`) with the next migration.
+- **Free plans change.** ADR 0013 and 0014 have the numbers and the dates.
+- **Undoing this spec:** delete the application in Coolify and its volume. Supabase is untouched, and local development works as before.

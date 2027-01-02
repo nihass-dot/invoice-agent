@@ -30,7 +30,7 @@ export default defineConfig({
       command:
         'sh -c \'if [ -x .venv/bin/python ]; then PY=.venv/bin/python; else PY=python3; fi; exec "$PY" -m uvicorn --factory agent_service.main:create_app --host 127.0.0.1 --port 8787\'',
       cwd: "./services/agents",
-      env: { AGENT_SERVICE_TOKEN: AGENT_TEST_TOKEN, EXTRACTION_PROVIDER: "fake", EXTRACTION_FAKE_MARKERS: "1" },
+      env: { AGENT_SERVICE_TOKEN: AGENT_TEST_TOKEN, EXTRACTION_PROVIDER: "fake", EXTRACTION_FAKE_MARKERS: "1", AGENT_MAX_PER_MINUTE: "600" },
       url: "http://127.0.0.1:8787/healthz",
       // Never reuse: /healthz is open, so a stray agent with another token or provider would look healthy and fail
       // every extraction test with a confusing cause. A busy port fails loudly instead.

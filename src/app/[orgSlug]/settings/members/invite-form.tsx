@@ -68,7 +68,7 @@ export function InviteForm({
       </form>
 
       {state.status === "error" && !pending && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm text-danger">
           {state.message}
         </p>
       )}

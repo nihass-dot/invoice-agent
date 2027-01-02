@@ -57,14 +57,14 @@ isOneToOne: false
                   ]
                 },"approval_runs": {
                   Row: {
-                    "auto_approve_enabled": boolean,"auto_approve_max_minor": number,"created_at": string,"currency": string,"finished_at": string | null,"id": string,"invoice_id": string,"min_confidence": number,"n": number,"org_id": string,"outcome": string | null,"reason": string | null,"reopen_reason": string | null,"reopened": boolean,"rules_decided_at": string | null,"rules_decision": string | null,"rules_extraction_id": string | null,"rules_reasons": (string)[] | null,"rules_version": string | null,"sla_hours": number,"started_at": string | null,"status": Database["public"]['Enums']["approval_run_status"],"workflow_id": string,"note_failed_readings": undefined | null
+                    "auto_approve_daily_max_minor": number,"auto_approve_enabled": boolean,"auto_approve_max_minor": number,"created_at": string,"currency": string,"finished_at": string | null,"id": string,"invoice_id": string,"min_confidence": number,"n": number,"org_id": string,"outcome": string | null,"reason": string | null,"reopen_reason": string | null,"reopened": boolean,"rules_decided_at": string | null,"rules_decision": string | null,"rules_extraction_id": string | null,"rules_reasons": (string)[] | null,"rules_version": string | null,"sla_hours": number,"started_at": string | null,"status": Database["public"]['Enums']["approval_run_status"],"workflow_id": string,"note_failed_readings": undefined | null
                   }
                   ComputedFields: "note_failed_readings"
                   Insert: {
-                    "auto_approve_enabled": boolean,"auto_approve_max_minor": number,"created_at"?: string,"currency": string,"finished_at"?: string | null,"id"?: string,"invoice_id": string,"min_confidence": number,"n": number,"org_id": string,"outcome"?: string | null,"reason"?: string | null,"reopen_reason"?: string | null,"reopened"?: boolean,"rules_decided_at"?: string | null,"rules_decision"?: string | null,"rules_extraction_id"?: string | null,"rules_reasons"?: (string)[] | null,"rules_version"?: string | null,"sla_hours": number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["approval_run_status"],"workflow_id"?: never
+                    "auto_approve_daily_max_minor"?: number,"auto_approve_enabled": boolean,"auto_approve_max_minor": number,"created_at"?: string,"currency": string,"finished_at"?: string | null,"id"?: string,"invoice_id": string,"min_confidence": number,"n": number,"org_id": string,"outcome"?: string | null,"reason"?: string | null,"reopen_reason"?: string | null,"reopened"?: boolean,"rules_decided_at"?: string | null,"rules_decision"?: string | null,"rules_extraction_id"?: string | null,"rules_reasons"?: (string)[] | null,"rules_version"?: string | null,"sla_hours": number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["approval_run_status"],"workflow_id"?: never
                   }
                   Update: {
-                    "auto_approve_enabled"?: boolean,"auto_approve_max_minor"?: number,"created_at"?: string,"currency"?: string,"finished_at"?: string | null,"id"?: string,"invoice_id"?: string,"min_confidence"?: number,"n"?: number,"org_id"?: string,"outcome"?: string | null,"reason"?: string | null,"reopen_reason"?: string | null,"reopened"?: boolean,"rules_decided_at"?: string | null,"rules_decision"?: string | null,"rules_extraction_id"?: string | null,"rules_reasons"?: (string)[] | null,"rules_version"?: string | null,"sla_hours"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["approval_run_status"],"workflow_id"?: never
+                    "auto_approve_daily_max_minor"?: number,"auto_approve_enabled"?: boolean,"auto_approve_max_minor"?: number,"created_at"?: string,"currency"?: string,"finished_at"?: string | null,"id"?: string,"invoice_id"?: string,"min_confidence"?: number,"n"?: number,"org_id"?: string,"outcome"?: string | null,"reason"?: string | null,"reopen_reason"?: string | null,"reopened"?: boolean,"rules_decided_at"?: string | null,"rules_decision"?: string | null,"rules_extraction_id"?: string | null,"rules_reasons"?: (string)[] | null,"rules_version"?: string | null,"sla_hours"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["approval_run_status"],"workflow_id"?: never
                   }
                   Relationships: [
                     {
@@ -89,14 +89,14 @@ isOneToOne: false
                   ]
                 },"approval_settings": {
                   Row: {
-                    "auto_approve_enabled": boolean,"auto_approve_max_minor": number,"currency": string,"min_confidence": number,"org_id": string,"sla_hours": number,"updated_at": string,"updated_by": string | null
+                    "auto_approve_daily_max_minor": number,"auto_approve_enabled": boolean,"auto_approve_max_minor": number,"currency": string,"min_confidence": number,"org_id": string,"sla_hours": number,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "auto_approve_enabled"?: boolean,"auto_approve_max_minor"?: number,"currency"?: string,"min_confidence"?: number,"org_id": string,"sla_hours"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "auto_approve_daily_max_minor"?: number,"auto_approve_enabled"?: boolean,"auto_approve_max_minor"?: number,"currency"?: string,"min_confidence"?: number,"org_id": string,"sla_hours"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "auto_approve_enabled"?: boolean,"auto_approve_max_minor"?: number,"currency"?: string,"min_confidence"?: number,"org_id"?: string,"sla_hours"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "auto_approve_daily_max_minor"?: number,"auto_approve_enabled"?: boolean,"auto_approve_max_minor"?: number,"currency"?: string,"min_confidence"?: number,"org_id"?: string,"sla_hours"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -187,14 +187,14 @@ isOneToOne: false
                   ]
                 },"invoice_extractions": {
                   Row: {
-                    "approval_run_id": string | null,"attempt": string | null,"confidence": Json | null,"currency": string | null,"due_date": string | null,"duration_ms": number | null,"error_code": string | null,"error_detail": string | null,"finished_at": string | null,"id": string,"input_tokens": number | null,"invoice_date": string | null,"invoice_id": string,"invoice_number": string | null,"model": string | null,"org_id": string,"output_tokens": number | null,"overall_confidence": number | null,"problems": (string)[] | null,"prompt_version": string | null,"provider": string | null,"recorded_by": string,"requested_by": string | null,"started_at": string,"status": Database["public"]['Enums']["extraction_status"],"tax_minor": number | null,"total_minor": number | null,"used_vision": boolean | null,"vendor_name": string | null
+                    "approval_run_id": string | null,"attempt": string | null,"confidence": Json | null,"corrected_from": string | null,"currency": string | null,"due_date": string | null,"duration_ms": number | null,"error_code": string | null,"error_detail": string | null,"finished_at": string | null,"id": string,"input_tokens": number | null,"invoice_date": string | null,"invoice_id": string,"invoice_number": string | null,"model": string | null,"org_id": string,"output_tokens": number | null,"overall_confidence": number | null,"problems": (string)[] | null,"prompt_version": string | null,"provider": string | null,"recorded_by": string,"requested_by": string | null,"started_at": string,"status": Database["public"]['Enums']["extraction_status"],"tax_minor": number | null,"total_minor": number | null,"used_vision": boolean | null,"vendor_name": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "approval_run_id"?: string | null,"attempt"?: string | null,"confidence"?: Json | null,"currency"?: string | null,"due_date"?: string | null,"duration_ms"?: number | null,"error_code"?: string | null,"error_detail"?: string | null,"finished_at"?: string | null,"id"?: string,"input_tokens"?: number | null,"invoice_date"?: string | null,"invoice_id": string,"invoice_number"?: string | null,"model"?: string | null,"org_id": string,"output_tokens"?: number | null,"overall_confidence"?: number | null,"problems"?: (string)[] | null,"prompt_version"?: string | null,"provider"?: string | null,"recorded_by"?: string,"requested_by"?: string | null,"started_at"?: string,"status"?: Database["public"]['Enums']["extraction_status"],"tax_minor"?: number | null,"total_minor"?: number | null,"used_vision"?: boolean | null,"vendor_name"?: string | null
+                    "approval_run_id"?: string | null,"attempt"?: string | null,"confidence"?: Json | null,"corrected_from"?: string | null,"currency"?: string | null,"due_date"?: string | null,"duration_ms"?: number | null,"error_code"?: string | null,"error_detail"?: string | null,"finished_at"?: string | null,"id"?: string,"input_tokens"?: number | null,"invoice_date"?: string | null,"invoice_id": string,"invoice_number"?: string | null,"model"?: string | null,"org_id": string,"output_tokens"?: number | null,"overall_confidence"?: number | null,"problems"?: (string)[] | null,"prompt_version"?: string | null,"provider"?: string | null,"recorded_by"?: string,"requested_by"?: string | null,"started_at"?: string,"status"?: Database["public"]['Enums']["extraction_status"],"tax_minor"?: number | null,"total_minor"?: number | null,"used_vision"?: boolean | null,"vendor_name"?: string | null
                   }
                   Update: {
-                    "approval_run_id"?: string | null,"attempt"?: string | null,"confidence"?: Json | null,"currency"?: string | null,"due_date"?: string | null,"duration_ms"?: number | null,"error_code"?: string | null,"error_detail"?: string | null,"finished_at"?: string | null,"id"?: string,"input_tokens"?: number | null,"invoice_date"?: string | null,"invoice_id"?: string,"invoice_number"?: string | null,"model"?: string | null,"org_id"?: string,"output_tokens"?: number | null,"overall_confidence"?: number | null,"problems"?: (string)[] | null,"prompt_version"?: string | null,"provider"?: string | null,"recorded_by"?: string,"requested_by"?: string | null,"started_at"?: string,"status"?: Database["public"]['Enums']["extraction_status"],"tax_minor"?: number | null,"total_minor"?: number | null,"used_vision"?: boolean | null,"vendor_name"?: string | null
+                    "approval_run_id"?: string | null,"attempt"?: string | null,"confidence"?: Json | null,"corrected_from"?: string | null,"currency"?: string | null,"due_date"?: string | null,"duration_ms"?: number | null,"error_code"?: string | null,"error_detail"?: string | null,"finished_at"?: string | null,"id"?: string,"input_tokens"?: number | null,"invoice_date"?: string | null,"invoice_id"?: string,"invoice_number"?: string | null,"model"?: string | null,"org_id"?: string,"output_tokens"?: number | null,"overall_confidence"?: number | null,"problems"?: (string)[] | null,"prompt_version"?: string | null,"provider"?: string | null,"recorded_by"?: string,"requested_by"?: string | null,"started_at"?: string,"status"?: Database["public"]['Enums']["extraction_status"],"tax_minor"?: number | null,"total_minor"?: number | null,"used_vision"?: boolean | null,"vendor_name"?: string | null
                   }
                   Relationships: [
                     {
@@ -203,6 +203,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "approval_runs"
       referencedColumns: ["id","invoice_id","org_id"]
+    },{
+      foreignKeyName: "invoice_extractions_corrected_from_fkey"
+      columns: ["corrected_from","invoice_id"]
+isOneToOne: false
+      referencedRelation: "invoice_extractions"
+      referencedColumns: ["id","invoice_id"]
     },{
       foreignKeyName: "invoice_extractions_invoice_id_fkey"
       columns: ["invoice_id"]
@@ -317,6 +323,52 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"reminder_emails": {
+                  Row: {
+                    "attempts": number,"available_at": string,"created_at": string,"finished_at": string | null,"id": string,"org_id": string,"outcome": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"available_at"?: string,"created_at"?: string,"finished_at"?: string | null,"id"?: string,"org_id": string,"outcome"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "attempts"?: number,"available_at"?: string,"created_at"?: string,"finished_at"?: string | null,"id"?: string,"org_id"?: string,"outcome"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reminder_emails_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"reminder_tasks": {
+                  Row: {
+                    "email_id": string,"kind": string,"org_id": string,"task_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "email_id": string,"kind": string,"org_id": string,"task_id": string,"user_id": string
+                  }
+                  Update: {
+                    "email_id"?: string,"kind"?: string,"org_id"?: string,"task_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reminder_tasks_email_id_org_id_user_id_fkey"
+      columns: ["email_id","org_id","user_id"]
+isOneToOne: false
+      referencedRelation: "reminder_emails"
+      referencedColumns: ["id","org_id","user_id"]
+    },{
+      foreignKeyName: "reminder_tasks_task_id_fkey"
+      columns: ["task_id"]
+isOneToOne: false
+      referencedRelation: "approval_tasks"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"workflow_outbox": {
                   Row: {
                     "attempts": number,"available_at": string,"created_at": string,"dedupe_key": string,"delivered_at": string | null,"first_claimed_at": string | null,"id": string,"invoice_id": string,"kind": string,"last_error_code": string | null,"org_id": string,"payload": NonNullable<Json>,"run_id": string
@@ -391,6 +443,12 @@ isOneToOne: false
 "cleanup_release_upload":
 { Args: { "invoice": string,"older_than": string }; Returns: boolean
                            },
+"correct_invoice_values":
+{ Args: { "extraction": string,"new_currency": string,"new_due_date": string,"new_invoice_date": string,"new_invoice_number": string,"new_tax_minor": number,"new_total_minor": number,"new_vendor_name": string,"task": string }; Returns: string
+                           },
+"counted_readings":
+{ Args: { "invoice": string }; Returns: number
+                           },
 "create_invitation":
 { Args: { "hash": string,"invite_email": string,"invite_role": Database["public"]['Enums']["org_role"],"org": string }; Returns: {
               "inv_email": string,"inv_expires_at": string,"inv_id": string,"inv_role": Database["public"]['Enums']["org_role"]
@@ -432,7 +490,7 @@ isOneToOne: false
                            },
 "get_approval_settings":
 { Args: { "org": string }; Returns: {
-              "auto_approve_enabled": boolean,"auto_approve_max_minor": number,"currency": string,"min_confidence": number,"sla_hours": number,"updated_at": string
+              "auto_approve_daily_max_minor": number,"auto_approve_enabled": boolean,"auto_approve_max_minor": number,"currency": string,"min_confidence": number,"sla_hours": number,"updated_at": string
             }[]
                            },
 "get_invoice":
@@ -449,6 +507,9 @@ isOneToOne: false
 "invoice_path_org":
 { Args: { "object_name": string }; Returns: string
                            },
+"is_correction":
+{ Args: { "extraction": string }; Returns: boolean
+                           },
 "is_org_member":
 { Args: { "org": string }; Returns: boolean
                            },
@@ -462,6 +523,7 @@ isOneToOne: false
               "approval_run_id": string | null,
 "attempt": string | null,
 "confidence": Json | null,
+"corrected_from": string | null,
 "currency": string | null,
 "due_date": string | null,
 "duration_ms": number | null,
@@ -512,7 +574,8 @@ isOneToOne: false
                            },
 "lock_approval_run":
 { Args: { "invoice": string,"run": string }; Returns: {
-              "auto_approve_enabled": boolean,
+              "auto_approve_daily_max_minor": number,
+"auto_approve_enabled": boolean,
 "auto_approve_max_minor": number,
 "created_at": string,
 "currency": string,
@@ -551,8 +614,16 @@ isOneToOne: false
 "org_role_of":
 { Args: { "org": string }; Returns: Database["public"]['Enums']["org_role"]
                            },
+"readings_today":
+{ Args: { "org": string }; Returns: number
+                           },
 "record_extraction":
 { Args: { "extracted_currency": string,"extracted_due_date": string,"extracted_invoice_date": string,"extracted_invoice_number": string,"extracted_tax_minor": number,"extracted_total_minor": number,"extracted_vendor_name": string,"field_confidence": Json,"result_confidence": number,"result_problems": (string)[],"run": string,"tokens_in": number,"tokens_out": number,"took_ms": number,"used_model": string,"used_prompt_version": string,"used_provider": string,"vision": boolean }; Returns: undefined
+                           },
+"reminder_candidates":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "due_at": string,"kind": string,"org_id": string,"task_id": string,"user_id": string
+            }[]
                            },
 "reopen_invoice":
 { Args: { "invoice": string,"reason"?: string }; Returns: string
@@ -569,7 +640,7 @@ isOneToOne: false
             }[]
                            },
 "update_approval_settings":
-{ Args: { "new_auto_approve_enabled": boolean,"new_auto_approve_max_minor": number,"new_currency": string,"new_min_confidence": number,"new_sla_hours": number,"org": string }; Returns: undefined
+{ Args: { "new_auto_approve_daily_max_minor"?: number,"new_auto_approve_enabled": boolean,"new_auto_approve_max_minor": number,"new_currency": string,"new_min_confidence": number,"new_sla_hours": number,"org": string }; Returns: undefined
                            },
 "valid_audit_detail":
 { Args: { "detail": Json }; Returns: boolean
@@ -588,6 +659,11 @@ isOneToOne: false
 "wf_claim_outbox":
 { Args: { "batch"?: number }; Returns: {
               "attempts": number,"decision_id": string,"invoice_id": string,"kind": string,"org_id": string,"outbox_id": string,"run_id": string,"workflow_id": string
+            }[]
+                           },
+"wf_claim_reminders":
+{ Args: { "batch"?: number,"daily_cap"?: number }; Returns: {
+              "email_id": string,"organization_name": string,"organization_slug": string,"overdue": number,"recipient": string,"waiting": number
             }[]
                            },
 "wf_create_task":
@@ -617,6 +693,9 @@ isOneToOne: false
                            },
 "wf_mark_delivered":
 { Args: { "error"?: string,"outbox": string }; Returns: undefined
+                           },
+"wf_mark_reminder":
+{ Args: { "email": string,"result": string }; Returns: undefined
                            },
 "wf_note":
 { Args: { "code"?: string,"invoice": string,"run": string,"what": string }; Returns: undefined

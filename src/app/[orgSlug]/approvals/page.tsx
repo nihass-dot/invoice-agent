@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Approvals" };
 export default function ApprovalsPage({ params, searchParams }: PageProps<"/[orgSlug]/approvals">) {
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-6 py-12">
-      <h1 className="text-4xl font-bold tracking-tight">Approvals</h1>
+      <h1 className="page-title">Approvals</h1>
       <Suspense fallback={<p className="text-muted">Loading...</p>}>
         <Queue params={params} searchParams={searchParams} />
       </Suspense>
@@ -72,7 +72,10 @@ async function Queue({ params, searchParams }: Pick<PageProps<"/[orgSlug]/approv
                       </Link>
                       {task.vendorName === null && <span className="block text-muted">Vendor not found</span>}
                     </td>
-                    <td className="py-2 pr-4">{formatMoney(task.totalMinor, task.currency) ?? <span className="text-muted">Not found</span>}</td>
+                    <td className="py-2 pr-4">
+                      {formatMoney(task.totalMinor, task.currency) ?? <span className="text-muted">Not found</span>}
+                      {task.corrected && <span className="block text-muted">Corrected by a person</span>}
+                    </td>
                     <td className="py-2 pr-4">{formatUploadedAt(task.dueAt)}</td>
                     <td className="py-2 pr-4">
                       <UrgencyBadge urgency={task.urgency} />

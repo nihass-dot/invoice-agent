@@ -143,9 +143,26 @@ describe("project guardrails", () => {
     expect(readFileSync(join(process.cwd(), ".env.example"), "utf8")).not.toMatch(/AGENT_SERVICE_/);
   });
 
-  it("reads the server-only settings only for the limits store", () => {
-    const others = appCode.filter((file) => !["src/lib/env.ts", "src/features/limits/store.ts"].includes(rel(file)));
-    expect(offenders(others, /getServerEnv|REDIS_URL/)).toEqual([]);
+  it("reads the server-only settings only for the limits store and to check them", () => {
+    const others = appCode.filter((file) => !["src/lib/env.ts", "src/features/limits/store.ts", "src/app/healthz/route.ts"].includes(rel(file)));
+    expect(offenders(others, /getServerEnv|REDIS_URL|CLIENT_ADDRESS_HEADER/)).toEqual([]);
+  });
+
+  it("keeps the interface quiet: no heavy headings, pulsing, bouncing or catch-all transitions (spec 010 rule 11)", () => {
+    // The sheet that the landing page folds is a picture of a printed invoice.
+    const screens = appCode.filter((file) => rel(file).startsWith("src/app/") && rel(file) !== "src/app/landing/fold-invoice.tsx");
+    expect(offenders(screens, /font-(bold|extrabold|black)|animate-(pulse|ping|bounce)|transition-all|type: "spring"/)).toEqual([]);
+  });
+
+  it("lets no organization take the name of a page", () => {
+    const pages = readdirSync(join(SRC, "app")).filter((name) => {
+      const folder = join(SRC, "app", name);
+      return !name.startsWith("[") && statSync(folder).isDirectory() && walk(folder).some((file) => /[\\/](page|route)\.tsx?$/.test(file));
+    });
+    const migrations = join(process.cwd(), "supabase", "migrations");
+    const definitions = readdirSync(migrations).sort().map((name) => readFileSync(join(migrations, name), "utf8")).filter((sql) => sql.includes("function public.reserved_org_slugs()\nreturns") || sql.includes("function public.reserved_org_slugs()\r\nreturns"));
+    expect(pages).toContain("healthz");
+    expect(pages.filter((page) => !definitions.at(-1)!.includes(`'${page}'`))).toEqual([]);
   });
 
   it("keeps browser code away from the repo and the server environment", () => {
@@ -215,9 +232,10 @@ describe("project guardrails", () => {
     });
 
     it("keeps the provider key's name and the provider's address out of every code and config file outside the agent service", () => {
-      // Documentation may explain them (ADR 0006, the plan, the README). A deployment spec that must put the key in a
-      // secret manifest outside services/agents/ will have to add that one file here, on purpose.
-      const others = tracked.filter((file) => !insideAgent(file) && !file.endsWith(".md") && rel(file) !== "src/test/guardrails.test.ts");
+      // Documentation may explain them (ADR 0006, the plan, the README). The deployment hands the key to the agent by name
+      // (spec 006 rule 11): these files, on purpose, and no others.
+      const allowed = new Set(["src/test/guardrails.test.ts", "src/test/deployment.test.ts", "deploy/compose.yaml", "deploy/compose.local.yaml", "deploy/.env.example", "deploy/local.ts"]);
+      const others = tracked.filter((file) => !insideAgent(file) && !file.endsWith(".md") && !allowed.has(rel(file)));
       expect(offenders(others, /PROVIDER_API_KEY|generativelanguage\.googleapis\.com|x-goog-api-key/i)).toEqual([]);
     });
 
@@ -306,6 +324,11 @@ describe("project guardrails", () => {
         "services/bridge/test/flow.ts",
         "e2e/helpers/engine.ts",
         "src/test/guardrails.test.ts",
+        // Spec 006 rule 11: the deployment hands it to the bridge, by name only.
+        "src/test/deployment.test.ts",
+        "deploy/compose.yaml",
+        "deploy/local.ts",
+        "deploy/check-images.sh",
         ".github/workflows/cleanup.yml",
         ".github/workflows/ci.yml",
       ]);
@@ -336,6 +359,38 @@ describe("project guardrails", () => {
       const applies = workflow.split("\n").filter((line) => line.includes("--apply") && !line.trim().startsWith("#"));
       expect(applies).toHaveLength(1);
       expect(workflow).toMatch(/if \[ "\$CLEANUP_APPLY" = "true" \]; then\s+node jobs\/cleanup\/run\.ts --apply/);
+    });
+  });
+
+  // Spec 011: the backup holds every customer's data.
+  describe("the backup (spec 011)", () => {
+    const read = (...path: string[]) => readFileSync(join(process.cwd(), ...path), "utf8");
+    const scripts = ["lib.sh", "backup.sh", "restore.sh"].map((name) => ({ name, text: stripHash(read("jobs", "backup", name)) }));
+
+    it("never runs on real data in GitHub Actions, whose logs and artifacts are public", () => {
+      const folder = join(process.cwd(), ".github", "workflows");
+      for (const name of readdirSync(folder)) {
+        const workflow = stripHash(readFileSync(join(folder, name), "utf8"));
+        expect(workflow, name).not.toMatch(/secrets\.(BACKUP|PG|RCLONE|SUPABASE_S3)|pg_dump|supabase db dump/);
+        for (const line of workflow.split(/\r?\n/).filter((text) => text.includes("jobs/backup"))) {
+          expect(line.trim(), name).toMatch(/^run: (shellcheck -x -P SCRIPTDIR jobs\/backup\/|bash \.github\/say-why\.sh bash jobs\/backup\/test\/run\.sh$)|^docker build --tag backup:check jobs\/backup$|^for part in .* backup:jobs\/backup; do$/);
+        }
+      }
+    });
+
+    it("writes only through `say`, never traces, and shows what the tools say only for a database on this computer", () => {
+      for (const { name, text } of scripts) {
+        expect(text, name).not.toMatch(/\bset -[a-z]*x|\becho\b|xtrace/);
+        expect(text.match(/\bprintf\b.*/g)?.filter((line) => !line.includes(">>")) ?? [], name).toEqual(name === "lib.sh" ? ["printf '%s: %s\\n' \"$program\" \"$*\"; }"] : []);
+      }
+      expect(scripts[0].text).toMatch(/BACKUP_SHOW_ERRORS:-\}" = 1 \] && \[\[ "\$\{PGHOST:-\}" =~ \^\(127/);
+    });
+
+    it("downloads its tools by version and checksum", () => {
+      const image = read("jobs", "backup", "Dockerfile");
+      expect(image.match(/^FROM \S+@sha256:[0-9a-f]{64}/gm)).toHaveLength(2);
+      expect(image.match(/_sum=[0-9a-f]{64}/g)).toHaveLength(4);
+      expect(image.match(/sha256sum --check/g)).toHaveLength(2);
     });
   });
 
@@ -406,7 +461,14 @@ describe("project guardrails", () => {
 
     it("calls the agent only in agent.ts", () => {
       expect(using(/authorization|extract-invoice/i)).toEqual(["agent.ts"]);
-      expect(using(/\bfetch\b/)).toEqual(["agent.ts", "db.ts", "ping.ts"]); // ping.ts sends nothing
+      expect(using(/\bfetch\b/)).toEqual(["agent.ts", "db.ts", "mail.ts", "ping.ts"]); // ping.ts sends nothing
+    });
+
+    it("knows the mail provider only in mail.ts, and gives an email nothing that was read from an invoice", () => {
+      expect(using(/brevo\.com|api-key/)).toEqual(["mail.ts"]);
+      const given = code("db.ts").split("wf_claim_reminders: z.array(")[1].split("}),")[0];
+      expect([...given.matchAll(/^\s+(\w+): /gm)].map((match) => match[1])).toEqual(["email_id", "recipient", "organization_name", "organization_slug", "waiting", "overdue"]);
+      expect(code("reminders.ts")).not.toMatch(/vendor|amount|total|file_?name|currency/i);
     });
 
     it("refuses redirects, caches nothing and bounds the call to the agent in time", () => {

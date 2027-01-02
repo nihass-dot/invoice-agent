@@ -11,6 +11,18 @@ export const LIMITS: Record<LimitedAction, { user: Window; org: Window }> = {
   extraction: { user: { max: 5, windowMs: 60_000 }, org: { max: 20, windowMs: 60_000 } },
 };
 
+export type SignInAction = "sign_in_email" | "sign_in_code";
+
+/**
+ * Sign-in has no person or organization yet, so it counts per email address and, when it is known, per visitor address.
+ * `client` stays below the 30 requests per 5 minutes that Supabase allows our server's one address by default, so that
+ * one visitor cannot use up everybody's sign-ins.
+ */
+export const SIGN_IN_LIMITS: Record<SignInAction, { client: Window; email: Window }> = {
+  sign_in_email: { client: { max: 10, windowMs: 5 * 60_000 }, email: { max: 5, windowMs: 15 * 60_000 } },
+  sign_in_code: { client: { max: 15, windowMs: 5 * 60_000 }, email: { max: 10, windowMs: 15 * 60_000 } },
+};
+
 /** A repeated submission with the same key within this time gets the first answer (10 minutes). */
 export const IDEMPOTENCY_TTL_MS = 10 * 60_000;
 

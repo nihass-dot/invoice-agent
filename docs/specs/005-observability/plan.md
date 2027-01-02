@@ -89,7 +89,7 @@ Looked at and not chosen:
 - **Docs in the same changes:** `dev-setup.md`, `architecture.md`, `.env.example`, the services' READMEs, `progress.md`.
 
 ## Local collector
-Spec 006 uses the same image in the cluster. Here it runs in Docker Compose, because that needs no cluster.
+Spec 006 uses the same image on the server.
 
 `ops/telemetry/compose.yaml`:
 ```yaml
@@ -152,11 +152,11 @@ them as in `docs/dev-setup.md`, and upload an invoice. All spans of the upload s
 4. Passes if the trace id, both spans and the allowed field are there, and the marker and the address are not. Prints
    `telemetry smoke test: passed`. Otherwise it says what was missing or leaked and exits with 1.
 
-## In the cluster (for spec 006)
-- Same image and `collector.grafana.yaml`. Port 4318 inside the cluster only. Health: `GET /` on port 13133.
+## On the server (for spec 006)
+- Same image and `collector.grafana.yaml`. Port 4318 on a private network only. Health: `GET /` on port 13133.
 - Two secrets, for the collector only: `GRAFANA_OTLP_ENDPOINT`, `GRAFANA_OTLP_AUTH`. The values come from the "OpenTelemetry" tile of the Grafana stack
   (https://grafana.com/docs/grafana-cloud/send-data/otlp/send-data-otlp/).
-- The `memory_limiter` above fits the 256 Mi limit in spec 006's draft. If the collector is not deployed, leave `TELEMETRY_URL` unset.
+- The `memory_limiter` above fits the 256 MB limit in spec 006. If the collector is not deployed, leave `TELEMETRY_URL` unset.
 
 ## How much we send
 Estimates, not measured; T7 measures them.

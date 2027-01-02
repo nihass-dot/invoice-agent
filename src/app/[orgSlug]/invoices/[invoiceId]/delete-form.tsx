@@ -49,7 +49,7 @@ export function DeleteForm({ orgSlug, invoiceId }: { orgSlug: string; invoiceId:
         This permanently deletes the invoice and its file. The same file can be uploaded again afterwards.
       </p>
       {state.status === "error" && state !== seen && !pending && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400" data-testid="delete-error">
+        <p role="alert" className="text-sm text-danger" data-testid="delete-error">
           {state.message}
         </p>
       )}

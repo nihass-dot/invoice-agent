@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { goodAnswer } from "./helpers.ts";
-import { AGENT_TIMEOUT_MS, createAgentClient, type AgentCall } from "../src/agent.ts";
+import { AGENT_FULL, AGENT_TIMEOUT_MS, createAgentClient, type AgentCall } from "../src/agent.ts";
 
 const URL = "http://agent.internal:8001";
 const TOKEN = "s3cr3t-".padEnd(40, "x");
@@ -109,6 +109,11 @@ describe("a refusal", () => {
   ])("returns only the code of a %i %s", async (status, code) => {
     const { client } = clientWith(() => json({ error: { code, detail: "fixed" } }, status));
     expect(await client.extract(CALL)).toEqual({ ok: false, code });
+  });
+
+  it("tells the agent's own limit from the provider's: nothing was read, so it is no failed reading", async () => {
+    const { client } = clientWith(() => json({ error: { code: "provider_quota", detail: "rate_limit" } }, 429));
+    expect(await client.extract(CALL)).toEqual({ ok: false, code: AGENT_FULL });
   });
 
   it("never returns the refusal's detail or any other text from the response", async () => {

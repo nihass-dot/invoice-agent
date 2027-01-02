@@ -17,7 +17,7 @@ insert into public.organizations (id, name, slug, created_by)
 select pg_temp.org(n), 'Workflow ' || n, 'workflow-' || n, pg_temp.u(case n when 1 then 'o' else 'z' end) from generate_series(1, 4) n;
 insert into public.memberships (org_id, user_id, role) values
   (pg_temp.org(1), pg_temp.u('o'), 'owner'), (pg_temp.org(1), pg_temp.u('p'), 'approver'), (pg_temp.org(1), pg_temp.u('m'), 'member'), (pg_temp.org(2), pg_temp.u('z'), 'owner');
-insert into public.approval_settings (org_id, auto_approve_enabled, auto_approve_max_minor, sla_hours) values (pg_temp.org(1), true, 10000, 10);
+insert into public.approval_settings (org_id, auto_approve_enabled, auto_approve_max_minor, auto_approve_daily_max_minor, sla_hours) values (pg_temp.org(1), true, 10000, 1000000, 10);
 -- Rows of anything else in this database must not be claimed here.
 update public.workflow_outbox set delivered_at = now() where delivered_at is null;
 
@@ -97,7 +97,7 @@ $$;
 -- Who may call them --------------------------------------------------------------------------------------------------
 select set_eq($$select proname::text from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^wf_'$$,
   array['wf_claim_outbox', 'wf_mark_delivered', 'wf_start_run', 'wf_run_state', 'wf_start_extraction', 'wf_record_extraction', 'wf_fail_extraction', 'wf_evaluate_rules',
-        'wf_create_task', 'wf_escalate', 'wf_expire', 'wf_ledger', 'wf_finalize', 'wf_note', 'wf_active_runs'], 'the worker has these functions and no others');
+        'wf_create_task', 'wf_escalate', 'wf_expire', 'wf_ledger', 'wf_finalize', 'wf_note', 'wf_active_runs', 'wf_claim_reminders', 'wf_mark_reminder'], 'the worker has these functions and no others');
 select is_empty($$select p.proname, r from pg_proc p, unnest(array['anon', 'authenticated']) r where p.pronamespace = 'public'::regnamespace
     and (p.proname ~ '^wf_' or p.proname in ('lock_approval_run', 'newest_result', 'write_ledger_entry', 'note_failed_readings')) and has_function_privilege(r, p.oid, 'execute')$$, 'nobody signed in, or signed out, can call any of them');
 select is_empty($$select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '^wf_' and not has_function_privilege('service_role', p.oid, 'execute')$$, 'the service role can');

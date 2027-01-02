@@ -1,4 +1,4 @@
-import { formatDuration, latestResult } from "@/features/extractions/format";
+import { formatDuration, isCorrection, latestResult } from "@/features/extractions/format";
 import type { ExtractionRun } from "@/features/extractions/service";
 
 /**
@@ -6,7 +6,8 @@ import type { ExtractionRun } from "@/features/extractions/service";
  * without JavaScript. The provider and model names come from the agent: shown as plain text.
  */
 export function TechnicalDetails({ sha256, runs }: { sha256: string; runs: ExtractionRun[] }) {
-  const latest = latestResult(runs);
+  // A correction was not read by any model.
+  const latest = latestResult(runs.filter((run) => !isCorrection(run)));
   const duration = latest && formatDuration(latest.durationMs);
   return (
     <details className="card text-sm" data-testid="technical-details">

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <body style="margin: 0; padding: 24px; background: #ffffff; color: #11241c; font-family: Arial, sans-serif; font-size: 16px; line-height: 1.5">
+    <h1 style="margin: 0 0 16px; font-size: 22px">Sign in to Approval Desk</h1>
+    <p style="margin: 0 0 8px">Type this code on the page where you asked for it:</p>
+    <p style="margin: 0 0 24px; font-family: Consolas, Menlo, monospace; font-size: 28px; font-weight: bold; letter-spacing: 4px">{{ .Token }}</p>
+    <p style="margin: 0 0 24px">
+      Or open
+      <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;redirect_to={{ .RedirectTo }}" style="color: #0a6644">this sign-in link</a>
+      and press "Sign in". It works on any device.
+    </p>
+    <p style="margin: 0; color: #4b6056; font-size: 14px">
+      The code and the link work once, for 15 minutes. Do not give the code to anyone. If you did not ask to sign in, ignore this
+      email.
+    </p>
+  </body>
+</html>

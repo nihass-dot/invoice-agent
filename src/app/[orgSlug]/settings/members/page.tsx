@@ -25,7 +25,7 @@ export const metadata: Metadata = { title: "Members" };
 export default function MembersPage({ params }: PageProps<"/[orgSlug]/settings/members">) {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-6 py-12">
-      <h1 className="text-3xl font-semibold tracking-tight">Members</h1>
+      <h1 className="page-title">Members</h1>
       <Suspense fallback={<p className="text-muted">Loading...</p>}>
         <Invitations params={params} />
       </Suspense>

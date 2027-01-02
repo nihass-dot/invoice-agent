@@ -1,0 +1,12 @@
+# The web app's image (Dockerfile). Everything is left out, then only what the build needs is let in, so a new file
+# with a secret in it (an .env, a key) is never sent to the builder by accident.
+*
+!package.json
+!package-lock.json
+!next.config.ts
+!tsconfig.json
+!src
+src/test
+**/*.test.ts
+**/*.test.tsx
+**/.env*

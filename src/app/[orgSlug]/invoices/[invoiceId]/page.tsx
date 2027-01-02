@@ -59,7 +59,7 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
         All invoices
       </Link>
       {/* An untrusted file name, shown as plain text. */}
-      <h1 className="text-4xl font-bold tracking-tight wrap-anywhere" data-testid="invoice-name">
+      <h1 className="page-title wrap-anywhere" data-testid="invoice-name">
         {invoice.fileName}
       </h1>
       {/* A plain link to the route handler: it checks access and redirects to a 60-second signed link, so the
@@ -75,7 +75,7 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
       </div>
       {(highlighted || (task && canDecide(membership.role))) && (
         <div
-          className={`flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm ${highlighted ? "border-amber-700" : "border-line"}`}
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm ${highlighted ? "border-foreground" : "border-line"}`}
           data-testid="approval-notice"
           data-state={state}
         >
@@ -99,6 +99,7 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
         orgSlug={membership.org.slug}
         invoiceId={invoice.id}
         runs={runs}
+        timeline={timeline}
         hasApproval={invoice.status !== "uploaded"}
         processing={invoice.status === "processing"}
         waiting={task !== null}

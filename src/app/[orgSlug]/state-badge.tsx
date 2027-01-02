@@ -20,8 +20,8 @@ const DOTS = {
 /** Where an invoice stands, in the same words on every page. */
 export function StateBadge({ state }: { state: InvoiceState }) {
   return (
-    <span className="badge inline-flex items-center gap-1.5 whitespace-nowrap">
-      <StatusIndicator state={DOTS[state]} pulse={false} />
+    <span className="inline-flex items-center gap-2 text-sm whitespace-nowrap">
+      <StatusIndicator state={DOTS[state]} />
       {STATE_LABELS[state]}
     </span>
   );

@@ -92,17 +92,17 @@ export function UploadForm({ orgSlug }: { orgSlug: string }) {
       <div className="flex flex-col gap-1 text-sm">
         {tooLarge && (
           // A new element for each chosen file, so a second large file is announced too.
-          <p key={choices} id={ERROR_ID} role="alert" className="text-red-700 dark:text-red-400" data-testid="upload-error">
+          <p key={choices} id={ERROR_ID} role="alert" className="text-danger" data-testid="upload-error">
             {TOO_LARGE}
           </p>
         )}
         {answer.status === "error" && !pending && (
-          <p id={ERROR_ID} role="alert" className="text-red-700 dark:text-red-400" data-testid="upload-error">
+          <p id={ERROR_ID} role="alert" className="text-danger" data-testid="upload-error">
             {answer.message} <span className="text-muted">The file was cleared from the form.</span>
           </p>
         )}
         {answer.status === "duplicate" && !pending && (
-          <p role="alert" className="text-amber-800 dark:text-amber-300" data-testid="upload-duplicate">
+          <p role="alert" className="text-foreground" data-testid="upload-duplicate">
             {answer.message}{" "}
             {answer.invoiceId && (
               <Link href={`/${orgSlug}/invoices/${answer.invoiceId}`} className="text-link">
@@ -113,7 +113,7 @@ export function UploadForm({ orgSlug }: { orgSlug: string }) {
         )}
         <div role="status">
         {answer.status === "done" && !pending && (
-          <p className="text-green-800 dark:text-green-400" data-testid="upload-done">
+          <p data-testid="upload-done">
             Invoice uploaded.{" "}
             <Link href={`/${orgSlug}/invoices/${answer.invoiceId}`} className="text-link">
               View it

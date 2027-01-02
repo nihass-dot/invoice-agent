@@ -4,15 +4,78 @@ import type { ExtractionRun } from "./service";
 /** How many readings one invoice may have (spec 003 rule 8). */
 export const MAX_COUNTED_RUNS = 3;
 
-/** A run counts towards the invoice's three unless it failed only because the agent was unavailable or out of quota. */
-export function countedRuns(runs: Pick<ExtractionRun, "status" | "errorCode">[]): number {
-  return runs.filter((run) => !(run.status === "failed" && (run.errorCode === "provider_unavailable" || run.errorCode === "provider_quota")))
-    .length;
+/** A correction by a person is kept among the readings, but no model made it. */
+export const isCorrection = (run: Pick<ExtractionRun, "recordedBy">): boolean => run.recordedBy === "person";
+
+/**
+ * A reading counts towards the invoice's three unless it failed only because the agent was unavailable or out of quota.
+ * A correction is not a reading.
+ */
+export function countedRuns(runs: Pick<ExtractionRun, "status" | "errorCode" | "recordedBy">[]): number {
+  const outage = (run: (typeof runs)[number]) =>
+    run.status === "failed" && (run.errorCode === "provider_unavailable" || run.errorCode === "provider_quota");
+  return runs.filter((run) => !isCorrection(run) && !outage(run)).length;
 }
 
-/** The newest reading that gave an answer: a later failed attempt does not hide it. `runs` are newest first. */
-export function latestResult<Run extends Pick<ExtractionRun, "status">>(runs: Run[]): Run | undefined {
-  return runs.find((run) => run.status === "succeeded" || run.status === "needs_review");
+/**
+ * The values that stand: a person's newest correction, or else the newest reading that gave an answer (a later failed
+ * attempt does not hide it). `runs` are newest first. The database's `newest_result` chooses the same way.
+ */
+export function latestResult<Run extends Pick<ExtractionRun, "status" | "recordedBy">>(runs: Run[]): Run | undefined {
+  return runs.find(isCorrection) ?? runs.find((run) => run.status === "succeeded" || run.status === "needs_review");
+}
+
+/** What the model read before people corrected it. Undefined when nothing had been read. */
+export function readingBehind(run: ExtractionRun, runs: ExtractionRun[]): ExtractionRun | undefined {
+  let source: ExtractionRun | undefined = run;
+  while (source && isCorrection(source)) {
+    const from: string | null = source.correctedFrom;
+    source = runs.find((candidate) => candidate.id === from);
+  }
+  return source;
+}
+
+/** The fields of a reading, by their name in the database, in the order they are shown. */
+export const FIELD_LABELS = {
+  vendor_name: "Vendor",
+  invoice_number: "Invoice number",
+  invoice_date: "Invoice date",
+  due_date: "Due date",
+  currency: "Currency",
+  total_minor: "Total",
+  tax_minor: "Tax",
+} as const;
+export type FieldName = keyof typeof FIELD_LABELS;
+export const FIELD_NAMES = Object.keys(FIELD_LABELS) as FieldName[];
+
+/** A field as people read it, or null when there is no value. */
+export function fieldText(run: ExtractionRun, name: FieldName): string | null {
+  switch (name) {
+    case "vendor_name":
+      return run.vendorName;
+    case "invoice_number":
+      return run.invoiceNumber;
+    case "invoice_date":
+      return formatDay(run.invoiceDate);
+    case "due_date":
+      return formatDay(run.dueDate);
+    case "currency":
+      return run.currency;
+    case "total_minor":
+      return formatMoney(run.totalMinor, run.currency);
+    case "tax_minor":
+      return formatMoney(run.taxMinor, run.currency);
+  }
+}
+
+/** What a correction changed, compared with the values it was made from (`before`; undefined when there were none). */
+export function changedFields(run: ExtractionRun, before: ExtractionRun | undefined) {
+  return FIELD_NAMES.map((name) => ({
+    name,
+    label: FIELD_LABELS[name],
+    before: before ? fieldText(before, name) : null,
+    after: fieldText(run, name),
+  })).filter((field) => field.before !== field.after);
 }
 
 /** How many decimals a currency has (yen none, dinar three). Throws for text that is not a currency code. */

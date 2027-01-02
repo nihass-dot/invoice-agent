@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createActivities } from "../src/activities.ts";
-import type { AgentClient, AgentResult } from "../src/agent.ts";
+import { AGENT_FULL, type AgentClient, type AgentResult } from "../src/agent.ts";
 import { StepError } from "../src/errors.ts";
 import { fakeDb, goodAnswer, INVOICE, ORG, READING, REF, RUN, uuid } from "./helpers.ts";
 
@@ -211,6 +211,35 @@ describe("silence", () => {
 });
 
 describe("many readings at once", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("a backlog larger than the agent's limit a minute waits, and every invoice is read without a failed attempt", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const LIMIT = 30;
+    let minute = 0;
+    let taken = 0;
+    const t = setup(ok());
+    t.extract.mockImplementation(async () => {
+      if (Date.now() - minute >= 60_000) [minute, taken] = [Date.now(), 0];
+      return taken++ < LIMIT ? ok() : { ok: false, code: AGENT_FULL };
+    });
+    let waiting = Array.from({ length: 100 }, (_, n) => `${n}:1`);
+    for (let round = 0; waiting.length > 0 && round < 60; round++) {
+      const refused: string[] = [];
+      for (const step of waiting) {
+        await t.steps.readInvoice(REF, step).catch((error: unknown) => {
+          expect(error).toMatchObject({ code: "reader_busy", retryable: true });
+          refused.push(step);
+        });
+      }
+      waiting = refused;
+      vi.advanceTimersByTime(10_000);
+    }
+    expect(waiting).toEqual([]);
+    expect(t.names()).not.toContain("wf_fail_extraction");
+    expect(t.extract.mock.calls.length).toBeLessThan(120); // it does not keep knocking
+  });
+
   it("asks the model for 4 at most, refuses the next for a later try, and takes it when one is done", async () => {
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));

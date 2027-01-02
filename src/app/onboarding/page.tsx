@@ -62,7 +62,7 @@ async function SignedInContent({ searchParams }: { searchParams: PageProps<"/onb
           </ul>
         </section>
       )}
-      <h1 className="text-3xl font-semibold tracking-tight">
+      <h1 className="page-title">
         {organizations.length > 0 ? "Create another organization" : "Create your organization"}
       </h1>
       <p className="text-muted">

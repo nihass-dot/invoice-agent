@@ -20,6 +20,7 @@ export function parseAmount(text: string, currency: string): number | null {
 
 /** The reverse, for the form: 50050 in USD is "500.50". */
 export function amountText(minor: number, currency: string): string {
+  if (minor < 0) return `-${amountText(-minor, currency)}`; // a credit note, as it was read
   const digits = currencyDigits(currency);
   if (digits === 0) return String(minor);
   const text = String(minor).padStart(digits + 1, "0");

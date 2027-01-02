@@ -84,13 +84,13 @@ describe("the demo seed", () => {
 
     const { data, error } = await member.client
       .from("approval_runs")
-      .select("invoice_id, auto_approve_enabled, auto_approve_max_minor, currency")
+      .select("invoice_id, auto_approve_enabled, auto_approve_max_minor, auto_approve_daily_max_minor, currency")
       .eq("org_id", first.org.id);
     expect(error).toBeNull();
     expect(data).toHaveLength(plan.invoices.length);
     for (const { fileName } of plan.invoices) {
       const run = data!.find(({ invoice_id }) => invoice_id === list.rows.find((row) => row.fileName === fileName)!.id);
-      expect(run, fileName).toMatchObject({ auto_approve_enabled: true, auto_approve_max_minor: 150_000, currency: "EUR" });
+      expect(run, fileName).toMatchObject({ auto_approve_enabled: true, auto_approve_max_minor: 150_000, auto_approve_daily_max_minor: 1_500_000, currency: "EUR" });
     }
   });
 });

@@ -10,6 +10,14 @@ export function canEditSettings(role: OrgRole): boolean {
   return role === "admin" || role === "owner";
 }
 
+/**
+ * Who may correct the values of a waiting invoice: who may approve this one. Somebody who may not approve their own upload
+ * may not change its amount either. `correct_invoice_values` checks the same.
+ */
+export function canCorrect(input: { role: OrgRole; isUploader: boolean }): boolean {
+  return canDecide(input.role) && (!input.isUploader || input.role === "owner");
+}
+
 export type ApprovalBlock = "own_invoice" | "missing_total" | "negative_total";
 
 /** Why this person can only reject (rules 9 and 10), or null when they may approve. The database decides again. */

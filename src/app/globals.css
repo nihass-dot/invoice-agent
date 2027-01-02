@@ -69,6 +69,17 @@
     text-wrap: balance;
   }
 
+  /* Figures line up under each other. */
+  td,
+  dd {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* One line weight for every icon. */
+  .lucide {
+    stroke-width: 1.5;
+  }
+
   :focus-visible {
     outline: 2px solid var(--link);
     outline-offset: 2px;
@@ -76,10 +87,14 @@
 }
 
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50 aria-disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,opacity,translate] disabled:opacity-50 aria-disabled:opacity-50;
 }
 
 @layer components {
+  /* Size makes the hierarchy, not weight: nothing on a page is heavier than semibold. */
+  .page-title {
+    @apply text-3xl font-semibold tracking-tight;
+  }
   .btn-primary {
     @apply btn bg-accent font-semibold text-on-accent enabled:active:translate-y-px hover:bg-accent-hover;
   }
@@ -87,7 +102,7 @@
     @apply btn border border-line bg-surface hover:bg-soft;
   }
   .btn-danger {
-    @apply btn bg-red-700 text-white hover:bg-red-800;
+    @apply btn bg-danger text-background hover:opacity-90;
   }
   .btn-danger-outline {
     @apply btn border border-danger text-danger;
@@ -96,13 +111,13 @@
     @apply rounded-lg border border-line bg-surface px-3 py-2 text-base font-normal text-foreground;
   }
   .card {
-    @apply rounded-xl border border-line bg-surface p-5 shadow-sm;
+    @apply rounded-xl border border-line bg-surface p-5;
   }
   .text-link {
     @apply text-link underline underline-offset-4;
   }
-  .badge {
-    @apply inline-block rounded-full bg-soft px-2.5 py-0.5 text-xs font-medium text-link;
+  .note {
+    @apply rounded-lg border border-line bg-soft px-3 py-2 text-sm;
   }
 }
 
@@ -139,7 +154,7 @@
 
 /* A file input drawn as a drop area; browsers accept a dropped file on it without any script. */
 .dropzone {
-  @apply w-full cursor-pointer rounded-xl border-2 border-dashed border-line bg-background px-5 py-9 text-sm font-normal text-muted transition hover:border-link hover:bg-soft;
+  @apply w-full cursor-pointer rounded-xl border-2 border-dashed border-line bg-background px-5 py-9 text-sm font-normal text-muted transition-colors hover:border-link hover:bg-soft;
   @apply file:mr-4 file:cursor-pointer file:rounded-lg file:border-0 file:bg-foreground file:px-4 file:py-2 file:text-sm file:font-medium file:text-background;
 }
 

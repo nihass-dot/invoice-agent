@@ -52,7 +52,7 @@ export function ReopenForm({ orgSlug, invoiceId, open }: { orgSlug: string; invo
         ref={result}
         role="status"
         tabIndex={-1}
-        className={`text-sm ${state.status === "error" && !pending ? "text-red-700 dark:text-red-400" : ""}`}
+        className={`text-sm ${state.status === "error" && !pending ? "text-danger" : ""}`}
         data-testid="reopen-result"
       >
         {pending ? "Opening it again." : state.status === "error" ? state.message : state.status === "done" ? REOPEN_MESSAGES.done : ""}

@@ -37,7 +37,7 @@ again. It refuses any database that is not on this computer.
 
 ## 2. Sign in as the approver
 1. Open http://localhost:3000/sign-in?next=/approval-desk-demo and type `demo-approver@example.com`.
-2. Open the local mail page, http://127.0.0.1:54324, and use the link in the newest mail. It must open in the same browser.
+2. Open the local mail page, http://127.0.0.1:54324, and type the code from the newest mail, or open its link and press "Sign in".
 
 **You see:** the dashboard of "Approval Desk Demo", your role "Approver", and four invoices that say **Waiting to start**.
 They are safe in the database, although nothing that could process them is running.
@@ -182,5 +182,5 @@ To stop instead, run `npm run db:stop`. To also delete the local database and it
 | Invoices stay "Waiting to start" | The bridge is not running, or cannot reach Temporal. Look at terminal C |
 | `bridge: missing or invalid settings: ...` | Set the named settings again in that terminal |
 | Invoices stay "Being processed" | The agent service is not running, or its token is not the bridge's. The bridge keeps trying for a while, then asks a person |
-| The sign-in link does not work | Use the newest mail, once, in the browser window where you asked for it |
+| The sign-in code or link does not work | Use the newest mail, once, within 15 minutes |
 | Every invoice was approved automatically | The agent service was started without `EXTRACTION_FAKE_MARKERS=1`. Reset and start again |

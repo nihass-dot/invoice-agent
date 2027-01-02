@@ -39,12 +39,12 @@ async function OrgDashboard({ params }: { params: PageProps<"/[orgSlug]">["param
     <Reveal className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <ArrivalHeading className="text-4xl font-bold tracking-tight break-words">{membership.org.name}</ArrivalHeading>
+          <ArrivalHeading className="page-title break-words">{membership.org.name}</ArrivalHeading>
           <p className="text-muted">
             Your role: <strong data-testid="org-role">{ROLE_LABELS[membership.role]}</strong>
           </p>
           {dashboard.needsLook > 0 && (
-            <p className="mt-2 flex items-center gap-2.5 text-sm font-medium">
+            <p className="mt-2 flex items-center gap-2 text-sm font-medium">
               <StatusIndicator state="attention" />
               {dashboard.needsLook === 1 ? "1 invoice needs a look" : `${dashboard.needsLook} invoices need a look`}
               {invoices.total > invoices.rows.length && ` in your latest ${invoices.rows.length}`}

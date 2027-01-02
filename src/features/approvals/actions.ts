@@ -10,10 +10,11 @@ import { getActor } from "@/features/organizations/queries";
 import { orgSlugSchema } from "@/features/organizations/schema";
 import { logEvent } from "@/lib/log";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { DECISION_MESSAGES, READING_REQUEST_MESSAGES, REOPEN_MESSAGES, SETTINGS_MESSAGES } from "./messages";
+import { CORRECTION_MESSAGES, DECISION_MESSAGES, READING_REQUEST_MESSAGES, REOPEN_MESSAGES, SETTINGS_MESSAGES } from "./messages";
 import { createApprovalRepo } from "./repo";
-import { decide, reopen, requestReading, saveSettings } from "./service";
-import type { DecisionActionState, ReadingRequestState, ReopenState, SettingsActionState } from "./types";
+import { CORRECTION_FIELDS } from "./schema";
+import { correct, decide, reopen, requestReading, saveSettings } from "./service";
+import type { CorrectionActionState, DecisionActionState, ReadingRequestState, ReopenState, SettingsActionState } from "./types";
 
 /** The signed-in person's verified membership for the organization in the form; null when they have none. */
 async function membershipFor(formData: FormData) {
@@ -65,6 +66,30 @@ export async function decideAction(_previous: DecisionActionState, formData: For
   return result.ok ? { status: "done", decision: result.decision } : { status: "error", message: DECISION_MESSAGES[result.reason] };
 }
 
+/**
+ * Corrects the values of one waiting invoice (fields: `orgSlug`, `taskId`, `extractionId` and the seven values as typed).
+ * The database records it as the signed-in person and decides again whether they may. Never throws to the client.
+ */
+export async function correctAction(_previous: CorrectionActionState, formData: FormData): Promise<CorrectionActionState> {
+  const failed = (reason: keyof typeof CORRECTION_MESSAGES, fields = {}): CorrectionActionState => ({ status: "error", message: CORRECTION_MESSAGES[reason], fields });
+  const membership = await membershipFor(formData);
+  if (membership === "unavailable") return failed("unavailable");
+  if (!membership) return failed("forbidden");
+
+  const form = Object.fromEntries(CORRECTION_FIELDS.map((name) => [name, String(formData.get(name) ?? "")]));
+  const supabase = await createSupabaseServerClient();
+  const result = await correct(
+    { orgId: membership.org.id, taskId: formData.get("taskId"), extractionId: formData.get("extractionId"), form },
+    membership.role,
+    { repo: createApprovalRepo(supabase) },
+  );
+  if (!result.ok && result.reason === "invalid") return failed("invalid", result.fields);
+  // Also after a refusal: it usually means that the page is out of date.
+  refresh(`/${membership.org.slug}/approvals`);
+  refresh(`/${membership.org.slug}/approvals/${String(formData.get("taskId"))}`);
+  return result.ok ? { status: "done", extractionId: result.extractionId } : failed(result.reason);
+}
+
 /** Saves the organization's approval settings. Owners and admins only; the database checks again. */
 export async function saveSettingsAction(_previous: SettingsActionState, formData: FormData): Promise<SettingsActionState> {
   const failed = (reason: keyof typeof SETTINGS_MESSAGES, fields = {}): SettingsActionState => ({ status: "error", message: SETTINGS_MESSAGES[reason], fields });
@@ -76,6 +101,7 @@ export async function saveSettingsAction(_previous: SettingsActionState, formDat
   const form = {
     enabled: formData.get("enabled") === "on",
     maxAmount: text("maxAmount"),
+    dailyMaxAmount: text("dailyMaxAmount"),
     currency: text("currency"),
     minConfidence: text("minConfidence"),
     slaHours: text("slaHours"),

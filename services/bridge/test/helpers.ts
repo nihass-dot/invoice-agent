@@ -74,6 +74,7 @@ export function fakeEngine() {
   const workflows = new Map<string, { input: unknown; signals: Signal[] }>();
   const ended = new Set<string>();
   const engine: Engine = {
+    async ping() {},
     async start(id, input) {
       if (workflows.has(id)) return "already_started";
       workflows.set(id, { input, signals: [] });

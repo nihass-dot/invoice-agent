@@ -55,3 +55,13 @@ export function safeNextPath(
 
   return url.pathname + url.search;
 }
+
+/**
+ * The `next` inside the callback address that Supabase puts in the sign-in email. Only that value is used, with the same
+ * checks; the address around it is ignored.
+ */
+export function nextPathFromCallback(rawCallbackUrl: unknown): string {
+  if (typeof rawCallbackUrl !== "string" || rawCallbackUrl.length > 2 * MAX_LENGTH) return DEFAULT_AFTER_SIGN_IN;
+  const url = URL.parse(rawCallbackUrl, PLACEHOLDER_ORIGIN);
+  return safeNextPath(url?.searchParams.get("next"));
+}

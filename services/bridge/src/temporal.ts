@@ -44,5 +44,8 @@ export function createEngine(client: Client, timeScale = 1): Engine {
         throw error;
       }
     },
+    async ping() {
+      await client.workflowService.describeNamespace({ namespace: client.options.namespace });
+    },
   };
 }

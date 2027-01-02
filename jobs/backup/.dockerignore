@@ -1,0 +1,4 @@
+# Only what the image needs. Settings and keys must never get in.
+*
+!*.sh
+**/.env*

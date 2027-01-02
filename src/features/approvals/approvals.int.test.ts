@@ -4,13 +4,14 @@ import { createInvoiceRepo } from "@/features/invoices/repo";
 import { uploadInvoice } from "@/features/invoices/service";
 import { createMemberRepo } from "@/features/members/repo";
 import type { OrgRole } from "@/features/organizations/service";
-import { ageTask, finishRun, readAgain, waitForPerson, type WorkflowReading } from "@/test/database";
-import { addMember, createOrgFixture, type OrgFixture } from "@/test/fixtures";
+import { ageTask, finishRun, judgeSlowly, readAgain, readyToJudge, waitForPerson, type WorkflowReading } from "@/test/database";
+import { addMember, createOrgFixture, makeOrg, type OrgFixture } from "@/test/fixtures";
 import { createTestUser, type TestUser } from "@/test/integration";
 import { uniquePdf } from "@/test/samples";
 import { createApprovalRepo } from "./repo";
-import { decide, getSettings, getTask, getTimeline, listQueue, reopen, requestReading, saveSettings } from "./service";
+import { correct, decide, getSettings, getTask, getTimeline, listQueue, reopen, requestReading, saveSettings } from "./service";
 import { createDashboardRepo } from "../dashboard/repo";
+import { createExtractionQueryRepo } from "../extractions/repo";
 import { createInvoiceQueryRepo } from "../invoices/repo";
 
 // Spec 004 T8: the web side against the real local Supabase, as real signed-in people.
@@ -183,6 +184,85 @@ describe("the timeline and the statuses", () => {
   });
 });
 
+describe("correcting the values of a waiting invoice", () => {
+  const form = { vendorName: "Acme Ltd", invoiceNumber: "", invoiceDate: "", dueDate: "", currency: "USD", total: "250.00", tax: "" };
+  const save = async (user: TestUser, role: OrgRole, taskId: string, over: { extractionId?: string; form?: Partial<typeof form> } = {}) => {
+    const task = await getTask({ orgId: f.orgId, taskId }, deps(user));
+    return correct({ orgId: f.orgId, taskId, extractionId: over.extractionId ?? task?.extractionId ?? "", form: { ...form, ...over.form } }, role, deps(user));
+  };
+
+  it("keeps what was read, and the decision is about the corrected values", async () => {
+    const { invoiceId, taskId } = await waiting(f.member);
+    const read = (await getTask({ orgId: f.orgId, taskId }, deps(f.approver)))!.extractionId!;
+    const saved = await save(f.approver, "approver", taskId);
+    if (!saved.ok) throw new Error(saved.reason);
+
+    const runs = await createExtractionQueryRepo(f.member.client).list(invoiceId);
+    expect(runs.find((run) => run.id === saved.extractionId)).toMatchObject({ recordedBy: "person", correctedFrom: read, totalMinor: 25_000, requestedBy: f.approver.userId });
+    expect(runs.find((run) => run.id === read)).toMatchObject({ recordedBy: "workflow", totalMinor: 20_000 });
+    const { rows } = await listQueue({ orgId: f.orgId, page: 1 }, deps(f.approver));
+    expect(rows.find((row) => row.taskId === taskId)).toMatchObject({ corrected: true, totalMinor: 25_000 });
+    expect((await getTimeline({ invoiceId }, deps(f.member))).at(-1)).toMatchObject({
+      event: "values_corrected", actorEmail: f.approver.email, detail: { extraction_id: saved.extractionId, fields: ["total_minor"] },
+    });
+
+    expect(await requestReading({ invoiceId }, deps(f.member))).toEqual({ ok: false, reason: "values_corrected" });
+    expect(await press(f.admin, "admin", taskId, "approved", { extractionId: read })).toEqual({ ok: false, reason: "stale_extraction" });
+    expect(await press(f.admin, "admin", taskId, "approved")).toEqual({ ok: true, decision: "approved" });
+    expect(await save(f.admin, "admin", taskId, { form: { total: "1" } })).toEqual({ ok: false, reason: "already_decided" });
+  });
+
+  it("lets an invoice without a total be approved, also when nothing could be read", async () => {
+    for (const reading of [{ total: null }, "unreadable"] as const) {
+      const { taskId } = await waiting(f.member, reading);
+      expect(await save(f.admin, "admin", taskId)).toMatchObject({ ok: true });
+      expect(await press(f.admin, "admin", taskId, "approved")).toEqual({ ok: true, decision: "approved" });
+    }
+  });
+
+  it("is refused to members, strangers and uploaders who are not the owner", async () => {
+    const { taskId } = await waiting(f.approver);
+    expect(await save(f.member, "member", taskId)).toEqual({ ok: false, reason: "forbidden" });
+    expect(await save(f.member, "owner", taskId)).toEqual({ ok: false, reason: "forbidden" }); // the database refuses too
+    expect(await save(f.stranger, "owner", taskId)).toEqual({ ok: false, reason: "not_found" });
+    expect(await save(f.approver, "approver", taskId)).toEqual({ ok: false, reason: "own_invoice" });
+    const own = await waiting(f.owner);
+    expect(await save(f.owner, "owner", own.taskId)).toMatchObject({ ok: true });
+  });
+
+  it("lets either a correction or a decision through when both are about the same values", async () => {
+    for (let round = 0; round < 3; round++) {
+      const { taskId } = await waiting(f.member);
+      const extractionId = (await getTask({ orgId: f.orgId, taskId }, deps(f.owner)))!.extractionId!;
+      const [corrected, decided] = await Promise.all([
+        save(f.approver, "approver", taskId, { extractionId }),
+        press(f.admin, "admin", taskId, "approved", { extractionId }),
+      ]);
+      const after = await getTask({ orgId: f.orgId, taskId }, deps(f.owner));
+      if (corrected.ok) {
+        expect(decided).toEqual({ ok: false, reason: "stale_extraction" });
+        expect(after).toMatchObject({ status: "pending", extractionId: corrected.extractionId });
+      } else {
+        expect(corrected).toEqual({ ok: false, reason: "already_decided" });
+        expect(decided).toEqual({ ok: true, decision: "approved" });
+        expect(after).toMatchObject({ status: "approved", extractionId });
+      }
+    }
+  });
+
+  it("keeps one of two corrections made at once, and refuses one that changes nothing", async () => {
+    const { taskId } = await waiting(f.member);
+    const both = await Promise.all([save(f.approver, "approver", taskId, { form: { total: "300" } }), save(f.admin, "admin", taskId, { form: { total: "400" } })]);
+    // Side by side, one of them may also have seen the other's correction first.
+    expect(both.filter((result) => result.ok).length).toBeGreaterThanOrEqual(1);
+    for (const result of both) if (!result.ok) expect(result.reason).toBe("stale_extraction");
+    const shown = (await getTask({ orgId: f.orgId, taskId }, deps(f.owner)))!.extractionId;
+    expect(both.some((result) => result.ok && result.extractionId === shown)).toBe(true);
+    expect(await save(f.owner, "owner", taskId, { form: { total: "500" } })).toMatchObject({ ok: true });
+    expect(await save(f.owner, "owner", taskId, { form: { total: "500.0" } })).toEqual({ ok: false, reason: "nothing_changed" });
+  });
+});
+
 describe("opening a rejected invoice again", () => {
   it("is for the owner alone, and the timeline keeps the reason", async () => {
     const { invoiceId, taskId } = await waiting(f.member);
@@ -198,16 +278,33 @@ describe("opening a rejected invoice again", () => {
 });
 
 describe("settings", () => {
-  const form = { enabled: true, maxAmount: "500.50", currency: "EUR", minConfidence: "95", slaHours: "24" };
+  const form = { enabled: true, maxAmount: "500.50", dailyMaxAmount: "2000", currency: "EUR", minConfidence: "95", slaHours: "24" };
   it("start with the defaults, and are changed by admins and owners only", async () => {
-    expect(await getSettings({ orgId: f.strangerOrgId }, deps(f.stranger))).toEqual({ enabled: false, maxMinor: 0, currency: "USD", minConfidence: 0.9, slaHours: 48 });
+    expect(await getSettings({ orgId: f.strangerOrgId }, deps(f.stranger))).toEqual({ enabled: false, maxMinor: 0, dailyMaxMinor: 0, currency: "USD", minConfidence: 0.9, slaHours: 48 });
     for (const [user, role] of [[f.approver, "approver"], [f.member, "member"], [f.stranger, "owner"]] as const) {
       expect(await saveSettings({ orgId: f.orgId, form }, role, deps(user))).toEqual({ ok: false, reason: "forbidden" });
       // The database refuses too, when the role is not what the person claims.
       expect(await saveSettings({ orgId: f.orgId, form }, "owner", deps(user))).toEqual({ ok: false, reason: "forbidden" });
     }
     expect(await saveSettings({ orgId: f.orgId, form }, "admin", deps(f.admin))).toEqual({ ok: true });
-    expect(await getSettings({ orgId: f.orgId }, deps(f.member))).toEqual({ enabled: true, maxMinor: 50_050, currency: "EUR", minConfidence: 0.95, slaHours: 24 });
+    expect(await getSettings({ orgId: f.orgId }, deps(f.member))).toEqual({ enabled: true, maxMinor: 50_050, dailyMaxMinor: 200_000, currency: "EUR", minConfidence: 0.95, slaHours: 24 });
     await expect(getSettings({ orgId: f.orgId }, deps(f.stranger))).rejects.toThrow(/forbidden/);
+  });
+});
+
+describe("the day's limit of automatic approvals", () => {
+  it("is not passed by two invoices that are judged at the same moment", async () => {
+    const owner = await createTestUser("daily-limit");
+    const org = await makeOrg(owner, "Daily limit");
+    const form = { enabled: true, maxAmount: "100", dailyMaxAmount: "150", currency: "USD", minConfidence: "90", slaHours: "48" };
+    expect(await saveSettings({ orgId: org.id, form }, "owner", deps(owner))).toEqual({ ok: true });
+    const invoices = [];
+    for (const name of ["one.pdf", "two.pdf"]) {
+      const uploaded = await uploadInvoice({ orgId: org.id, file: { bytes: uniquePdf(), name } }, { repo: createInvoiceRepo(owner.client) });
+      if (!uploaded.ok) throw new Error(`Could not upload: ${uploaded.reason}`);
+      await readyToJudge(uploaded.invoiceId, { total: 10_000 });
+      invoices.push(uploaded.invoiceId);
+    }
+    expect((await Promise.all(invoices.map(judgeSlowly))).sort()).toEqual(["auto_approve:", "needs_human:above_daily_limit"]);
   });
 });

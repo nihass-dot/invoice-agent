@@ -22,8 +22,8 @@ written. No real money moves: payment is a simulated ledger (product brief).
   approve or reject with a reason.
 - As an owner or admin, I set the rules once (can small, clear invoices be approved automatically, up to what amount,
   at what confidence) and I can see why each invoice went the way it did.
-- As an owner or admin, I am told in the product, not by email, when an invoice has waited too long, and nothing is ever
-  approved just because nobody answered.
+- As somebody who may decide, I am told in the product, and by email if the operator has set that up (rule 25), when an
+  invoice has waited too long, and nothing is ever approved just because nobody answered.
 - As anyone in the organization, I can open an invoice and see its timeline: every step, who or what did it, and when.
 - As the business, I can trust that a rejected or failed invoice leaves nothing behind in the (simulated) books.
 
@@ -45,20 +45,28 @@ written. No real money moves: payment is a simulated ledger (product brief).
 ### Rules (auto or human)
 4. **Organization settings.** Each organization has approval settings, edited by owners and admins only:
    `auto_approve_enabled` (default **off**), `auto_approve_max` (an amount in the organization's `currency`, default
-   0, so nothing qualifies until set), `min_confidence` (default 0.90, between 0.50 and 1.00), `currency` (ISO 4217,
+   0, so nothing qualifies until set), `auto_approve_daily_max` (the most that is approved automatically in one UTC day, in the
+   same currency, default 0, so nothing qualifies until set), `min_confidence` (default 0.90, between 0.50 and 1.00), `currency` (ISO 4217,
    default `USD`), `sla_hours` (default 48, between 1 and 168). A change takes effect for runs that start after it; a
    run already waiting keeps the settings it started with (they are copied onto the run).
+   An organization from before the day's limit existed got one equal to its `auto_approve_max`: every invoice that qualified
+   still does, one or more a day up to that amount, until an owner or admin chooses more.
 5. **The decision.** After extraction, a fixed, versioned rule set (`rules.v1`) returns `auto_approve` or
    `needs_human`, plus the list of reasons. It returns `auto_approve` only if **all** hold: auto-approve is enabled; the
    extraction run is `succeeded` (not `needs_review`, not failed); it was recorded by the workflow; total, currency and
-   vendor are all present; the currency equals the organization's; the total is not above `auto_approve_max`; the
+   vendor are all present; the currency equals the organization's; the total is not above `auto_approve_max`; what the
+   rules approved today (UTC) in that currency plus this total is not above `auto_approve_daily_max`; the
    overall confidence and the confidence of the total and of the currency are each at least `min_confidence`; no
    problems. Anything else is `needs_human`, and the reasons are fixed words (`auto_disabled`, `extraction_failed`,
    `member_recorded`, `needs_review`, `missing_vendor`, `missing_total`, `negative_total`, `zero_total`, `missing_currency`,
-   `other_currency`, `above_limit`, `possible_duplicate`, `low_confidence`, `reopened`), never text from the invoice.
-   `possible_duplicate`: another invoice of the organization that was not rejected, by its newest successful reading, has the same vendor,
-   invoice number (capitals and outer spaces ignored), total and currency. The rules look at the newest
+   `other_currency`, `above_limit`, `above_daily_limit`, `possible_duplicate`, `low_confidence`, `reopened`), never text from the invoice.
+   `possible_duplicate`: another invoice of the organization that was not rejected has the same vendor, invoice number (capitals
+   and outer spaces ignored), total and currency, either in the values that stand (a person's correction, rule 24) or in its newest
+   successful reading. So a second scan is caught whether it is read correctly or with the mistake that was corrected on the first. The rules look at the newest
    reading, whatever became of it, and decide once per run.
+   `above_daily_limit` is checked last, and only when nothing else sends the invoice to a person. Invoices of one organization
+   are judged one after the other at that point, so two at once cannot both use what is left. An automatic approval counts
+   for its day even if a later step fails, and what people approve never counts.
 6. **Failure to extract is not a rejection.** If extraction fails after its allowed attempts (spec 003 limits and
    codes), the invoice goes to a person with reason `extraction_failed`. A person can approve or reject it by reading
    the file, except that approving needs a total and a currency (rule 9).
@@ -69,8 +77,8 @@ written. No real money moves: payment is a simulated ledger (product brief).
 ### People
 8. **Who may decide.** Members with the role `approver`, `admin` or `owner` may approve or reject. A `member` may not,
    in the action and in the database. An approver sees only their own organization's tasks.
-9. **What a decision needs.** Approve needs a total and a currency from the extraction the approver was shown (spec
-   003 keeps values read-only; correcting them is out of scope, see open question 3). Reject needs a reason of 1 to
+9. **What a decision needs.** Approve needs a total and a currency from the extraction the approver was shown (or the
+   corrected values of rule 24). Reject needs a reason of 1 to
    500 characters, shown as plain text; an approval may carry one too. A total of zero can be approved by a person; a
    negative total (a credit note) can only be rejected, because the simulated ledger reserves and posts amounts to pay.
    A decision is made against the extraction run the approver saw; if a newer run
@@ -87,17 +95,33 @@ written. No real money moves: payment is a simulated ledger (product brief).
 ### Time
 13. **The SLA clock.** A human task has `due_at = created + sla_hours`. At half that time the task is marked `due_soon`;
     at `due_at` it is `overdue` and **escalated**: it moves to the top of every approver's queue, is highlighted for
-    owners and admins in the invoice list and on the invoice page, and the timeline records it. There is no email in
-    this spec, so escalation is visible in the product only. If nobody decides within `2 x sla_hours` after `due_at`,
+    owners and admins in the invoice list and on the invoice page, and the timeline records it. Emails are
+    a separate matter (rule 25). If nobody decides within `2 x sla_hours` after `due_at`,
     the task is marked `expired` (until it is, a person's decision still counts, even a late one) and the invoice becomes `needs_attention` (never approved, never silently rejected). An owner or
     admin can then reopen it once for a new human task (open question 4). An **owner** can also reopen a **rejected**
     invoice, once, and has to give a reason (1 to 500 characters), which the timeline shows. Either way an invoice is
     reopened at most once, and the new run goes to a person whatever the rules say.
 14. **Repeating extraction.** While an invoice awaits a human, any member may ask for another reading (still limited by
-    spec 003's 3 counted runs). The new result does not restart the SLA clock. An approver who had the old reading open
+    spec 003's 3 counted runs), unless a person has corrected the values (rule 24). The new result does not restart the SLA clock. An approver who had the old reading open
     gets rule 9's "this invoice changed".
 15. **Timers survive restarts.** A task's deadlines are held by the workflow engine, and also stored on the task row so
     the page can show them. Restarting the worker or the engine does not lose, shorten or double a timer.
+
+25. **Email reminders.** When a task becomes `due_soon` or `overdue`, the people who may approve it get an email: the organization's
+    name, how many invoices wait for them, how many of those are overdue, and a link to the queue. Never a vendor, an amount, a file name or any text from an invoice.
+    - **Off unless configured.** The bridge sends them only with `BRIDGE_MAIL_API_KEY`, `BRIDGE_MAIL_FROM` and `BRIDGE_APP_URL` set.
+    - **Who.** An approver, admin or owner with a confirmed address, checked again at the moment of sending. Nobody is reminded of an upload they
+      cannot approve themselves (rule 10).
+    - **Once** per task, person and kind. Tasks that come due together share one email, and a person gets at most one an hour per
+      organization. After a crash the email is tried again under the same id, which the provider refuses to send twice.
+      If 25 minutes pass without a clear answer it is given up: perhaps not sent, but never sent twice.
+    - **Limit.** At most `BRIDGE_MAIL_DAILY_CAP` (default 200) emails per UTC day, and a quarter of that for one organization. What does not
+      fit is sent the next day if it still waits. A person whose emails the provider refused three times in 24 hours gets no new one until
+      the first refusal is a day old.
+    - **When it does not work,** the bridge says so once, and once more when it works again: fixed words and numbers, no address.
+    - **Switched on later,** it reminds of everything that is due soon or overdue at that moment, grouped and limited as above.
+    - **Apart from the workflow.** The reminders read the database in a loop of their own. Mail that is down holds up no approval.
+    - **Kept:** who was reminded of which task and when, for 60 days. Never the address or the text.
 
 ### Undo (compensation)
 16. **A simulated ledger.** Money is never moved. The workflow writes entries to `ledger_entries`: a `hold` when an
@@ -117,7 +141,7 @@ written. No real money moves: payment is a simulated ledger (product brief).
 ### Timeline and audit
 19. **Timeline per invoice.** Every member sees an invoice's timeline: run started, extraction started and finished
     (with the spec 003 run), decision by rule or person and reasons, task created, due soon, overdue, expired,
-    decision made, ledger hold, post and release, compensation, failure. Each entry has what happened, who or what
+    values corrected, decision made, ledger hold, post and release, compensation, failure. Each entry has what happened, who or what
     did it (`user`, `workflow`, `rules.v1`, `system`), and when. Text from invoices is never copied into an entry
     (reasons and event names are fixed words; a rejection reason typed by a person is stored as that person's text
     and shown as plain text).
@@ -135,7 +159,29 @@ written. No real money moves: payment is a simulated ledger (product brief).
     problems, the reasons the rules sent it to a person, the timeline, and the two buttons Approve and Reject (with the
     reason box). The page works with the keyboard and announces results (like the extraction panel in spec 003).
 
+### Corrections
+24. **Correcting what was read.** While a task waits, whoever may approve that invoice can correct vendor, invoice number,
+    invoice date, due date, currency, total and tax on the task page. Somebody who may not approve their own upload may not
+    correct it either (rule 10): otherwise an uploader could set the amount and only need a signature. An owner may do both.
+    - **Nothing is overwritten.** A correction is a new row beside the readings, `recorded_by = person`, with who made it,
+      when, and the values it was made from. The pages show "Corrected by a person" with the name, what was read under each
+      value that changed, and every correction in the history.
+    - **It becomes what the task shows**, so the rest of this spec holds: a decision or another correction from a page with
+      the older values is refused, approval needs the corrected total and currency, and the books get the corrected amount.
+    - **A value can be left empty** when the invoice does not say. The total and tax are 0 or more, the tax is not more than
+      the total, an amount needs a currency, dates are from 1990 to two years ahead, and nothing is due before its date.
+    - **It never decides about its own invoice by rule.** The rules run once, before a person is asked, and do not read
+      corrections of that invoice (only of others, to find a duplicate).
+    - **It stands.** Asking for another reading of a corrected invoice is refused, and a reading that was already under way is
+      kept in the history without replacing the correction. A reopened invoice is read once more, like every new run, and the
+      new task still shows the correction.
+    - At most **10** corrections per invoice. They do not count as readings (spec 003 rule 8).
+    - The timeline records `values_corrected` with the names of the changed fields, never the values.
+
 ## Edge cases
+- Two people correct the same invoice at once: the first is saved, the second is told that the details changed.
+- A decision and a correction at the same moment: whichever comes second is refused.
+- The invoice could not be read at all: the form starts empty, and an invoice with a total filled in can be approved.
 - The workflow engine is down when an upload finishes: the run waits in the outbox and starts later; the invoice shows
   `processing` with "waiting to start" (rule 1).
 - The worker restarts mid-timer or mid-step: the run continues; no duplicate ledger entry, no duplicate task (rules 15,
@@ -157,10 +203,15 @@ written. No real money moves: payment is a simulated ledger (product brief).
 ## Known and accepted
 - A wrong agent token counts as "provider unavailable": it does not use up an invoice's readings, but the run still
   goes to a person after three tries.
-- **Escalation is in-product only.** Without email, an overdue task is noticed only by someone who opens the app.
-  Email and chat notifications are a later spec (issue #30 covers email intake, not notification).
-- **The values approved are the extraction's, uncorrected.** An approver can only approve what was read or reject it
-  (rule 9). Correction is the first thing a later spec adds.
+- **Without the mail settings, escalation is in the product only.** An overdue task is then noticed only by someone who opens the app.
+- **Nobody can switch reminders off for themselves yet** (open question 9).
+- **The mail provider learns** the address, the organization's name and the number of waiting invoices.
+- **One person can correct an invoice and then approve it.** Small organizations have one approver. Both steps are on the
+  timeline with their name, and the original file is one click away.
+- **A correction is not checked for duplicates.** `possible_duplicate` is judged before a person is asked. Later invoices
+  are compared with either the corrected values or what was read.
+- **The day's limit adds up one currency.** After an organization changes its currency, what was approved earlier that day in
+  the old one no longer counts.
 - **Changing the order of the workflow's steps can strand approvals that wait.** CI replays only histories of the same
   version. Before such a change is deployed, let the waiting approvals finish, or keep the old order for them with the
   SDK's `patched()`.
@@ -202,11 +253,20 @@ written. No real money moves: payment is a simulated ledger (product brief).
     approval (policy and service tests).
 16. Given CI, then the workflow definitions are validated (schema, and a replay or dry run), and the tests that need
     the engine run in CI with a throwaway Temporal.
+17. Given a limit for the day, then automatic approvals up to exactly that amount go through and the next goes to a person
+    with `above_daily_limit`, also when two are judged at once; yesterday's, other organizations' and people's approvals do
+    not count.
+18. Given a waiting invoice, when an approver, admin or owner corrects a value, then the task shows it as corrected by them,
+    what was read is still shown, and an approval posts the corrected amount. A member, an outsider, and an approver or admin
+    who uploaded the invoice are refused, in the action and in the database.
+19. Given a corrected invoice, then another reading is refused, and one that finishes later does not replace the correction.
+20. Given a task that is due soon or overdue and a configured mail provider, then each person who may approve it gets one email with no
+    invoice data, also after a crash or a retry; somebody removed meanwhile gets none; and a provider that is down changes no approval.
 
 ## Out of scope
 - Real payments, Stripe, invoice export to accounting software (the ledger is a simulation).
-- Email, chat or push notifications; email intake (issue #30).
-- Correcting extracted values; line items; purchase-order matching; duplicate detection by meaning (beyond rule 5's
+- Chat or push notifications; emails other than rule 25's reminders; email intake (issue #30).
+- Correcting values after a decision; line items; purchase-order matching; duplicate detection by meaning (beyond rule 5's
   exact match of vendor, number, total and currency).
 - Multi-step or multi-person approvals (two approvers, dollar-band routing), delegation and out-of-office.
 - Reopening an invoice a second time (rule 13).
@@ -215,7 +275,7 @@ written. No real money moves: payment is a simulated ledger (product brief).
 - A visual workflow editor; tenants editing the workflow itself.
 
 ## Open questions
-All eight were decided with the recommended default on 2026-12-23 (**Decisions:** Zigflow or the Temporal SDK per workflow as the T1 spike shows; an outbox plus a trusted bridge; approvers cannot correct values; an expired task becomes `needs_attention`, reopenable once; auto-approve off by default; the uploader cannot approve their own invoice except an owner, recorded as `self_approved`; the SLA is per organization, 1 to 168 hours, default 48; the bridge is TypeScript). The reasoning is kept below.
+The first eight were decided with the recommended default on 2026-12-23 (**Decisions:** Zigflow or the Temporal SDK per workflow as the T1 spike shows; an outbox plus a trusted bridge; approvers cannot correct values (changed since, rule 24); an expired task becomes `needs_attention`, reopenable once; auto-approve off by default; the uploader cannot approve their own invoice except an owner, recorded as `self_approved`; the SLA is per organization, 1 to 168 hours, default 48; the bridge is TypeScript). The reasoning is kept below.
 1. **Zigflow or Temporal SDK for each step?** Recommended: decide by the T1 spike. Zigflow for orchestration it can
    express (HTTP call, switch, wait for a signal, timer, compensation); the Temporal SDK (TypeScript) for anything it
    cannot. Either way the steps themselves are plain HTTP calls into the bridge and the agent service, so the choice can
@@ -226,6 +286,7 @@ All eight were decided with the recommended default on 2026-12-23 (**Decisions:*
    Supabase service-role key and uses it only through a short allowlist of `wf_*` functions and one file download. The
    Next.js app never talks to Temporal, and Vercel does not need to reach a cluster.
 3. **Can an approver correct values?** Recommended: no, as in spec 003 (read-only). Approve or reject only.
+   *Changed on 2027-01-02:* yes, because one misread digit forced a rejection (rule 24).
 4. **What happens to an expired task?** Recommended: `needs_attention`, reopenable once by an owner or admin, never
    auto-approved or auto-rejected.
 5. **Is auto-approve on by default?** Recommended: no (rule 4). An owner turns it on, and the amount starts at 0.
@@ -234,3 +295,5 @@ All eight were decided with the recommended default on 2026-12-23 (**Decisions:*
    demos can use a short one.
 8. **Which language for the bridge?** Recommended: TypeScript (shares the generated database types and Zod schemas),
    in `services/bridge/`, with its own guardrails (the service key appears nowhere else).
+9. **May a person switch reminders off for themselves?** Open. It needs a setting, a page and a link in the email. Until then the
+   operator can only switch them off for everybody.
