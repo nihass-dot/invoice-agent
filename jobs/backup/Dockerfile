@@ -26,7 +26,8 @@ RUN set -eu; \
 FROM postgres:17.12-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
 COPY --from=tools /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=tools /tools/bin/ /usr/local/bin/
-COPY --chmod=644 lib.sh /usr/local/lib/backup/lib.sh
+# Into a folder that exists: one that COPY makes gets the same 644, and nobody but root can open files in it.
+COPY --chmod=644 lib.sh /usr/local/lib/backup-lib.sh
 COPY --chmod=755 backup.sh /usr/local/bin/backup
 COPY --chmod=755 restore.sh /usr/local/bin/restore
 # The base image declares a data folder and a server. Nothing of it runs here.

@@ -373,7 +373,7 @@ describe("project guardrails", () => {
         const workflow = stripHash(readFileSync(join(folder, name), "utf8"));
         expect(workflow, name).not.toMatch(/secrets\.(BACKUP|PG|RCLONE|SUPABASE_S3)|pg_dump|supabase db dump/);
         for (const line of workflow.split(/\r?\n/).filter((text) => text.includes("jobs/backup"))) {
-          expect(line.trim(), name).toMatch(/^run: (shellcheck -x -P SCRIPTDIR jobs\/backup\/|bash jobs\/backup\/test\/run\.sh$)|^docker build --tag backup:check jobs\/backup$|^for part in .* backup:jobs\/backup; do$/);
+          expect(line.trim(), name).toMatch(/^run: (shellcheck -x -P SCRIPTDIR jobs\/backup\/|bash \.github\/say-why\.sh bash jobs\/backup\/test\/run\.sh$)|^docker build --tag backup:check jobs\/backup$|^for part in .* backup:jobs\/backup; do$/);
         }
       }
     });

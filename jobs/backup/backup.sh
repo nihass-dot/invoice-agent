@@ -10,7 +10,7 @@
 #
 # Settings: README.md. Then old sets, and files that no set needs any more, are removed.
 # shellcheck source=lib.sh
-source "${BACKUP_LIB:-/usr/local/lib/backup/lib.sh}"
+source "${BACKUP_LIB:-/usr/local/lib/backup-lib.sh}" || exit 1
 
 # Puts one stored file, encrypted, beside the others. Fails when it is not as long as the database says.
 back_up_file() {

@@ -2,7 +2,7 @@
 # Puts a backup into an empty Supabase project that has the same migrations (spec 011). Run it on your own computer: it
 # needs the private key. `restore list` names the backups, `restore latest` or `restore <set>` restores one.
 # shellcheck source=lib.sh
-source "${BACKUP_LIB:-/usr/local/lib/backup/lib.sh}"
+source "${BACKUP_LIB:-/usr/local/lib/backup-lib.sh}" || exit 1
 
 decrypt() { age --decrypt --identity "$BACKUP_KEY_FILE" --output "$2" "$1"; }
 

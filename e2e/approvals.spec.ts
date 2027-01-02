@@ -125,42 +125,57 @@ test.describe("approvals", () => {
 
   test("an owner corrects a misread total with the keyboard, and what was read stays visible", async ({ browser }) => {
     test.slow(); // a sign-in, an upload and six pages
+    const part = (title: string, body: () => Promise<void>) => test.step(title, body, { timeout: 30_000 });
     const { page, email, orgPath } = await newOwner(browser);
     const { invoiceId, taskId } = await waitingInvoice(page, orgPath);
-    await page.goto(`${orgPath}/approvals/${taskId}`);
-    await page.getByText("Correct these details").focus();
-    await page.keyboard.press("Enter");
-
     const total = page.getByLabel("Total", { exact: true });
-    await expect(total).toHaveValue("200.00");
-    await total.fill("2,500");
-    await total.press("Enter");
     const result = page.getByTestId("correction-result");
-    await expect(result).toContainText("Nothing was saved");
-    await expect(total).toBeFocused();
-    await expect(total).toHaveAccessibleDescription(/without commas/);
-    await expect(total).toHaveValue("2,500"); // what was typed survives
 
-    await total.fill("2500");
-    await page.getByLabel("Tax", { exact: true }).focus();
-    await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "Save correction" })).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(result).toContainText("Correction saved");
-    await expect(result).toBeFocused();
-    await expect(page.getByTestId("field-total_minor-value")).toHaveText("US$2,500.00");
-    await expect(page.getByTestId("field-total_minor-read-as")).toHaveText("Read as: US$200.00");
-    await expect(page.getByTestId("corrected-by")).toContainText(`Corrected by a person (${email})`);
-    await expect(page.locator('[data-event="values_corrected"]')).toContainText("Changed: Total");
+    await part("open the form", async () => {
+      await page.goto(`${orgPath}/approvals/${taskId}`);
+      await page.getByText("Correct these details").focus();
+      await page.keyboard.press("Enter");
+    });
 
-    await page.goto(`${orgPath}/invoices/${invoiceId}`);
-    await expect(page.getByTestId("extraction-correction")).toContainText("Total: US$200.00 changed to US$2,500.00");
-    await expect(page.getByRole("button", { name: "Ask for another reading" })).toHaveCount(0);
+    await part("refuse a wrong amount", async () => {
+      await expect(total).toHaveValue("200.00");
+      await total.fill("2,500");
+      await total.press("Enter");
+      await expect(result).toContainText("Nothing was saved");
+      await expect(total).toBeFocused();
+      await expect(total).toHaveAccessibleDescription(/without commas/);
+      await expect(total).toHaveValue("2,500"); // what was typed survives
+    });
 
-    await page.goto(`${orgPath}/approvals/${taskId}`);
-    await page.getByRole("button", { name: "Approve" }).click();
-    await expect(page.getByTestId("decision-result")).toHaveText("You approved this invoice.");
-    await expect(page.getByTestId("correction")).toHaveCount(0);
+    await part("save with the keyboard", async () => {
+      await total.fill("2500");
+      await page.getByLabel("Tax", { exact: true }).focus();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Save correction" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(result).toContainText("Correction saved");
+      await expect(result).toBeFocused();
+    });
+
+    await part("both values are shown", async () => {
+      await expect(page.getByTestId("field-total_minor-value")).toHaveText("US$2,500.00");
+      await expect(page.getByTestId("field-total_minor-read-as")).toHaveText("Read as: US$200.00");
+      await expect(page.getByTestId("corrected-by")).toContainText(`Corrected by a person (${email})`);
+      await expect(page.locator('[data-event="values_corrected"]')).toContainText("Changed: Total");
+    });
+
+    await part("the invoice page tells it", async () => {
+      await page.goto(`${orgPath}/invoices/${invoiceId}`);
+      await expect(page.getByTestId("extraction-correction")).toContainText("Total: US$200.00 changed to US$2,500.00");
+      await expect(page.getByRole("button", { name: "Ask for another reading" })).toHaveCount(0);
+    });
+
+    await part("approve", async () => {
+      await page.goto(`${orgPath}/approvals/${taskId}`);
+      await page.getByRole("button", { name: "Approve" }).click();
+      await expect(page.getByTestId("decision-result")).toHaveText("You approved this invoice.");
+      await expect(page.getByTestId("correction")).toHaveCount(0);
+    });
   });
 
   test("a member cannot decide, an uploader can only reject, and an outsider sees nothing", async ({ browser }) => {
