@@ -93,11 +93,10 @@ and a locally started bridge first: the site uses port 3000, and two bridges wou
 npm run db:start
 node deploy/local.ts up                     # builds the last commit, not uncommitted changes; the first time takes minutes
 node deploy/smoke.ts --url http://localhost:3000 --sha "$(git rev-parse HEAD)" --full
-npx playwright test --config deploy/playwright.config.ts --project scenarios   # networks, a release, lost engine data; takes several minutes
 node deploy/local.ts down                   # stops it and deletes its data; Supabase is not touched
 ```
-`again` is `up` without deleting the workflow engine's data. `up <commit>` starts an earlier commit, for example the running release against a database with new migrations. The full smoke test needs
-`npx playwright install chromium` once. On Linux, add `127.0.0.1 host.docker.internal` to `/etc/hosts` first; `up` stops and says so when it is missing.
+`up <commit>` starts an earlier commit, for example the running release against a database with new migrations. The full smoke test needs
+`npx playwright install chromium` once. On Linux, add `127.0.0.1 host.docker.internal` to `/etc/hosts`, or downloads do not open in the browser.
 To look at it: `docker compose --project-name approval-desk-local ps --all`, and `logs <part>`.
 
 Releasing to a server: `docs/release.md`.
@@ -110,8 +109,8 @@ branch:
   `Lint, typecheck, test`, `Database tests`, `End-to-end tests`.
 
 More CI checks run on every pull request but are not required yet; the repository owner can add them to the
-ruleset: `Agent service (Python)`, `Bridge service (TypeScript)` and `Approval workflow (Temporal)`. Later also `Dependency scan / Scan`,
-`Images (amd64)`, `Images (arm64)` and `Deployment (Compose)`. `Approval workflow (Temporal)` holds the
+ruleset: `Agent service (Python)`, `Bridge service (TypeScript)` and `Approval workflow (Temporal)`. Later also `Dependency scan`,
+`Images (amd64)` and `Images (arm64)`. `Approval workflow (Temporal)` holds the
 bridge's tests against the real database, so look at it before merging anything that touches the bridge or its functions. A renamed CI job needs the same name changed in the ruleset, or merging is blocked.
 Only a repository admin can change these settings.
 

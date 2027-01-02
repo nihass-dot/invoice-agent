@@ -121,9 +121,6 @@ test.describe("without a mouse", () => {
   test("upload, a wrong file, a file that is too large, download, details and delete", async ({ browser }) => {
     test.slow();
     const { page, context } = await ownerByKeyboard(browser);
-    // Playwright catches file dialogs only while somebody listens, and starting to can come later than the key press. So
-    // listen from the beginning.
-    page.on("filechooser", () => {});
     await pressEnterOn(page, section(page, "Invoices"));
 
     await chooseFile(page, "wrong.pdf", Buffer.from("MZ not a PDF"));

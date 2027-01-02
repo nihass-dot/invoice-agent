@@ -92,12 +92,6 @@ export async function withoutApproval(invoiceId: string): Promise<void> {
     commit;`);
 }
 
-/** When an invoice's approval is due and when it expires, as the database says. */
-export async function taskDeadlines(invoiceId: string): Promise<string> {
-  if (!UUID.test(invoiceId)) throw new Error("taskDeadlines: bad arguments");
-  return psql(`select due_at, expires_at from public.approval_tasks where invoice_id = '${invoiceId}'`);
-}
-
 /** Keeps the bridge away from work that other tests left behind, until `releaseQueue`. */
 export const holdQueue = () => psql("update public.workflow_outbox set available_at = 'infinity' where delivered_at is null");
 export const releaseQueue = () => psql("update public.workflow_outbox set available_at = now() where available_at = 'infinity' and delivered_at is null");
