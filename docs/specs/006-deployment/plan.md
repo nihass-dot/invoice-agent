@@ -108,7 +108,7 @@ Existing job names stay as they are (the branch ruleset uses them), except `Depe
 | `Images (amd64)`, `Images (arm64)` | pull request, `main` | builds three images, starts and checks them (`deploy/check-images.sh`, criteria 3, 4) | none |
 | `Publish images` | `main`, after all other jobs | builds four images (the backup of spec 011 too) for both processors and pushes; skips a tag that exists | `GITHUB_TOKEN`; the only job with `packages: write` |
 | `Dependency scan / Scan` (exists) | pull request, `main`, every Monday | `npm audit` for the web app and the bridge, `pip-audit` for the agent; fails on high | none |
-| `Deployment (Compose)` (T7; built 2027-01-02, open until CI has passed) | pull request, `main` | local Supabase, `deploy/local.ts up`, the full smoke test, then `deploy/scenarios.spec.ts`: the network test, a release, lost engine data. Shows each part's memory as a notice. After a failure `deploy/say-state.sh` shows what the containers say | local throwaway values |
+| `Deployment (Compose)` (T7; passes since 2027-01-02) | pull request, `main` | local Supabase, `deploy/local.ts up`, the full smoke test, then `deploy/scenarios.spec.ts`: the network test, a release, lost engine data. Shows each part's memory as a notice. After a failure `deploy/say-state.sh` shows what the containers say | local throwaway values |
 | `Approval workflow (Temporal)` (exists) | as today | also replays the saved histories of earlier versions (T9) | as today |
 
 The ARM machine `ubuntu-24.04-arm` is free for public repositories (https://docs.github.com/en/actions/reference/runners/github-hosted-runners, read
@@ -151,8 +151,9 @@ In `src/test/guardrails.test.ts`. Each change names its files and says why. Nobo
 - **A migration breaks the running version.** Rule 22, criterion 14, and a backup before.
 - **A stuck workflow after a release.** Saved histories catch it in CI. If it happens anyway: release the old version if rule 28 allows it,
   otherwise add `patched()` and release again. The database still has every decision.
-- **512 history shards may be heavy for a small Postgres.** T5 measures it before any real data exists, because it cannot change later.
-- **A read-only file system was not tried** with Temporal, Postgres and Redis. T5 does. If one refuses, it loses that line, not its network.
+- **512 history shards may be heavy for a small Postgres.** Measured in CI on 2027-01-02, after one invoice: Temporal 219 MB and its Postgres 102 MB, both
+  nearly idle. So 512 stays. The others: bridge 142 MB, web 87 MB, agent 47 MB, Redis 4 MB; about 600 MB in all. Under load: T8.
+- **The read-only file systems work** with Temporal, Postgres and Redis (same run).
 - **An organization named "Healthz"** would get the address `/healthz` and not see its start page. The name should join the reserved ones
   (`reserved_org_slugs()`) with the next migration.
 - **Free plans change.** ADR 0013 and 0014 have the numbers and the dates.

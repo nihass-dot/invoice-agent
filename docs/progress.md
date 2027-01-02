@@ -223,18 +223,17 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 - [x] Issue #25: spec 005 (observability) written, status `draft`. Nothing is built.
 - [x] Issue #26: spec 006 (deployment) written, with ADR 0013.
 - [x] 2027-01-02: spec 006 revised for one server with Coolify and Docker Compose, `reviewed`; ADR 0013 and 0014 accepted. Built: `/healthz`, the bridge's
-      heartbeat (T2), the agent's limit per minute (T2), three Dockerfiles, `deploy/`, CI jobs `Images` and `Publish images`. **The containers have
-      never been started**: 006 T3, T5 and T6 are open until they have.
+      heartbeat (T2), the agent's limit per minute (T2), three Dockerfiles, `deploy/`, CI jobs `Images` and `Publish images`. The containers run together
+      in CI since 2027-01-02 (job `Deployment (Compose)`), never yet on a server.
 - [x] Issue #27: `npm run demo:seed`, the walkthrough `docs/demo.md`, a new `README.md` and `docs/case-study.md`. The demo uses
       the stand-in reader: no real model has been measured (003 T6b, issue #51).
 
 ## Next
-- [ ] 006 T5 and T6: start the whole stack on a laptop (`node deploy/local.ts up`) and run the full smoke test
-- [ ] 006 T7: the same in CI, with the network test, a release and lost engine data (job `Deployment (Compose)`, built 2027-01-02; open until CI has passed)
+- [ ] 006 T6: start the whole stack once on a clean laptop (`node deploy/local.ts up`) and run the full smoke test
 - [ ] Owner (issue #22): the hosted project exists and is linked. Left: a backup, the 11 waiting migrations, then the sign-in settings in
       `docs/dev-setup.md`, and the three `NEXT_PUBLIC_*` repository variables (without them CI stores no web image)
-- [ ] Owner: a server, two domain names, then `docs/release.md`
-- [ ] Owner: add `Images (amd64)` and `Images (arm64)` to the required checks (they passed on `main` on 2027-01-02)
+- [ ] Owner: the demo first (decided 2027-01-02): free Oracle server, DuckDNS names, Brevo. `docs/demo-server.md`, then `docs/release.md`
+- [ ] Owner: add `Images (amd64)`, `Images (arm64)` and `Deployment (Compose)` to the required checks (they passed on `main` on 2027-01-02)
 
 ## Notes
 - Invitation hash is sha256 hex of the raw token, computed in SQL on accept; T5 must hash identically in Node.

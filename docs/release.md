@@ -1,7 +1,7 @@
 # Releasing
 
 For the operator. The rules behind this are in `docs/specs/006-deployment/spec.md`. Not done on a real server yet: correct this file
-during the first release (006 T10).
+during the first release (006 T10). The first one is a free demo without a domain: `docs/demo-server.md` says what is different.
 
 ## A release
 1. Choose a commit on `main` with green CI, also `Publish images`. Note its 40 characters.
