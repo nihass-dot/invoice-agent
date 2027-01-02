@@ -59,7 +59,7 @@ async function InvoiceDetail({ params }: { params: PageProps<"/[orgSlug]/invoice
         All invoices
       </Link>
       {/* An untrusted file name, shown as plain text. */}
-      <h1 className="text-4xl font-bold tracking-tight wrap-anywhere" data-testid="invoice-name">
+      <h1 className="page-title wrap-anywhere" data-testid="invoice-name">
         {invoice.fileName}
       </h1>
       {/* A plain link to the route handler: it checks access and redirects to a 60-second signed link, so the

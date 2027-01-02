@@ -41,7 +41,7 @@ export default function Home() {
         <div className="night overflow-x-clip [clip-path:inset(-12rem_0_0_0)]">
           <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-6 pt-10 pb-20 lg:grid-cols-2 lg:pt-16 lg:pb-28">
             <div className="rise pointer-events-none relative z-10 flex flex-col items-start gap-6 *:pointer-events-auto">
-              <h1 className="text-5xl leading-[1.02] font-extrabold tracking-tight sm:text-6xl">
+              <h1 className="text-5xl leading-[1.02] font-semibold tracking-tight sm:text-6xl">
                 Invoices read, checked and signed off
               </h1>
               <p className="max-w-md text-lg text-muted">
@@ -59,7 +59,7 @@ export default function Home() {
 
         <section className="mx-auto grid w-full max-w-6xl gap-10 px-6 py-24 lg:grid-cols-[2fr_3fr]" aria-labelledby="reading">
           <div className="flex flex-col gap-4">
-            <h2 id="reading" className="text-4xl font-bold tracking-tight">
+            <h2 id="reading" className="text-4xl font-semibold tracking-tight">
               It tells you when it isn&apos;t sure
             </h2>
             <p className="text-muted">
@@ -72,7 +72,7 @@ export default function Home() {
 
         <section className="border-y border-line bg-soft" aria-labelledby="care">
           <div className="mx-auto grid w-full max-w-6xl gap-10 px-6 py-24 lg:grid-cols-[2fr_3fr]">
-            <h2 id="care" className="text-4xl font-bold tracking-tight">
+            <h2 id="care" className="text-4xl font-semibold tracking-tight">
               Careful with the paperwork
             </h2>
             <ul className="border-t border-foreground">
@@ -88,7 +88,7 @@ export default function Home() {
 
         <section className="mx-auto grid w-full max-w-6xl items-center gap-12 px-6 py-24 lg:grid-cols-2" aria-labelledby="sign-off">
           <div className="flex flex-col items-start gap-4">
-            <h2 id="sign-off" className="text-4xl font-bold tracking-tight">
+            <h2 id="sign-off" className="text-4xl font-semibold tracking-tight">
               Sign-off, with a clock running
             </h2>
             <p className="max-w-lg text-muted">
@@ -102,9 +102,9 @@ export default function Home() {
 
       <footer className="night">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-6 px-6 py-14">
-          <p className="font-display text-2xl font-bold">Got an invoice on your desk?</p>
+          <p className="font-display text-2xl font-semibold">Got an invoice on your desk?</p>
           <Link href="/sign-in" className="btn-primary">
-            Get started
+            Upload your first invoice
           </Link>
         </div>
       </footer>

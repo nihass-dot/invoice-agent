@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Approvals" };
 export default function ApprovalsPage({ params, searchParams }: PageProps<"/[orgSlug]/approvals">) {
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-6 py-12">
-      <h1 className="text-4xl font-bold tracking-tight">Approvals</h1>
+      <h1 className="page-title">Approvals</h1>
       <Suspense fallback={<p className="text-muted">Loading...</p>}>
         <Queue params={params} searchParams={searchParams} />
       </Suspense>

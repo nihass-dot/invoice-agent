@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: "Invoices" };
 export default function InvoicesPage({ params, searchParams }: PageProps<"/[orgSlug]/invoices">) {
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-6 py-12">
-      <h1 className="text-4xl font-bold tracking-tight">Invoices</h1>
+      <h1 className="page-title">Invoices</h1>
       <Suspense fallback={<p className="text-muted">Loading...</p>}>
         <InvoiceList params={params} searchParams={searchParams} />
       </Suspense>
@@ -71,7 +71,7 @@ async function InvoiceList({
           {notice === "deleted" ? "The invoice was deleted." : "That invoice is not here any more. Nothing was left to delete."}
         </Notice>
       )}
-      <section className="card copies mr-3.5 flex flex-col gap-3" aria-labelledby="upload-heading">
+      <section className="card copies mr-4 flex flex-col gap-3" aria-labelledby="upload-heading">
         <h2 id="upload-heading" className="text-xl font-semibold">
           Upload an invoice
         </h2>

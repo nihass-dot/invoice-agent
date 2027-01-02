@@ -148,6 +148,12 @@ describe("project guardrails", () => {
     expect(offenders(others, /getServerEnv|REDIS_URL|CLIENT_ADDRESS_HEADER/)).toEqual([]);
   });
 
+  it("keeps the interface quiet: no heavy headings, pulsing, bouncing or catch-all transitions (spec 010 rule 11)", () => {
+    // The sheet that the landing page folds is a picture of a printed invoice.
+    const screens = appCode.filter((file) => rel(file).startsWith("src/app/") && rel(file) !== "src/app/landing/fold-invoice.tsx");
+    expect(offenders(screens, /font-(bold|extrabold|black)|animate-(pulse|ping|bounce)|transition-all|type: "spring"/)).toEqual([]);
+  });
+
   it("lets no organization take the name of a page", () => {
     const pages = readdirSync(join(SRC, "app")).filter((name) => {
       const folder = join(SRC, "app", name);

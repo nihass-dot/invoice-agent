@@ -41,8 +41,8 @@ export function ExtractionPanel({
   const used = countedRuns(runs);
 
   return (
-    <section className="card copies mr-3.5 flex flex-col gap-4" aria-labelledby="extraction-heading" data-testid="extraction-panel">
-      <h2 id="extraction-heading" className="text-xl font-semibold tracking-tight">
+    <section className="card copies mr-4 flex flex-col gap-4" aria-labelledby="extraction-heading" data-testid="extraction-panel">
+      <h2 id="extraction-heading" className="text-xl font-semibold">
         Extraction
       </h2>
       <p className="text-sm text-muted">

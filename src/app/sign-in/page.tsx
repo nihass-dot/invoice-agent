@@ -19,7 +19,7 @@ export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
     <main className="backdrop flex flex-1 flex-col items-center justify-center px-6 py-16">
       <Reveal className="card copies flex w-full max-w-md flex-col gap-5 p-8">
       <div className="flex flex-col gap-1">
-        <h1 className="text-3xl font-semibold tracking-tight">Sign in</h1>
+        <h1 className="page-title">Sign in</h1>
         <p className="text-muted">
           Enter your email and we will send you a code and a link. No password needed.
         </p>
@@ -52,8 +52,8 @@ async function SignInFormLoader({
 function FormSkeleton() {
   return (
     <div className="flex flex-col gap-4" aria-hidden="true">
-      <div className="h-16 animate-pulse rounded-md bg-soft" />
-      <div className="h-10 animate-pulse rounded-md bg-soft" />
+      <div className="h-16 rounded-md bg-soft" />
+      <div className="h-10 rounded-md bg-soft" />
     </div>
   );
 }

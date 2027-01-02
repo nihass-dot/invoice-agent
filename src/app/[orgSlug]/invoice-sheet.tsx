@@ -47,9 +47,9 @@ export function InvoiceSheet({ orgSlug, total, rows }: { orgSlug: string; total:
   const look = rows.filter((row) => row.reason !== null);
   const others = rows.filter((row) => row.reason === null).slice(0, Math.max(LATEST_AT_LEAST, SHOWN - look.length));
   return (
-    <section aria-labelledby="latest-heading" className="card copies mr-3.5 flex flex-col p-0">
+    <section aria-labelledby="latest-heading" className="card copies mr-4 flex flex-col p-0">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-5 py-4">
-        <h2 id="latest-heading" className="text-lg font-semibold whitespace-nowrap">
+        <h2 id="latest-heading" className="text-xl font-semibold whitespace-nowrap">
           Latest uploads
         </h2>
         {total > 0 && (

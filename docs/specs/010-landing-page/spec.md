@@ -22,6 +22,8 @@ A visitor understands the product from the home page and can try parts of it, an
    read, Read, Needs review, Could not be read. The list makes one extra read for this. The words stay visible on phones.
 10. The file's hash, model, prompt version and token counts sit in a closed "Technical details" section on the invoice page.
     Dates read "28 Dec 2026" and roles are capitalized on every page.
+11. Quiet craft: size makes the hierarchy, so nothing is heavier than semibold; every page title has one size; icons have one line
+    weight; figures line up; nothing pulses, bounces or animates "everything". Checked in `src/test/guardrails.test.ts`.
 
 ## Out of scope
 Changes to existing behaviour, tables and permissions. Charts, totals by status, due dates and team figures on the dashboard.

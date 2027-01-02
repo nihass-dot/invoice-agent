@@ -103,7 +103,7 @@ export function SampleReading() {
               <dd className="col-span-2 flex items-center gap-2 text-xs text-muted sm:col-span-1">
                 <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-soft" aria-hidden="true">
                   <span
-                    className={`block h-full origin-left rounded-full motion-safe:transition-transform duration-700 ${field.sure < 70 ? "bg-carbon" : "bg-approve"}`}
+                    className={`block h-full origin-left rounded-full motion-safe:transition-transform duration-500 ${field.sure < 70 ? "bg-carbon" : "bg-approve"}`}
                     style={{ transform: `scaleX(${index < shown ? field.sure / 100 : 0})` }}
                   />
                 </span>

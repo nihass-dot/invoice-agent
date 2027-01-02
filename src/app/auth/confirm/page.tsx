@@ -22,7 +22,7 @@ export default function ConfirmPage({ searchParams }: PageProps<"/auth/confirm">
   return (
     <main className="backdrop flex flex-1 flex-col items-center justify-center px-6 py-16">
       <Reveal className="card copies flex w-full max-w-md flex-col gap-5 p-8">
-        <h1 className="text-3xl font-semibold tracking-tight">Finish signing in</h1>
+        <h1 className="page-title">Finish signing in</h1>
         <Suspense fallback={<p className="text-muted">Loading...</p>}>
           <ConfirmContent searchParams={searchParams} />
         </Suspense>

@@ -55,7 +55,7 @@ async function Task({ params }: Pick<PageProps<"/[orgSlug]/approvals/[taskId]">,
   if (!canDecide(membership.role)) {
     return (
       <>
-        <h1 className="text-4xl font-bold tracking-tight">Approvals</h1>
+        <h1 className="page-title">Approvals</h1>
         <DecidersOnly orgSlug={orgSlug} />
       </>
     );
@@ -91,7 +91,7 @@ async function Task({ params }: Pick<PageProps<"/[orgSlug]/approvals/[taskId]">,
         All approvals
       </Link>
       {/* An untrusted file name, shown as plain text. */}
-      <h1 className="text-4xl font-bold tracking-tight wrap-anywhere" data-testid="task-invoice-name">
+      <h1 className="page-title wrap-anywhere" data-testid="task-invoice-name">
         {invoice.fileName}
       </h1>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
@@ -146,7 +146,7 @@ async function Task({ params }: Pick<PageProps<"/[orgSlug]/approvals/[taskId]">,
         />
       </section>
 
-      <section className="card copies mr-3.5 flex flex-col gap-4" aria-labelledby="decision-heading">
+      <section className="card copies mr-4 flex flex-col gap-4" aria-labelledby="decision-heading">
         <h2 id="decision-heading" className="text-xl font-semibold">
           Decision
         </h2>

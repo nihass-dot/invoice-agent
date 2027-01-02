@@ -44,7 +44,7 @@ export function SettingsForm({ orgSlug, ...values }: { orgSlug: string } & Value
         const data = new FormData(event.currentTarget);
         if (!pending) startTransition(() => formAction(data));
       }}
-      className="card copies mr-3.5 flex flex-col gap-5"
+      className="card copies mr-4 flex flex-col gap-5"
       aria-label="Approval settings"
       aria-busy={pending}
     >
