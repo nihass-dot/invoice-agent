@@ -230,7 +230,7 @@ Spec 001 (organizations and auth) is implemented (T1 to T8). Spec 002 (invoice u
 
 ## Next
 - [ ] 006 T5 and T6: start the whole stack on a laptop (`node deploy/local.ts up`) and run the full smoke test
-- [ ] 006 T7: the same in CI, with the previous release and the network test
+- [ ] 006 T7: the same in CI, with the network test, a release and lost engine data (job `Deployment (Compose)`, built 2027-01-02; open until CI has passed)
 - [ ] Owner: hosted Supabase project (issue #22), a server, two domain names, then `docs/release.md`
 - [ ] Owner: add `Images (amd64)` and `Images (arm64)` to the required checks once they have passed on `main`
 - [ ] With the next migration: reserve the organization address `healthz` (`reserved_org_slugs()`)

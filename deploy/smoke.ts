@@ -27,6 +27,6 @@ for (const check of checks) say(`${check.ok ? "ok    " : "FAILED"} ${check.name}
 if (checks.some((check) => !check.ok)) process.exit(1);
 
 if (values.full) {
-  const { status } = spawnSync("npx playwright test --config deploy/playwright.config.ts", { shell: true, stdio: "inherit", env: { ...process.env, SMOKE_URL: site.origin } });
+  const { status } = spawnSync("npx playwright test --config deploy/playwright.config.ts --project smoke", { shell: true, stdio: "inherit", env: { ...process.env, SMOKE_URL: site.origin } });
   process.exit(status ?? 1);
 }

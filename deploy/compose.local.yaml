@@ -16,6 +16,9 @@ services:
       PROVIDER_API_KEY: !reset null
   bridge:
     image: approval-desk-bridge:${SOURCE_COMMIT:?}
+    environment:
+      # Looks for lost workflows every 20 seconds and not every 5 minutes, so that the test of it does not take so long.
+      BRIDGE_RECONCILE_MS: "20000"
     extra_hosts: ["host.docker.internal:host-gateway"]
   # Not on a laptop: `bash jobs/backup/test/run.sh` tries it there.
   backup:

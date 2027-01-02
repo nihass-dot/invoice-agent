@@ -154,6 +154,18 @@ describe("the network", () => {
   });
 });
 
+describe("the laptop's variant, which CI starts", () => {
+  const local = parse(read("deploy/compose.local.yaml"), { logLevel: "silent" }) as { services: Record<string, object>; networks: Record<string, unknown> };
+
+  it("changes no network but the proxy's, and loosens no part: so what CI proves is true for the server", () => {
+    expect(Object.keys(local.networks)).toEqual(["proxy"]);
+    for (const [name, service] of Object.entries(local.services)) {
+      const others = Object.keys(service).filter((key) => !["image", "environment", "ports", "extra_hosts", "profiles"].includes(key));
+      expect(others, name).toEqual([]);
+    }
+  });
+});
+
 describe("running", () => {
   it("every part is limited, read-only and without rights", () => {
     for (const [name, service] of services) {
