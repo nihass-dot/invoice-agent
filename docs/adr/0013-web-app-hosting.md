@@ -55,10 +55,6 @@ Limits were read on 2027-01-01 from the pages in the table below. They change: r
 | Coolify minimum | 2 cores, 2 GB memory, 10 GB disk, without our containers; amd64 or arm64 | https://coolify.io/docs/start-with-self-hosted (read 2027-01-02) |
 | Oracle Always Free ARM | 2 cores, 12 GB memory; idle servers may be taken back | https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm (read 2027-01-02) |
 | Supabase Free | 500 MB database, 1 GB files, 5 GB egress plus 5 GB cached, 2 active projects, no automatic backups | https://supabase.com/pricing |
-| Supabase Free sign-in | 50,000 users a month; the built-in mailer sends 2 emails an hour, own SMTP allowed; the Custom Access Token hook is included | https://supabase.com/docs/guides/auth/rate-limits, https://supabase.com/docs/guides/auth/auth-hooks (read 2027-01-02) |
-| Supabase Free S3 connection | the pages do not say; the backup needs it, so look in the dashboard under Storage, S3 | https://supabase.com/docs/guides/storage/s3/authentication (read 2027-01-02) |
-| Grafana Cloud Free | 10,000 series, 50 GB of logs and 50 GB of traces a month, kept 14 days, 3 users | https://grafana.com/pricing/ (read 2027-01-02) |
-| Backblaze B2 | 10 GB free; downloads free up to 3 times what is stored | https://www.backblaze.com/cloud-storage/pricing (read 2027-01-02) |
 | Supabase Free pausing | after low activity for 7 days; can be resumed for 1 year | https://supabase.com/docs/guides/platform/free-project-pausing |
 
 ## Decision

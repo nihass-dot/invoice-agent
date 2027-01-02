@@ -77,7 +77,7 @@ Revised 2027-01-02: one server with Coolify and Docker Compose, instead of k3d a
     | Web, at build | none | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_APP_URL`, `NEXT_DEPLOYMENT_ID` (the SHA) | `src/lib/env.ts` |
     | Web, running | `REDIS_PASSWORD`, inside `REDIS_URL` | `CLIENT_ADDRESS_HEADER` (optional), `PORT`, `HOSTNAME` (read by Next.js itself) | `src/lib/env.ts` |
     | Agent | `AGENT_SERVICE_TOKEN`, `PROVIDER_API_KEY` | `EXTRACTION_PROVIDER`, `PROVIDER_MODEL`, `AGENT_MAX_PER_MINUTE` | `agent_service/config.py` |
-    | Bridge | `SUPABASE_SERVICE_ROLE_KEY`, `AGENT_SERVICE_TOKEN`, `BRIDGE_PING_URL` (optional), `BRIDGE_MAIL_API_KEY` (optional) | `SUPABASE_URL`, `AGENT_SERVICE_URL`, `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `BRIDGE_POLL_MS`, `BRIDGE_RECONCILE_MS`, `BRIDGE_WORKFLOW_BUNDLE` (set by the image), `BRIDGE_HEARTBEAT_DIR`, `BRIDGE_MAIL_FROM`, `BRIDGE_APP_URL`, `BRIDGE_MAIL_DAILY_CAP` (optional, spec 004 rule 25) | `services/bridge/src/config.ts` |
+    | Bridge | `SUPABASE_SERVICE_ROLE_KEY`, `AGENT_SERVICE_TOKEN`, `BRIDGE_PING_URL` (optional), `BRIDGE_MAIL_API_KEY` (optional) | `SUPABASE_URL`, `AGENT_SERVICE_URL`, `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `BRIDGE_POLL_MS`, `BRIDGE_RECONCILE_MS`, `BRIDGE_HEARTBEAT_DIR`, `BRIDGE_MAIL_FROM`, `BRIDGE_APP_URL`, `BRIDGE_MAIL_DAILY_CAP` (optional, spec 004 rule 25) | `services/bridge/src/config.ts` |
     | Temporal and its schema job | `TEMPORAL_DB_PASSWORD`, as `POSTGRES_PWD` and `SQL_PASSWORD` | `POSTGRES_SEEDS`, `POSTGRES_USER`, `NUM_HISTORY_SHARDS` | Temporal |
     | Temporal's namespace job | none | `TEMPORAL_ADDRESS` | Temporal |
     | Temporal's Postgres | `TEMPORAL_DB_PASSWORD`, as `POSTGRES_PASSWORD` | `POSTGRES_USER` | Postgres |

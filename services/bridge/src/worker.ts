@@ -1,4 +1,5 @@
 // Runs the workflow and its steps, and the relay, the reconciler and the reminders beside them, until it is told to stop.
+import { fileURLToPath } from "node:url";
 import { ApplicationFailure } from "@temporalio/activity";
 import { Client, Connection } from "@temporalio/client";
 import { DefaultLogger, makeTelemetryFilterString, NativeConnection, Runtime, Worker } from "@temporalio/worker";
@@ -13,7 +14,7 @@ import { createPing } from "./ping.ts";
 import { runReconciler } from "./reconcile.ts";
 import { runRelay } from "./relay.ts";
 import { runReminders } from "./reminders.ts";
-import { createEngine, TASK_QUEUE, WORKFLOWS_PATH } from "./temporal.ts";
+import { createEngine, TASK_QUEUE } from "./temporal.ts";
 
 /** An error's text and stack are kept in the engine's history, so only the fixed word goes there. */
 export function forHistory(error: unknown): ApplicationFailure {
@@ -69,7 +70,7 @@ export async function runBridge(config: Config, signal: AbortSignal, ready: () =
         namespace,
         identity,
         taskQueue: TASK_QUEUE,
-        ...(config.workflowBundle ? { workflowBundle: { codePath: config.workflowBundle } } : { workflowsPath: WORKFLOWS_PATH }),
+        workflowsPath: fileURLToPath(new URL("./workflows/approve-invoice.ts", import.meta.url)),
         activities: guarded(activities),
         shutdownGraceTime: "10s",
       });
