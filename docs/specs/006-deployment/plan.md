@@ -105,7 +105,7 @@ Existing job names stay as they are (the branch ruleset uses them).
 |---|---|---|---|
 | `Images (amd64)`, `Images (arm64)` | pull request, `main` | builds three images, starts and checks them (`deploy/check-images.sh`, criteria 3, 4) | none |
 | `Publish images` | `main`, after all other jobs | builds four images (the backup of spec 011 too) for both processors and pushes; skips a tag that exists | `GITHUB_TOKEN`; the only job with `packages: write` |
-| `Dependency scan` (exists) | pull request, `main` | `npm audit` for the web app and the bridge, `pip-audit` for the agent; fails on high | none |
+| `Dependency scan` (exists) | pull request, `main`, every Monday | `npm audit` for the web app and the bridge, `pip-audit` for the agent; fails on high | none |
 | `Deployment (Compose)` (T7) | pull request touching `deploy/`, an image, or a migration; `main` | local Supabase, `deploy/local.ts`, the full smoke test, the network test | local throwaway values |
 | `Approval workflow (Temporal)` (exists) | as today | also replays the saved histories of earlier versions (T9) | as today |
 

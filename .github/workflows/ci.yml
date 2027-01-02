@@ -339,30 +339,10 @@ jobs:
         if: steps.detect.outputs.present == 'true'
         run: npm run build --if-present
 
-  # Known high-severity problems in what we depend on. pip-audit is used here only, and is not part of any app.
+  # Known problems in what we depend on. Its own file, because it also runs every week.
   audit:
     name: Dependency scan
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-      - name: Web app
-        run: npm audit --omit=dev --audit-level=high
-      - name: Bridge
-        run: npm audit --omit=dev --audit-level=high --prefix services/bridge
-      - name: Agent service
-        run: |
-          pip install pip-audit==2.10.1
-          # GHSA-rr9w-vmjp-9cg9 (Pillow 13.0.0, no fixed release on 2027-01-01): a crash in ImageMath divide and
-          # modulo with TIFF-type images. The agent uses no ImageMath and accepts only PDF, PNG and JPEG.
-          # Remove this line once a fixed Pillow is pinned.
-          pip-audit -r services/agents/requirements.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9
+    uses: ./.github/workflows/dependency-scan.yml
 
   # Spec 006: the three images are built and started on both kinds of processor. Nothing is pushed from here.
   images:
