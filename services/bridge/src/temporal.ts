@@ -1,9 +1,11 @@
 // The workflow engine, as the relay sees it (engine.ts), made with Temporal.
+import { fileURLToPath } from "node:url";
 import { type Client, WorkflowExecutionAlreadyStartedError, WorkflowNotFoundError } from "@temporalio/client";
 import type { Engine } from "./engine.ts";
 
 export const TASK_QUEUE = "approvals";
 export const WORKFLOW = "approveInvoice";
+export const WORKFLOWS_PATH = fileURLToPath(new URL("./workflows/approve-invoice.ts", import.meta.url));
 
 const ENDED = new Set(["COMPLETED", "FAILED", "CANCELLED", "TERMINATED", "TIMED_OUT"]);
 

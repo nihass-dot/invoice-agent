@@ -40,6 +40,7 @@ A run that cannot go on is undone and needs attention.
 | `TEMPORAL_ADDRESS` | Host and port, for example `127.0.0.1:7233`. Keep it on a private network |
 | `TEMPORAL_NAMESPACE` | Default `default` |
 | `BRIDGE_POLL_MS` | How often to look for work, 100 to 60000. Default 1000 |
+| `BRIDGE_WORKFLOW_BUNDLE` | The prepared workflow code. The image makes it and sets this. Leave it out otherwise: after a change to the workflow an old file would run |
 | `BRIDGE_RECONCILE_MS` | How often to look for runs without a workflow, 100 to 3600000. Default 300000 (5 minutes) |
 | `BRIDGE_PING_URL` | Optional. Called about once a minute while the bridge works, so an outside monitor can email you when it stops. A free check at healthchecks.io does this. Treat the address as a secret |
 | `BRIDGE_MAIL_API_KEY` | Optional, secret. Brevo's API key. Without it, and the next two, no reminders are sent |

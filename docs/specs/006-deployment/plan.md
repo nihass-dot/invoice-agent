@@ -32,7 +32,7 @@ release uses must be split into two releases.
 |---|---|---|
 | web (`Dockerfile`) | `node:22.24.0-bookworm-slim` | `output: "standalone"`, plus `.next/static`. Built on the builder's own processor, since the result is plain JavaScript; the image resizer `sharp` is native, not used, and removed. Checks the three `NEXT_PUBLIC_*` before building. The build downloads Google fonts, so it needs the internet |
 | agent (`services/agents/Dockerfile`) | `python:3.13.18-slim-bookworm` | `requirements.txt` only, ready-made packages only; copies `agent_service/` **with `prompts/*.md`**. One `uvicorn` process, because the limit counts in memory |
-| bridge (`services/bridge/Dockerfile`) | `node:22.24.0-bookworm-slim` | Not Alpine: Temporal's SDK needs glibc, and the system's certificates. `npm ci --omit=dev --ignore-scripts`. Starts `node src/main.ts` directly, so that SIGTERM arrives. Node's memory limit is about 80% of the container's |
+| bridge (`services/bridge/Dockerfile`) | `node:22.24.0-bookworm-slim` | Not Alpine: Temporal's SDK needs glibc, and the system's certificates. `npm ci --omit=dev --ignore-scripts`. Starts `node src/main.ts` directly, so that SIGTERM arrives. Node's memory limit is about 80% of the container's. The workflow's code is prepared while the image is built (`src/bundle.ts`): the compiler that the SDK would use at every start unpacks itself into a folder it can write to and run from, and a locked container has none (found by the first run of `Deployment (Compose)`, 2027-01-02) |
 
 Source for the bridge notes: https://docs.temporal.io/develop/typescript/workers/run-worker-process (read 2027-01-01).
 

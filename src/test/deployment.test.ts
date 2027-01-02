@@ -51,7 +51,7 @@ describe("images", () => {
       ...[...read(".github/workflows/ci.yml").matchAll(/\b(?:tonistiigi\/binfmt|moby\/buildkit)\S*/g)].map((match) => match[0]),
     ];
     expect(foreign.length).toBeGreaterThan(3);
-    expect(bases).toHaveLength(8);
+    expect(bases).toHaveLength(9);
     expect(inCi).toHaveLength(3);
     expect([...foreign, ...bases, ...inCi].filter((image) => !pinned.test(image))).toEqual([]);
   });
